@@ -32,10 +32,10 @@ export default {
 
     // Places on the coast, in the order a guest meets them through the day. Each line is the item's own words.
     const shore = [
-      { name: catamaran.name, when: catamaran.duration, line: catamaran.description, to: href('experiences', catamaran.id) },
-      { name: seaGrape.name, when: `Sleeps ${seaGrape.guests}`, line: firstSentence(seaGrape.description), to: href('stay', seaGrape.id) },
-      { name: mangoWalk.name, when: `Sleeps ${mangoWalk.guests}`, line: lastSentence(mangoWalk.description), to: href('stay', mangoWalk.id) },
-      { name: firefly.name, when: firefly.meal, line: firefly.description, to: href('dining', `outlet-${firefly.id}`) },
+      { name: catamaran.name, when: catamaran.duration, line: catamaran.description, to: href('experiences', `${catamaran.id}-h`) },
+      { name: seaGrape.name, when: `Sleeps ${seaGrape.guests}`, line: firstSentence(seaGrape.description), to: href('stay', `${seaGrape.id}-h`) },
+      { name: mangoWalk.name, when: `Sleeps ${mangoWalk.guests}`, line: lastSentence(mangoWalk.description), to: href('stay', `${mangoWalk.id}-h`) },
+      { name: firefly.name, when: firefly.meal, line: firefly.description, to: href('dining', `${firefly.id}-title`) },
     ]
 
     return html`
@@ -91,7 +91,7 @@ export default {
       <p class="haven-coast__line">${p.line}</p>
     </li>`)}
   </ol>
-  <p class="haven-coast__trip">A trip out from here: <a href="${href('experiences', blueHole.id)}">${blueHole.name}</a>. ${blueHole.description} ${blueHole.duration}.</p>
+  <p class="haven-coast__trip">A trip out from here: <a href="${href('experiences', `${blueHole.id}-h`)}">${blueHole.name}</a>. ${blueHole.description} ${blueHole.duration}.</p>
 </section>
 
 <section class="haven-quote" aria-labelledby="haven-quote-title">
