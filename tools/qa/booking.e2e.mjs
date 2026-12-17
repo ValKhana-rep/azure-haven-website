@@ -56,7 +56,7 @@ const ITEMS = [
   ...data.experiences.map((s) => ({ ...s, kind: 'experience' })),
 ]
 const byId = Object.fromEntries(ITEMS.map((i) => [i.id, i]))
-const J = (n) => `J$${Number(n).toLocaleString('en-US')}`
+const J = (n) => `US$${Number(n).toLocaleString('en-US')}`
 
 const NOW = '2026-11-20T15:00:00Z'
 const KIRI = '2026-11-20T12:00:00Z'
@@ -178,8 +178,8 @@ function hasDate(text, iso) {
 }
 function copyChecks(text, where) {
   expect(!/\b1 guests\b/i.test(text), `${where}: prints "1 guests"`)
-  expect(!/(^|[^J\w])\$\s?\d/.test(text), `${where}: prints a bare "$" price`)
-  expect(!/\bUSD\b|US\$/.test(text), `${where}: mentions USD`)
+  expect(!/(?<!\bUS)\$\s?\d/.test(text), `${where}: prints a bare "$" price`)
+  expect(!/\bjmd\b|\bj\$|\bjamaican dollars?\b/i.test(text), `${where}: mentions the old Jamaican currency`)
   expect(!/\b(undefined|NaN|\[object Object\])\b/.test(text), `${where}: shows undefined/NaN/[object Object]`)
 }
 async function records(p) {
@@ -213,12 +213,12 @@ for (const [kind, c] of Object.entries(CASES)) {
     expect(r.ref, `no reference shown; errors: ${JSON.stringify(r.errors)} ${r.stuck || ''}`)
     expect(r.ref.length >= 4, `reference "${r.ref}" is too short to quote to the front desk`)
     expect(r.total, 'total (data-testid="total") was never shown before submitting')
-    expect(/^.*J\$\d/.test(r.total), `total "${r.total}" is not written as J$<amount>`)
+    expect(/^.*US\$\d/.test(r.total), `total "${r.total}" is not written as US$<amount>`)
     if (c.total) expect(r.total.includes(c.total), `total "${r.total}" does not include the expected ${c.total} (${kind} ${c.id})`)
     expect(r.honestyBeforeDetails, 'before name/email/phone the page does not say the request is saved only in this browser and nothing is sent to the hotel')
     const t = await bodyText(p)
     expect(/this browser/i.test(t) && /(nothing|not)\b[^.]{0,60}\b(sent|hotel)/i.test(t), 'confirmation does not repeat that the request is only in this browser and not sent to the hotel')
-    expect(/Jamaican dollars \(JMD\)/.test(t), 'reserve page does not state "Prices are in Jamaican dollars (JMD)."')
+    expect(/US dollars \(USD\)/.test(t), 'reserve page does not state "Prices are in US dollars (USD)."')
     copyChecks(t, 'confirmation')
     const recs = await records(p)
     expect(recs.length === 1, `my-stays shows ${recs.length} stay-record elements, expected 1`)
@@ -504,7 +504,7 @@ test('attack: a saved record carrying HTML and junk values is shown as plain tex
   copyChecks(t, 'my-stays with junk records')
   expect(t.includes('<img src=x'), 'my-stays: the saved text is not shown literally')
   const rec = (await T(p, 'stay-record').filter({ hasText: 'AH-XSS234' }).first().innerText())
-  expect(rec.includes(J(2040)) && !/J\$1\b/.test(rec), `my-stays: estimate not worked out from the price list (3 nights x ${J(680)} = ${J(2040)}): "${rec}"`)
+  expect(rec.includes(J(2040)) && !/US\$1\b/.test(rec), `my-stays: estimate not worked out from the price list (3 nights x ${J(680)} = ${J(2040)}): "${rec}"`)
   await reserve(p, null, '#saved-AH-XSS234')
   await p.waitForTimeout(100)
   await notInjected(p, 'reserve.html#saved-AH-XSS234')
@@ -554,7 +554,7 @@ test('attack: estimates are the price list arithmetic, across the year end, and 
   }
   await reserve(p, 'festive-family-escape')
   const f = await runFlow(p, { ...CASES.package.req, guests: 5, arrive: '2026-12-21' })
-  expect(f.ref && /From J\$4,180/.test(f.total), `Festive Family Escape for 5: total "${f.total}" should be the listed "From J$4,180", never multiplied`)
+  expect(f.ref && /From US\$4,180/.test(f.total), `Festive Family Escape for 5: total "${f.total}" should be the listed "From US$4,180", never multiplied`)
 })
 
 test('attack: package season edges (Twelve Days 3 Jan in, 4 Jan out; New Year 11 Dec out, 12 Dec in)', async () => {
@@ -830,7 +830,7 @@ test('JavaScript off: reserve and my-stays are readable, the email/phone route i
   expect((await p.locator('h1').count()) === 1, 'reserve.html without JS: not exactly one h1')
   const t = await bodyText(p)
   expect(t.trim().length > 80, 'reserve.html without JS: almost no readable text')
-  expect(t.includes('stay@azurehaven.example') && t.includes('+1 (876) 000-0000'), 'reserve.html without JS: the email and phone route is not visible (spec section 12 noscript)')
+  expect(t.includes('stay@azurehaven.example') && t.includes('+1 (876) 899-5492'), 'reserve.html without JS: the email and phone route is not visible (spec section 12 noscript)')
   warn(/needs JavaScript|without (it|JavaScript)/i.test(t), 'reserve.html without JS: no line saying the form needs JavaScript')
   copyChecks(t, 'reserve.html without JS')
   await p.goto(pageUrl('my-stays.html'))

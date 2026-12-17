@@ -2,14 +2,14 @@
 
 Status: design spec. Facts come from `BRIEF.md` and the read-only catalogue (IDs such as RM-02, HR-03 refer to it). Anything marked **ASSUMPTION** is a design decision the original does not state; the list is repeated at the end for the owner.
 
-QA revision 2026-12-16: currency set to JMD (written J$) per BRIEF.md; Jamaica-clock parsing hardened; past start times filtered with a no-times-left state; holiday-season and package-cancellation scope marked as assumptions; invented promises ("the front desk will confirm") softened; table groups routed away from events@; extra guest-limit and year-end tests.
+Currency changed to USD (written US$) on 2026-12-17 per BRIEF.md. QA revision 2026-12-16: Jamaica-clock parsing hardened; past start times filtered with a no-times-left state; holiday-season and package-cancellation scope marked as assumptions; invented promises ("the front desk will confirm") softened; table groups routed away from events@; extra guest-limit and year-end tests.
 
 ## 0. What this flow is, honestly
 
 - The site has no backend. A request is **kept only in this browser** (localStorage). **Nothing is sent.** The Haven does not receive it.
 - Because of that, the words on screen are "request" and "save", never "booked", "confirmed" or "sent". The button on the last step is **Save my request**.
 - The guest is told this plainly at three points: (1) a notice at the top of step 2, before any personal detail is typed; (2) an acknowledgement checkbox on the review step; (3) the confirmation page. My stays repeats it as a one-line banner.
-- To actually reach the Haven the guest gets two real routes, both started by the guest: an **Email this request** link (`mailto:stay@azurehaven.example`, subject and body prefilled) and the front-desk phone **+1 (876) 000-0000** (open 24 hours). The site never claims a reply time (the original's "usually the same day" is dropped).
+- To actually reach the Haven the guest gets two real routes, both started by the guest: an **Email this request** link (`mailto:stay@azurehaven.example`, subject and body prefilled) and the front-desk phone **+1 (876) 899-5492** (open 24 hours). The site never claims a reply time (the original's "usually the same day" is dropped).
 - The original asks for exactly three personal details: **name, email, phone**. These are the only personal fields. One optional free-text note is added (**ASSUMPTION**, see section 5) with a warning not to put payment or health details in it.
 - No payment, card, deposit or account. Not asked, not mentioned as available.
 - No network requests on save. No analytics, no cookies.
@@ -49,30 +49,30 @@ Optional prefill parameters (all validated; an invalid one is dropped and a poli
 
 | id | Name | Kind | Price as listed | Limit or length | Notes |
 |---|---|---|---|---|---|
-| driftwood-studio | Driftwood Studio | stay | J$420 / night | 1 guest | |
-| sea-grape-suite | Sea Grape Suite | stay | J$680 / night | 2 guests | |
-| mango-walk-villa | Mango Walk Villa | stay | J$1,240 / night | 5 guests | |
-| blue-mahoe-house | Blue Mahoe House | stay | J$1,960 / night | 8 guests | |
-| new-year-on-the-terrace | New Year on the Terrace | package | From J$1,680 | 2 nights, for two | badge "Two nights only" |
-| twelve-days-of-haven | Twelve Days of Haven | package | From J$2,140 | 3 nights, for two | badge "Save 15%" |
-| solstice-wellness-package | The Solstice Wellness Package | package | From J$2,950 | 5 nights, for two | badge "Save 20%" |
-| festive-family-escape | Festive Family Escape | package | From J$4,180 | 4 nights, family villa | badge "Holiday favourite" |
-| sunrise-sound-bath | Sunrise Sound Bath | treatment | J$90 | 45 min | |
-| blue-mountain-coffee-scrub | Blue Mountain Coffee Scrub | treatment | J$120 | 60 min | |
-| sea-moss-body-wrap | Sea Moss Body Wrap | treatment | J$140 | 60 min | |
-| bamboo-deep-tissue | Bamboo Deep Tissue | treatment | J$160 | 75 min | |
-| salt-and-cedar-ritual | Salt & Cedar Ritual | treatment | J$185 | 90 min | |
-| twilight-couples-massage | Twilight Couples' Massage | treatment | J$340 | 90 min | "Two therapists" (original copy); whether J$340 is per couple or per person is not stated (WI-10) |
-| sorrel-and-sea-moss | Sorrel & Sea Moss | table | from J$45 | "All day"; no hours published | |
-| the-cascade | The Cascade | table | from J$145 | 6:00 pm to 10:30 pm | seven courses |
-| firefly-beach-kitchen | Firefly Beach Kitchen | table | from J$85 | "Lunch"; no hours published | |
-| blue-hole-and-falls | Blue Hole & Falls | experience | J$165 | half day | guided morning |
-| sunrise-catamaran | Sunrise Catamaran | experience | J$145 | 3 hours | leaves at first light |
-| yard-cooking-class | Yard Cooking Class | experience | J$110 | 4 hours | market at eight, cook at eleven, eat at one |
+| driftwood-studio | Driftwood Studio | stay | US$420 / night | 1 guest | |
+| sea-grape-suite | Sea Grape Suite | stay | US$680 / night | 2 guests | |
+| mango-walk-villa | Mango Walk Villa | stay | US$1,240 / night | 5 guests | |
+| blue-mahoe-house | Blue Mahoe House | stay | US$1,960 / night | 8 guests | |
+| new-year-on-the-terrace | New Year on the Terrace | package | From US$1,680 | 2 nights, for two | badge "Two nights only" |
+| twelve-days-of-haven | Twelve Days of Haven | package | From US$2,140 | 3 nights, for two | badge "Save 15%" |
+| solstice-wellness-package | The Solstice Wellness Package | package | From US$2,950 | 5 nights, for two | badge "Save 20%" |
+| festive-family-escape | Festive Family Escape | package | From US$4,180 | 4 nights, family villa | badge "Holiday favourite" |
+| sunrise-sound-bath | Sunrise Sound Bath | treatment | US$90 | 45 min | |
+| blue-mountain-coffee-scrub | Blue Mountain Coffee Scrub | treatment | US$120 | 60 min | |
+| sea-moss-body-wrap | Sea Moss Body Wrap | treatment | US$140 | 60 min | |
+| bamboo-deep-tissue | Bamboo Deep Tissue | treatment | US$160 | 75 min | |
+| salt-and-cedar-ritual | Salt & Cedar Ritual | treatment | US$185 | 90 min | |
+| twilight-couples-massage | Twilight Couples' Massage | treatment | US$340 | 90 min | "Two therapists" (original copy); whether US$340 is per couple or per person is not stated (WI-10) |
+| sorrel-and-sea-moss | Sorrel & Sea Moss | table | from US$45 | "All day"; no hours published | |
+| the-cascade | The Cascade | table | from US$145 | 6:00 pm to 10:30 pm | seven courses |
+| firefly-beach-kitchen | Firefly Beach Kitchen | table | from US$85 | "Lunch"; no hours published | |
+| blue-hole-and-falls | Blue Hole & Falls | experience | US$165 | half day | guided morning |
+| sunrise-catamaran | Sunrise Catamaran | experience | US$145 | 3 hours | leaves at first light |
+| yard-cooking-class | Yard Cooking Class | experience | US$110 | 4 hours | market at eight, cook at eleven, eat at one |
 
 
 
-**Currency (owner decision 2026-12-16, BRIEF.md): Jamaican dollars.** Money is always written `J$` plus the original integer with thousands separators (`J$1,240`). The numbers are exactly the original's; never converted. Never a bare `$`, never "USD". Both `reserve.html` and `my-stays.html` state once, near the first price: "Prices are in Jamaican dollars (JMD)." Data carries `currency: "JMD"`. All prices are whole numbers; all arithmetic is integer.
+**Currency (owner decision 2026-12-17, BRIEF.md): US dollars.** Money is always written `US$` plus the original integer with thousands separators (`US$1,240`). The numbers are exactly the original's; never converted. Never a bare `$`. Both `reserve.html` and `my-stays.html` state once, near the first price: "Prices are in US dollars (USD)." Data carries `currency: "USD"`. All prices are whole numbers; all arithmetic is integer.
 
 ## 4. Steps and what each shows
 
@@ -102,7 +102,7 @@ Order on the page, top to bottom:
 ### Confirmation (same document, `#saved-<reference>`)
 Heading "Request saved" (not "Booking confirmed"). Shows, in order:
 1. The reference in large type with a **Copy reference** button, labelled "Request reference".
-2. The plain notice, first line bold: **"Nothing has been sent. This request is saved only in this browser on this device."** Then: "Clearing this browser's site data removes it. To reach the Haven, email or phone: stay@azurehaven.example, +1 (876) 000-0000 (front desk open 24 hours)."
+2. The plain notice, first line bold: **"Nothing has been sent. This request is saved only in this browser on this device."** Then: "Clearing this browser's site data removes it. To reach the Haven, email or phone: stay@azurehaven.example, +1 (876) 899-5492 (front desk open 24 hours)."
 3. **Email this request to the front desk** (a `mailto:` link, the guest sends it themselves) and **Copy request details**.
 4. The summary and estimate as in review.
 5. Links: **View in My stays**, **Make another request**.
@@ -190,14 +190,14 @@ All rules use **Jamaica time**, IANA zone `America/Jamaica`. The browser's own t
 
 ## 7. Live estimate
 
-A visible panel, heading "Estimate", updated on `change` events (date, select, checkbox). The panel itself is **not** a live region (announcing the whole panel, exclusions included, on every change is noise). A separate visually-hidden `role="status"` element carries one short sentence, debounced 300 ms, for example "Estimate J$2,040 for 3 nights." or "Choose your dates to see an estimate." All numbers integers.
+A visible panel, heading "Estimate", updated on `change` events (date, select, checkbox). The panel itself is **not** a live region (announcing the whole panel, exclusions included, on every change is noise). A separate visually-hidden `role="status"` element carries one short sentence, debounced 300 ms, for example "Estimate US$2,040 for 3 nights." or "Choose your dates to see an estimate." All numbers integers.
 
 | Kind | Lines shown | Total |
 |---|---|---|
-| stay | `J$680 per night x 3 nights` = `J$2,040` | **J$2,040** (estimate) |
-| package | `From J$2,140, for two, 3 nights` (Festive: `From J$4,180, family villa, 4 nights`) | **From J$2,140** (the listed "from" price, not multiplied, not discounted) |
-| treatment | `Listed price J$120`; if people > 1: `For 3 people: J$360 if the price is per person` | one person or couples' massage: listed price; more: "J$120 each, J$360 if per person" |
-| table | `From J$145 as listed` | "From J$145"; with people > 1 add `J$435 for 3 if per person` |
+| stay | `US$680 per night x 3 nights` = `US$2,040` | **US$2,040** (estimate) |
+| package | `From US$2,140, for two, 3 nights` (Festive: `From US$4,180, family villa, 4 nights`) | **From US$2,140** (the listed "from" price, not multiplied, not discounted) |
+| treatment | `Listed price US$120`; if people > 1: `For 3 people: US$360 if the price is per person` | one person or couples' massage: listed price; more: "US$120 each, US$360 if per person" |
+| table | `From US$145 as listed` | "From US$145"; with people > 1 add `US$435 for 3 if per person` |
 | experience | as treatment | as treatment |
 
 Rules:
@@ -206,7 +206,7 @@ Rules:
 - Per-person lines exist because the original does not say whether treatment, dining or experience prices are per person or per booking (WI-10). The panel says so in one sentence: "The Haven does not say whether this price is per person or per booking; ask the front desk."
 - **What it cannot include, always listed under the number**: "Taxes and service charges: not stated by the Haven, so none are included. Extra-guest charges: not stated. Airport transfer: no price is published. Early arrival or late departure: not priced." For non-stay kinds the stay-only lines are left out.
 - The word is "Estimate", never "Total due", and the panel ends "This is not a quote or a charge. Nothing is charged."
-- Currency is written `J$`; the page carries "Prices are in Jamaican dollars (JMD)." once (section 3). Never a bare `$`.
+- Currency is written `US$`; the page carries "Prices are in US dollars (USD)." once (section 3). Never a bare `$`.
 - The guest count never changes the stay or package estimate (no extra-guest pricing is published); the "Extra-guest charges: not stated" line covers it.
 
 ## 8. Validation (messages in plain words)
@@ -276,7 +276,7 @@ One record, stored as an element of `{ "schema": 1, "records": [ ... ] }` under 
   contact: { name: "A. Guest", email: "a@example.com", phone: "+44 20 7946 0000" },
   note: "",                               // up to 500 characters
   estimate: {
-    currency: "JMD",                      // owner decision 2026-12-16; display prefix "J$"
+    currency: "USD",                      // owner decision 2026-12-17; display prefix "US$"
     basis: "per-night",                   // "per-night" | "package-from" | "listed" | "from"
     unitPrice: 680, units: 3,             // units = nights or 1
     total: 2040,                          // integer, or null when it cannot be stated
@@ -328,7 +328,7 @@ Reads `loadReservations()` from the same record. Banner always at the top: "Thes
 
 | State | Behaviour |
 |---|---|
-| JS off | `reserve.html` shows a `<noscript>` block: "This form needs JavaScript to keep your request in your browser. Without it, write to stay@azurehaven.example or phone +1 (876) 000-0000 (front desk open 24 hours)." Item names and prices stay readable. |
+| JS off | `reserve.html` shows a `<noscript>` block: "This form needs JavaScript to keep your request in your browser. Without it, write to stay@azurehaven.example or phone +1 (876) 899-5492 (front desk open 24 hours)." Item names and prices stay readable. |
 | Empty (no item chosen) | Step 0 chooser, nothing preselected. |
 | Loading | None; everything is local and synchronous in effect. The Save button shows "Saving" briefly. |
 | Validation error | Section 8. |
@@ -378,7 +378,7 @@ Assume Jamaica "now" is **Wednesday 16 December 2026, 10:00 am** (UTC 15:00) unl
 ### Deep links and chooser
 | ID | Input | Expected |
 |---|---|---|
-| T-01 | `reserve.html?item=sea-grape-suite` | Step 1, "Your request: Sea Grape Suite", price line "J$680 / night", guests select 1 to 2, chooser collapsed. |
+| T-01 | `reserve.html?item=sea-grape-suite` | Step 1, "Your request: Sea Grape Suite", price line "US$680 / night", guests select 1 to 2, chooser collapsed. |
 | T-02 | `reserve.html` | Step 0 kind picker, nothing preselected. |
 | T-03 | `reserve.html?kind=treatment` | Chooser lists six treatments with durations and prices. |
 | T-04 | `reserve.html?item=nope` | Chooser opens; message "We could not find that one. Choose from the list." |
@@ -392,10 +392,10 @@ Assume Jamaica "now" is **Wednesday 16 December 2026, 10:00 am** (UTC 15:00) unl
 ### Stay dates, guests, arithmetic
 | ID | Input | Expected |
 |---|---|---|
-| T-10 | Sea Grape, 2026-12-20 to 2026-12-23, 2 guests | "3 nights"; estimate "J$680 per night x 3 nights = J$2,040". |
-| T-11 | Driftwood, 2026-12-20 to 2026-12-22 | 2 nights, J$840. |
-| T-12 | Mango Walk, 2026-12-20 to 2026-12-25 | 5 nights, J$6,200. |
-| T-13 | Blue Mahoe, 2026-12-20 to 2026-12-27 | 7 nights, J$13,720. |
+| T-10 | Sea Grape, 2026-12-20 to 2026-12-23, 2 guests | "3 nights"; estimate "US$680 per night x 3 nights = US$2,040". |
+| T-11 | Driftwood, 2026-12-20 to 2026-12-22 | 2 nights, US$840. |
+| T-12 | Mango Walk, 2026-12-20 to 2026-12-25 | 5 nights, US$6,200. |
+| T-13 | Blue Mahoe, 2026-12-20 to 2026-12-27 | 7 nights, US$13,720. |
 | T-14 | Arrival 2026-12-15 | Error "That date has passed. Today in Jamaica is Wednesday 16 December 2026; ..." |
 | T-15 | Arrival 2026-12-16 (today) | Accepted. |
 | T-16 | Arrival 2026-12-20, departure 2026-12-20 | Error "Departure must be after arrival. The earliest is Monday 21 December 2026." |
@@ -407,7 +407,7 @@ Assume Jamaica "now" is **Wednesday 16 December 2026, 10:00 am** (UTC 15:00) unl
 ### Packages
 | ID | Input | Expected |
 |---|---|---|
-| T-21 | Twelve Days, arrive 2026-12-30 | Check-out read-only "Saturday 2 January 2027, 3 nights"; estimate "From J$2,140". |
+| T-21 | Twelve Days, arrive 2026-12-30 | Check-out read-only "Saturday 2 January 2027, 3 nights"; estimate "From US$2,140". |
 | T-22 | Twelve Days, arrive 2027-01-03 | Accepted (3 Jan + 3 nights = 6 Jan). |
 | T-23 | Twelve Days, arrive 2027-01-04 | Error naming latest arrival "Sunday 3 January 2027". |
 | T-24 | New Year (2 nights), latest accepted arrival | 2027-01-04; 2027-01-05 rejected. |
@@ -426,8 +426,8 @@ Assume Jamaica "now" is **Wednesday 16 December 2026, 10:00 am** (UTC 15:00) unl
 | T-35 | Salt & Cedar, start options | Last option 6:30 pm. Sound Bath last 7:15 pm; scrub and wrap 7:00 pm; Bamboo 6:45 pm. First option 8:00 am for all. |
 | T-36 | Salt & Cedar at 6:30 pm | "Finishes at 8:00 pm." |
 | T-37 | Forced value 6:45 pm (script) | Time error "The Bath House closes at 8:00 pm. Salt & Cedar Ritual takes 90 minutes, so it must start by 6:30 pm." |
-| T-38 | Twilight Couples' Massage | People fixed at 2; estimate "Listed price J$340"; no multiplication. |
-| T-39 | Coffee Scrub, 3 people | "Listed price J$120. For 3 people: J$360 if the price is per person" with the basis sentence. |
+| T-38 | Twilight Couples' Massage | People fixed at 2; estimate "Listed price US$340"; no multiplication. |
+| T-39 | Coffee Scrub, 3 people | "Listed price US$120. For 3 people: US$360 if the price is per person" with the basis sentence. |
 | T-40 | Day guest, date 2026-12-16 (in season) | Error "In holiday season, day guests book at least a day ahead. The earliest date is Thursday 17 December 2026." |
 | T-41 | Staying guest, 2026-12-16, 9:00 am | 9:00 am is not offered in the select; forced by script or link it gives "That time has already passed in Jamaica (it is now 10:00 am)". 10:30 am accepted. |
 | T-42 | Day guest, 2027-01-07 | Accepted (outside season). |
@@ -438,7 +438,7 @@ Assume Jamaica "now" is **Wednesday 16 December 2026, 10:00 am** (UTC 15:00) unl
 | T-42f [clock] now 2026-12-16 10:05 pm | The Cascade, today | No times left; same message. |
 | T-43 | Cascade options | 6:00 pm through 10:00 pm in 30-minute steps (9 options). |
 | T-44 | Firefly, no time | Error "Give the time you would like. It is not confirmed until the front desk agrees it." Any entered time saves with `timeStatus: "to-be-confirmed"`. |
-| T-45 | Cascade, 4 people | Estimate "From J$145 as listed" and "J$580 for 4 if per person". |
+| T-45 | Cascade, 4 people | Estimate "From US$145 as listed" and "US$580 for 4 if per person". |
 | T-46 | Sunrise Catamaran | No time field; line "Leave at first light for the reef, back in time for breakfast. No start time is published; ask the front desk."; record `time: null`, `timeStatus: "to-be-confirmed"`. |
 | T-47 | Yard Cooking Class | Line "Market at eight, cook at eleven, eat at one."; `timeStatus: "fixed-by-item"`. |
 | T-48 | Table, 13 people (forced) | Error and pointer to stay@azurehaven.example and the front desk phone (not events@). |
@@ -513,5 +513,5 @@ Assume Jamaica "now" is **Wednesday 16 December 2026, 10:00 am** (UTC 15:00) unl
 | T-30F | Double-click `reserve.html` in Chrome or Edge, run T-70 | Works; no console errors. |
 | T-31 | Same in Firefox, then open `my-stays.html` | Saved request visible. If not, apply the section 14 fallback and rerun. |
 | T-32 | JS disabled | `<noscript>` message with email and phone; item prices readable. |
-| T-33 | Search the built pages and scripts | No "booked", "Booking confirmed" or any claim that a request is confirmed or sent ("to be confirmed" and "Nothing has been sent" are allowed), no "USD", no bare "$" amount (every amount is "J$"), "Prices are in Jamaican dollars (JMD)." present once on each page that shows prices, no "12 rituals", no "1 guests"; amounts match section 3. |
+| T-33 | Search the built pages and scripts | No "booked", "Booking confirmed" or any claim that a request is confirmed or sent ("to be confirmed" and "Nothing has been sent" are allowed), no bare "$" amount (every amount is "US$"), "Prices are in US dollars (USD)." present once on each page that shows prices, no "12 rituals", no "1 guests"; amounts match section 3. |
 | T-34 | Cancellation sentence | On stay and package review, confirmation and My stays cards, exactly: "Free cancellation up to seven days before arrival. Inside seven days, the first night is retained." |

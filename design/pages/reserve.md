@@ -11,7 +11,7 @@
 
 **The curve.** Do not draw the day curve here. If the step marker borrows the chart's line work, it must read as three numbered points on a route, never as a tide or a time-of-day graph.
 
-**Desktop.** Two columns from about 64rem: the form in a reading column of about 38rem, the estimate in a narrower column to its right that stays in view while the form scrolls. Choice lists (kinds, items) are ruled rows with the name, then the length or limit, then the price in J$ on the same baseline; six treatments read as a short menu, not a grid of tiles.
+**Desktop.** Two columns from about 64rem: the form in a reading column of about 38rem, the estimate in a narrower column to its right that stays in view while the form scrolls. Choice lists (kinds, items) are ruled rows with the name, then the length or limit, then the price in US$ on the same baseline; six treatments read as a short menu, not a grid of tiles.
 
 **Phone.** One column: title, honesty line, step, fields, Continue, then the estimate. Labels above fields, every control and button at least 44px tall, Back and Continue side by side with Continue on the right. The review step's Edit buttons sit at the end of each group's heading line.
 

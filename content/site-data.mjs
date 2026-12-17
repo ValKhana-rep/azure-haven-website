@@ -1,8 +1,8 @@
 // Azure Haven: single source of facts for the rebuilt site.
 // Every value is taken from the original page (reference/original-home.html and
 // reference/original-screens/dlg-*.png) or from BRIEF.md corrections. Nothing is invented.
-// Azure Haven is a fictional property. Currency is Jamaican dollars (JMD), decided by the owner on 2026-12-16.
-// Numbers are exactly as on the original; render as "J$1,240". Never convert, never print a bare "$" or USD.
+// Azure Haven is a fictional property. Currency is US dollars (USD), decided by the owner on 2026-12-17.
+// Numbers are exactly as on the original; render as "US$1,240". Never convert, never print a bare "$".
 // Comments beside values mark where the original is ambiguous or where a correction applies.
 
 function deepFreeze(value) {
@@ -16,8 +16,8 @@ function deepFreeze(value) {
 }
 
 const siteData = {
-  currency: "JMD",
-  priceNotice: "Prices are in Jamaican dollars (JMD).",
+  currency: "USD",
+  priceNotice: "Prices are in US dollars (USD).",
 
   brand: {
     name: "Azure Haven",
@@ -50,9 +50,9 @@ const siteData = {
 
   contact: {
     address: "Norman Manley Boulevard, Negril, Jamaica",
-    // Placeholder values as supplied by the brief; owner to confirm before real use.
-    phone: "+1 (876) 000-0000",
-    phoneHref: "tel:+18760000000",
+    // Phone supplied by the owner on 2026-12-17. The .example emails are placeholders; owner to confirm before real use.
+    phone: "+1 (876) 899-5492",
+    phoneHref: "tel:+18768995492",
     email: "stay@azurehaven.example",
     emailHref: "mailto:stay@azurehaven.example",
     eventsEmail: "events@azurehaven.example",
@@ -592,8 +592,8 @@ const siteData = {
       requestFields: ["Name", "Email", "Phone number"],
       // Original dialog ("Sign in to confirm", guest account) dropped: this site has no accounts; one route only.
     },
-    // Currency decided by the owner 2026-12-16: JMD.
-    currency: { symbol: "J$", code: "JMD", notice: "Prices are in Jamaican dollars (JMD)." },
+    // Currency decided by the owner 2026-12-17: USD.
+    currency: { symbol: "US$", code: "USD", notice: "Prices are in US dollars (USD)." },
     // No taxes, service charge, deposit, payment method, pet, child-age or ID policy is published.
     taxesAndFees: null,
     deposit: null,

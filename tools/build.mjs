@@ -116,8 +116,8 @@ if (!data || !data.brand) {
   console.error('FATAL  content/site-data.mjs has no default export with .brand')
   process.exit(2)
 }
-if (data.policies?.currency?.code !== 'JMD' && data.currency !== 'JMD') {
-  warn('content/site-data.mjs', 'data does not carry currency "JMD" (BRIEF.md: owner decided Jamaican dollars on 2026-12-16)')
+if (data.policies?.currency?.code !== 'USD' && data.currency !== 'USD') {
+  warn('content/site-data.mjs', 'data does not carry currency "USD" (BRIEF.md: owner decided US dollars on 2026-12-17)')
 }
 
 // ---------------------------------------------------------------- icons
@@ -425,7 +425,7 @@ for (const b of built) {
   const dup = [...new Set(idList.filter((id, i) => idList.indexOf(id) !== i))]
   if (dup.length) warn(where, `duplicate id(s): ${dup.join(', ')}`)
   if (/<main[\s>]/.test(body)) warn(where, 'body contains its own <main>; the layout already provides it')
-  if (/\bUSD\b|(?<![J\w])\$\d/.test(body.replace(/<script[\s\S]*?<\/script>/g, ''))) warn(where, 'bare "$" price or "USD" in the page (prices are J$, JMD)')
+  if (/\bjmd\b|\bj\$|\bjamaican dollars?\b|(?<!\bUS)\$\d/i.test(body.replace(/<script[\s\S]*?<\/script>/g, ''))) warn(where, 'bare "$" price or the old Jamaican currency in the page (prices are US$, USD)')
 
   for (const r of urlAttributes(doc)) {
     if (r.tag === 'use' && r.attr === 'href' && r.value.startsWith('#')) { // SVG sprite reference: <use href="#icon-name">

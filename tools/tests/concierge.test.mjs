@@ -74,6 +74,16 @@ const cases = [
   ['is there a pool or beach', 'grounds'],
   ['what currency are prices in', 'currency'],
   ['are your prices in USD', 'currency'],
+  ['are prices in US$?', 'currency'],
+  ['is that in $', 'currency'],
+  ['USD?', 'currency'],
+  ['how much in US dollars', 'currency'],
+  ['are prices in U.S. dollars?', 'currency'],
+  ['are your prices in dollars', 'currency'],
+  ['are the prices in Jamaican money or US$', 'currency'],
+  ['do you have a room under $500', 'stay'],
+  ['is the Driftwood Studio $420 a night', 'driftwood-studio'],
+  ['how much is the sound bath in USD', 'sunrise-sound-bath'],
   ['how do I reserve a room', 'reserve'],
   ['are you a real person or a robot', 'identity'],
   // spelling, typos
@@ -217,8 +227,9 @@ check('no-answer gives the front desk phone and email', noneText.includes(data.c
 check('no-answer offers tel: and mailto: links', none.links.some((l) => l.href.startsWith('tel:')) && none.links.some((l) => l.href.startsWith('mailto:')))
 check('identity answer says it is not a person and not an AI', /not a person/.test(wren.byId.identity.lines.join(' ')) && /not an AI/.test(wren.byId.identity.lines.join(' ')))
 const all = wren.entries.map((e) => e.lines.join(' ')).join('\n')
-check('no bare "$" price and no USD amount anywhere', !/(^|[^J])\$\d/.test(all) && !/US\$|USD \d/.test(all))
-check('every price is written J$', (all.match(/J\$[\d,]+/g) || []).length > 20)
+check('no bare "$" price, no "USD 420" and no old currency anywhere', !/(?<!\bUS)\$\d/.test(all) && !/USD \d/.test(all) && !/\bjmd\b|\bj\$|jamaican dollar/i.test(all))
+check('the currency answer says US dollars', /^Prices are in US dollars \(USD\)\./.test(wren.byId.currency.lines[0]))
+check('every price is written US$', (all.match(/US\$[\d,]+/g) || []).length > 20)
 check('no "concierge" and no "12 spa rituals"', !/concierge/i.test(all) && !/12 (spa )?rituals/i.test(all))
 check('cancellation stated in full', /seven days before arrival/.test(wren.byId['cancellation-policy'].lines.join(' ')) && /first night is retained/.test(wren.byId['cancellation-policy'].lines.join(' ')))
 check('Twelve Days of Haven shows its three nights', /3 nights/.test(wren.byId['twelve-days-of-haven'].title))

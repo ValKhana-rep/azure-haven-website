@@ -31,7 +31,7 @@
     if (isNaN(t)) return ''
     return new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   }
-  function money(n) { return 'J$' + Math.round(n).toLocaleString('en-US') }
+  function money(n) { return 'US$' + Math.round(n).toLocaleString('en-US') }
   // Saved records are data this page did not write itself (another tab, an older version, a curious guest with
   // devtools): every value is checked for its type and only ever reaches the page through textContent.
   function str(v) { return typeof v === 'string' ? v : '' }

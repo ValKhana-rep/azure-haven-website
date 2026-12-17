@@ -9,7 +9,7 @@ sorrel and fruit), Blue Hole & Falls (photo-08, the wave and pink cloud, no capt
 Signature element: the "shape" list inside each experience. For the cooking class it is a three-stop line, 8 am, 11 am, 1 pm,
 drawn as a horizontal timeline on desktop and a vertical rule on phone, echoing the "day at the Haven" on the home page.
 Catamaran and Blue Hole get shorter two or three stop lines in the same grammar, no clock times (none are published).
-Duration and price sit beside the shape as a small fact pair, price in J$.
+Duration and price sit beside the shape as a small fact pair, price in US$.
 
 Desktop: alternate image left and right at roughly 5/7 columns; text column carries title, lede, shape, facts, button.
 Phone: image first (cropped 4:3), then text; button full width, 44px tall.

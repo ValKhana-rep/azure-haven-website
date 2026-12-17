@@ -37,7 +37,7 @@ Classic deferred scripts, each an IIFE, sharing only `window.AH`. No fetch(), no
 The build inlines the public data as `<script type="application/json" id="ah-data">`; read it through `AH.data()` (in `chrome.js`).
 - `booking-core.js` provides `AH.booking`, pure and also loadable in Node for tests (`module.exports` guard):
   `getItem(data,id)`, `today(now?)` (date in America/Jamaica), `nights(fromISO,toISO)`, `addDays(iso,n)`,
-  `quote(data,req)` returning `{lines:[{label,amount}], total, currency:'JMD', notes:[]}`,
+  `quote(data,req)` returning `{lines:[{label,amount}], total, currency:'USD', notes:[]}`,
   `validate(data,req,now?)` returning `{field: message}`,
   `submitReservation(record)` returning a Promise (the ONLY place a real backend would connect; today it saves to this browser),
   `list()`, `get(ref)`, `withdraw(ref)`, `storageAvailable()`.

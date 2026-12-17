@@ -8,15 +8,15 @@
 //
 // Checks (rule ids in brackets):
 //   [banned]            12 spa rituals, "1 guests", Five-star dining, Best rate, Verified after departure, 525,
-//                       USD, a bare "$" not preceded by J, "book at reception", lorem ipsum, photo-03, unsplash,
+//                       the old Jamaican currency, a bare "$" not preceded by US, "book at reception", lorem ipsum, photo-03, unsplash,
 //                       base44, plus render glitches (undefined, NaN, [object Object], ${ ). Run on generated
 //                       pages (visible text, accessible attributes, inlined ah-data JSON, raw HTML) and on the
 //                       source templates / scripts / styles (comments stripped).
-//   [price-unknown]     every "J$1,240" on a page must be the price of an item (content/site-data.mjs) whose name
+//   [price-unknown]     every "US$1,240" on a page must be the price of an item (content/site-data.mjs) whose name
 //                       appears on that same page. Limit: the check is page-wide, not per card.
 //                       Derived totals may sit inside an element carrying the attribute data-derived-price.
-//   [price-format]      a number followed by "per night" / "per guest" without J$.
-//   [currency-line]     a page that shows any J$ price must say "Prices are in Jamaican dollars (JMD)".
+//   [price-format]      a number followed by "per night" / "per guest" without US$.
+//   [currency-line]     a page that shows any US$ price must say "Prices are in US dollars (USD)".
 //   [cancellation]      every cancellation mention must state the whole rule (free, seven days, before arrival,
 //                       first night retained). Short link / heading / question labels are exempt.
 //   [link-*]            every href/src/srcset/poster/action/use/CSS url(): file exists (exact case), hash target
@@ -26,7 +26,7 @@
 //   [img-*]             every <img> has an honest alt (see imgAltProblems) and its files exist.
 //   [network-api]       fetch / XMLHttpRequest / sendBeacon / WebSocket / EventSource / import() in site JS.
 //   [source-literal-price]  a typed-in price in a template (prices must come from data).
-//   [data-currency]     site-data must carry currency "JMD".
+//   [data-currency]     site-data must carry currency "USD".
 //   [ahdata]            the inlined ah-data JSON parses and agrees with site-data on prices.
 //   [page-missing]      one of the thirteen contract pages was not generated (skip with --allow-missing).
 
@@ -47,7 +47,7 @@ for (const a of process.argv.slice(2)) {
 const ROOT = opts.root
 const SITE = path.join(ROOT, 'site')
 const PAGES = ['index', 'offers', 'stay', 'spa', 'dining', 'experiences', 'haven', 'faq', 'contact', 'reserve', 'my-stays', 'policies', '404']
-const CURRENCY_LINE = /Prices are in Jamaican dollars \(JMD\)/
+const CURRENCY_LINE = /Prices are in US dollars \(USD\)/
 
 const findings = []
 const rel = (f) => path.relative(ROOT, f).split(path.sep).join('/')
@@ -285,9 +285,9 @@ const BANNED = [
   { id: '"Verified after departure" (unsupported)', re: /\bverified\s+after\s+departure\b/i, where: 'text' },
   { id: '"525" (combined review count dropped)', re: new RegExp(`${NOT_DIGIT_CTX}525(?!\\d)`), src: /\b525\b\s*(?:guest\s+)?reviews?/i, where: 'text' },
   { id: '"book at reception" (one booking route only)', re: /\bbook(?:s|ed|ing)?\s+(?:at|with|via|through)\s+(?:the\s+)?reception\b/i, where: 'text' },
-  { id: 'bare "$" (prices are J$)', re: /(?<!J)\$/, src: /(?<!J)\$\s?(?:\d{2,}|\d,\d{3})/, where: 'text' },
+  { id: 'bare "$" (prices are US$)', re: /(?<!\bUS)\$/, src: /(?<!\bUS)\$\s?(?:\d{2,}|\d,\d{3})/, where: 'text' },
   { id: 'render glitch', re: /\bundefined\b|\bNaN\b|\[object Object\]|\$\{|\{\{|\}\}/, src: null, where: 'text' },
-  { id: 'USD / US dollars', re: /\bUSD\b|\bUS ?\$|\bUS dollars?\b/i, where: 'raw' },
+  { id: 'old Jamaican currency (prices are US$)', re: /\bjmd\b|\bj\$|\bjamaican dollars?\b/i, where: 'raw' },
   { id: 'lorem ipsum', re: /lorem ipsum|dolor sit amet/i, where: 'raw' },
   { id: 'photo-03 (not Jamaica)', re: /photo-03/i, where: 'raw' },
   { id: 'unsplash', re: /unsplash/i, where: 'raw' },
@@ -310,8 +310,8 @@ function scanRaw(src, file, lineOf, isScript = false) {
     const re = new RegExp(b.re.source, b.re.flags.includes('g') ? b.re.flags : b.re.flags + 'g')
     let m
     while ((m = re.exec(src))) {
-      // the concierge's internal synonym list may hold lowercase "usd" as a search word; printed text is checked on the built pages
-      if (isScript && b.id.startsWith('USD') && m[0] === m[0].toLowerCase() && /\bu\.?s\.? ?dollars?\b|\busd\b/.test(m[0])) continue
+      // the concierge's internal synonym list may hold lowercase "jmd" as a search word; printed text is checked on the built pages
+      if (isScript && b.id.startsWith('old Jamaican') && m[0] === 'jmd') continue
       add('banned', file, lineOf(m.index), `${b.id}: "${src.slice(Math.max(0, m.index - 20), m.index + m[0].length + 20).replace(/\s+/g, ' ')}"`)
     }
   }
@@ -335,15 +335,15 @@ const pricesByValue = new Map()
 for (const it of items) { if (!pricesByValue.has(it.price)) pricesByValue.set(it.price, []); pricesByValue.get(it.price).push(it) }
 
 {
-  const hasJmd = (v, depth = 0) => {
+  const hasUsd = (v, depth = 0) => {
     if (depth > 6 || v === null || typeof v !== 'object') return false
     for (const [k, x] of Object.entries(v)) {
-      if (k === 'currency' && (x === 'JMD' || (x && typeof x === 'object' && x.code === 'JMD'))) return true
-      if (typeof x === 'object' && hasJmd(x, depth + 1)) return true
+      if (k === 'currency' && (x === 'USD' || (x && typeof x === 'object' && x.code === 'USD'))) return true
+      if (typeof x === 'object' && hasUsd(x, depth + 1)) return true
     }
     return false
   }
-  if (!hasJmd(data)) add('data-currency', path.join(ROOT, 'content/site-data.mjs'), 0, 'site-data carries no currency "JMD" (expected currency: "JMD")')
+  if (!hasUsd(data)) add('data-currency', path.join(ROOT, 'content/site-data.mjs'), 0, 'site-data carries no currency "USD" (expected currency: "USD")')
   if (!items.length) add('data-currency', path.join(ROOT, 'content/site-data.mjs'), 0, 'no priced items found in site-data (arrays of {id,name,price})')
 }
 
@@ -488,7 +488,7 @@ function checkPage(file) {
   // prices
   const fullNorm = ` ${norm(a.full.map((l) => l.text).join(' \n '))} `
   const named = items.filter((it) => fullNorm.includes(` ${it.n} `))
-  const priceRe = /J\$\s?(\d[\d,]*(?:\.\d+)?)/g
+  const priceRe = /US\$\s?(\d[\d,]*(?:\.\d+)?)/g
   let anyPrice = false
   for (const l of a.pr) {
     let m
@@ -503,12 +503,12 @@ function checkPage(file) {
       }
       if (/^\d{1,3}(,\d{3})*$/.test(m[1]) === false && /,/.test(m[1])) add('price-format', file, lineOf(l.pos), `${m[0]} has malformed thousands separators`)
     }
-    const bare = /(?<![J$\d,.])\b(\d{1,3}(?:,\d{3})+|\d{2,5})\s+(?:per night|per guest)\b/i.exec(l.text)
-    if (bare) add('price-format', file, lineOf(l.pos), `price without J$: "${bare[0]}"`)
-    if (/\bJMD\s?\d/.test(l.text)) add('price-format', file, lineOf(l.pos), `write prices as J$1,240, not "${/\bJMD\s?\d[\d,]*/.exec(l.text)[0]}"`)
+    const bare = /(?<![$\d,.])\b(\d{1,3}(?:,\d{3})+|\d{2,5})\s+(?:per night|per guest)\b/i.exec(l.text)
+    if (bare) add('price-format', file, lineOf(l.pos), `price without US$: "${bare[0]}"`)
+    if (/\bUSD\s?\d/.test(l.text)) add('price-format', file, lineOf(l.pos), `write prices as US$1,240, not "${/\bUSD\s?\d[\d,]*/.exec(l.text)[0]}"`)
   }
   const fullJoined = a.full.map((l) => l.text).join(' ')
-  if ((anyPrice || /J\$\s?\d/.test(fullJoined)) && !CURRENCY_LINE.test(fullJoined)) add('currency-line', file, 0, 'page shows J$ prices but never says "Prices are in Jamaican dollars (JMD)."')
+  if ((anyPrice || /US\$\s?\d/.test(fullJoined)) && !CURRENCY_LINE.test(fullJoined)) add('currency-line', file, 0, 'page shows US$ prices but never says "Prices are in US dollars (USD)."')
 
   // links and assets
   for (const lk of a.links) {
@@ -556,7 +556,7 @@ function checkSource(file) {
       let m
       while ((m = g.exec(code))) add('banned', file, lineOf(m.index), `${b.id} in source: "${code.slice(Math.max(0, m.index - 20), m.index + m[0].length + 20).replace(/\s+/g, ' ')}"`)
     }
-    const lit = /(?<![\w$])(?:J\$\s?\d[\d,]*|\$\s?(?:\d{2,}|\d,\d{3})[\d,]*)/g
+    const lit = /(?<![\w$])(?:US\$\s?\d[\d,]*|\$\s?(?:\d{2,}|\d,\d{3})[\d,]*)/g
     let m
     while ((m = lit.exec(code))) add('source-literal-price', file, lineOf(m.index), `typed-in price "${m[0]}": prices come from data via price()`)
   }

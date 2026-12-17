@@ -18,8 +18,10 @@ booking (reserve, my-stays, booking-core, e2e tests), tools (tools/qa, tools/che
 2. Page designers, one per page (src/styles/50-<page>.css plus page markup).
 3. Independent review on desktop and phone, fixes, then every check in tools/qa on the whole site.
 
+## Currency
+The owner changed the currency from JMD to USD on 2026-12-17. The numbers are the original ones, not converted; prices are written US$1,240.
+
 ## Open questions for the owner
-- Keep the original price numbers in JMD, or raise them to realistic JMD amounts? (Kept for now.)
 - Blue Mahoe House boardroom: 20 (original FAQ, used now) or 12 (original hidden data)?
 
 Repository: https://github.com/ValKhana-rep/azure-haven-website (public). Baseline 94fcc9f. Changes go through PRs (see the 2026-12-17 pipeline).
