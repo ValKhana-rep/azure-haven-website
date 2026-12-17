@@ -3,7 +3,8 @@
 //
 // Hooks other scripts rely on (keep stable):
 //   chrome.js     [data-site-header], [data-menu-toggle] (button; chrome.js drives aria-expanded and collapses
-//                 [data-menu] on narrow screens), [data-menu] (the nav list, id="site-menu"), [data-reserve-link].
+//                 [data-menu] when the header row does not fit inline: it measures the row, see initFit),
+//                 [data-menu] (the nav list, id="site-menu"), [data-reserve-link].
 //                 The toggle does nothing without JS: the skin should show it only under html[data-js]
 //                 (set by chrome.js), so with JS off the nav is a plain visible list.
 //   concierge.js  [data-concierge-mount] (empty container, id="concierge"), [data-concierge-open] buttons
@@ -34,6 +35,12 @@ export const TAIL_SCRIPTS = ['concierge.js']
 const current = (slug, pageSlug) => (slug === pageSlug ? raw(' aria-current="page"') : '')
 
 function header(page, data) {
+  // On the reserve page the header's Reserve is where you already are: current-page text with no href, so a click
+  // mid-form cannot reload the page and wipe the draft. The menu panel's copy of it is left out there for the same reason.
+  const onReserve = page.slug === 'reserve'
+  const reserveCta = onReserve
+    ? html`<a class="site-header__reserve button button--primary" data-reserve-link aria-current="page"><span class="site-header__reserve-long">Request a reservation</span><span class="site-header__reserve-short">Reserve</span></a>`
+    : html`<a class="site-header__reserve button button--primary" href="reserve.html" data-reserve-link><span class="site-header__reserve-long">Request a reservation</span><span class="site-header__reserve-short">Reserve</span></a>`
   return html`<header class="site-header" data-site-header>
       <div class="site-header__inner">
         <a class="site-header__brand" href="index.html" aria-label="${esc(data.brand.name)}"${current('index', page.slug)}>
@@ -41,17 +48,17 @@ function header(page, data) {
           <span class="site-header__name">${data.brand.name}</span>
         </a>
         <nav class="site-nav" id="site-nav" aria-label="Main">
-          <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-toggle data-menu-query="(max-width: 64rem)">
+          <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-toggle>
             <span class="site-nav__toggle-label">Menu</span>
           </button>
           <ul class="site-nav__list" id="site-menu" data-menu>
             ${NAV.map(
               (n) => html`<li class="site-nav__item"><a class="site-nav__link" href="${href(n.slug)}"${current(n.slug, page.slug)}>${n.label}</a></li>`,
             )}
-            <li class="site-nav__item site-nav__item--reserve"><a class="button button--primary" href="reserve.html"${current('reserve', page.slug)}>Request a reservation</a></li>
+            ${onReserve ? '' : html`<li class="site-nav__item site-nav__item--reserve"><a class="button button--primary" href="reserve.html">Request a reservation</a></li>`}
           </ul>
         </nav>
-        <a class="site-header__reserve button button--primary" href="reserve.html" data-reserve-link${current('reserve', page.slug)}><span class="site-header__reserve-long">Request a reservation</span><span class="site-header__reserve-short">Reserve</span></a>
+        ${reserveCta}
       </div>
     </header>`
 }

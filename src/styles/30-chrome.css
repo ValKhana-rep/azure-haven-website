@@ -42,24 +42,19 @@
     white-space: nowrap;
   }
   .site-header__mark { inline-size: 1.125rem; block-size: 1.5rem; flex: none; }
-  /* Large text on a phone (150-200%): the room left beside Menu and Ask Wren is too small for the name, which
-     ran under both. The mark stays; the link keeps the name as its aria-label (src/layout.mjs). The threshold is
-     in rem, so it follows the text size: a 360px phone leaves 20rem at 100% text and about 12.5rem at 150%
-     (its 40px-per-side gutter is fixed in px at 100%), so 17rem hides the name before the row runs out of room.
-     The name also ellipsizes (see the 40rem block) as a fallback, so the row cannot overlap at any width. */
-  .site-header__inner { container: site-header / inline-size; }
-  /* Ask Wren keeps its label while the header row has room for it. 19rem (304px at 100% text) is the row width
-     below which brand, Menu and the label would collide; at 200% text the row is far narrower, so the label
-     collapses to the dot. The label stays in the DOM and the button keeps "Ask Wren" as its name. */
-  @container site-header (width < 19rem) {
-    .wren__launcher { inline-size: 2.75rem; padding: 0; }
-    .wren__launcher-label {
-      position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-    }
+  /* Which layout the row uses is decided by chrome.js (initFit), by measuring the row (no breakpoint, so it follows the
+     text size). It sets data-nav-collapsed on <html> when the links do not fit inline (they move into the Menu panel),
+     and then, in that order of preference, data-nav-tight (Menu is its icon), data-nav-dot (Ask Wren is its dot) and
+     data-nav-compact (the wordmark hides; the mark keeps the name as the link's aria-label). Each hidden label stays
+     in the DOM, so every control keeps its name. There are no width thresholds here: they would only guess. */
+  html[data-nav-compact] .site-header__name { display: none; }
+  html[data-nav-dot] .wren__launcher { inline-size: 2.75rem; padding: 0; }
+  html[data-nav-dot] .wren__launcher-label {
+    position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
-  @container site-header (width < 17rem) {
-    .site-header__brand { flex: none; }
-    .site-header__name { display: none; }
+  html[data-nav-tight] .site-nav__toggle { inline-size: 2.75rem; justify-content: center; padding: 0; }
+  html[data-nav-tight] .site-nav__toggle-label {
+    position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   .site-header__name {
     font: 400 1.5rem / 1 var(--serif);
@@ -76,6 +71,11 @@
   /* nav: a plain list on wide screens and whenever JS is off */
   .site-nav { display: flex; align-items: center; }
   .site-nav__toggle { display: none; }
+  /* JS on: the row stays on one line. Every child keeps its natural width so chrome.js can measure whether the row
+     fits; a child that does not fit is never wrapped onto a second row (that made the header 73px to 329px tall). */
+  html[data-js] .site-header__inner { flex-wrap: nowrap; }
+  html[data-js] .site-header__inner > * { flex: none; }
+  html[data-js] .site-nav__list { flex-wrap: nowrap; }
   .site-nav__list {
     list-style: none;
     margin: 0;
@@ -100,98 +100,93 @@
   }
 
   /* JS on and narrow: the list becomes a full-screen chart panel behind a Menu button */
-  @media (width <= 64rem) {
-    html[data-js] .site-nav__toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--s2);
-      min-block-size: 2.75rem;
-      padding: 0 var(--s3);
-      border: var(--hair) solid var(--rule-strong);
-      border-radius: var(--radius-pill);
-      background: transparent;
-      font: 600 var(--step--1) / 1 var(--sans);
-    }
-    html[data-js] .site-nav__toggle::before {
-      content: "";
-      inline-size: 1rem;
-      block-size: 0.625rem;
-      background:
-        linear-gradient(currentColor, currentColor) top / 100% 1.5px no-repeat,
-        linear-gradient(currentColor, currentColor) bottom / 100% 1.5px no-repeat;
-      transition: rotate 200ms var(--ease-out);
-    }
-    html[data-js] .site-nav__toggle[aria-expanded="true"]::before {
-      background: linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat;
-    }
-    /* the panel is hidden unless it is explicitly open. If chrome.js never confirms the menu, the layout.mjs fallback
-       removes data-js and the plain nav comes back; until then a hidden panel never covers the page. */
-    html[data-js] .site-nav__list { display: none; }
-    /* Hangs from the header's real bottom edge (--header-bottom, set by chrome.js from a ResizeObserver; the static
-       --header-h is only the fallback) and runs to the bottom of the viewport. It is fixed, not absolute: the header
-       row is a container (see .site-header__inner), which would make it the containing block; the open-menu rule
-       below drops that containment while the menu is open. */
-    html[data-js] .site-nav__list[data-state="open"] {
-      display: flex;
-      position: fixed;
-      inset-block-start: var(--header-bottom, var(--header-h));
-      inset-inline: 0;
-      /* explicit: with auto height the flex box did not fill the space under the header, so the height is set from
-         the viewport and the header bottom */
-      box-sizing: border-box;
-      block-size: calc(100vh - var(--header-bottom, var(--header-h)));
-      block-size: calc(100dvh - var(--header-bottom, var(--header-h)));
-      z-index: var(--z-menu);
-      flex-direction: column;
-      flex-wrap: nowrap;
-      gap: 0;
-      /* the bottom air is a spacer, not padding: with border-box the padding sum cannot exceed the panel height, and
-         at large text --s9 alone (192px) did */
-      padding: var(--s5) var(--gutter) var(--s4);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      background: var(--paper) var(--art-contours) center bottom / 100% auto no-repeat;
-      border-block-start: var(--hair) solid var(--rule);
-    }
-    html[data-js] .site-nav__list[data-state="open"]::after { content: ""; flex: none; block-size: var(--s5); }
-    /* Menu open: the header is only its Menu button. A wordmark and a Reserve button beside it wrap the row at large
-       text (the header was 208px tall at 200% on a 256px screen, leaving the panel 48px), so they leave the header
-       while the menu is open; Reserve comes back as the last item of the panel. The Menu button sits at the end of
-       the row, where it is on the closed header. */
-    html[data-menu-open] .site-header__inner { min-block-size: 0; container-type: normal; }
-    html[data-menu-open] .site-header__brand,
-    html[data-menu-open] .site-header__reserve { display: none; }
-    html[data-menu-open] .site-nav { margin-inline-start: auto; }
-    html[data-js][data-menu-open] .site-nav__item--reserve { display: block; margin-block-start: var(--s6); border-block-end: 0; }
-    html[data-js][data-menu-open] .site-nav__item--reserve .button { inline-size: 100%; }
-    html[data-js] .site-nav__item { border-block-end: var(--hair) solid var(--rule); }
-    html[data-js] .site-nav__link {
-      display: block;
-      padding-block: var(--s3);
-      font: 300 clamp(1.75rem, 1.4rem + 2vw, 2.25rem) / 1.2 var(--serif);
-      background: none;
-    }
-    /* a short screen (under 20rem tall, as the media query counts rem) with large text: a two-line item plus its
-       padding must still fit in the panel under the header, so the padding tightens */
-    @media (max-height: 20rem) {
-      html[data-js] .site-nav__link { padding-block: var(--s2); }
-    }
-    /* the current page is ink with a small ink dot: magenta is reserved for the action, focus and the hour dot */
-    html[data-js] .site-nav__link[aria-current="page"] { color: var(--fg); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
-    html[data-js] .site-nav__link[aria-current="page"]::after {
-      content: "";
-      display: inline-block;
-      inline-size: 0.5rem;
-      block-size: 0.5rem;
-      margin-inline-start: 0.75rem;
-      vertical-align: middle;
-      border-radius: 50%;
-      background: var(--fg);
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      html[data-js] .site-nav__list[data-state="open"] { animation: ah-menu-in 180ms var(--ease-out); }
-      @keyframes ah-menu-in { from { opacity: 0; } }
-    }
+  html[data-js][data-nav-collapsed] .site-nav__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    min-block-size: 2.75rem;
+    padding: 0 var(--s3);
+    border: var(--hair) solid var(--rule-strong);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    font: 600 var(--step--1) / 1 var(--sans);
+  }
+  html[data-js][data-nav-collapsed] .site-nav__toggle::before {
+    content: "";
+    inline-size: 1rem;
+    block-size: 0.625rem;
+    background:
+      linear-gradient(currentColor, currentColor) top / 100% 1.5px no-repeat,
+      linear-gradient(currentColor, currentColor) bottom / 100% 1.5px no-repeat;
+    transition: rotate 200ms var(--ease-out);
+  }
+  html[data-js][data-nav-collapsed] .site-nav__toggle[aria-expanded="true"]::before {
+    background: linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat;
+  }
+  /* the panel is hidden unless it is explicitly open. If chrome.js never confirms the menu, the layout.mjs fallback
+     removes data-js and the plain nav comes back; until then a hidden panel never covers the page. */
+  html[data-js][data-nav-collapsed] .site-nav__list { display: none; }
+  /* Hangs from the header's real bottom edge (--header-bottom, set by chrome.js from a ResizeObserver; the static
+     --header-h is only the fallback) and runs to the bottom of the viewport. */
+  html[data-js][data-nav-collapsed] .site-nav__list[data-state="open"] {
+    display: flex;
+    position: fixed;
+    inset-block-start: var(--header-bottom, var(--header-h));
+    inset-inline: 0;
+    /* explicit: with auto height the flex box did not fill the space under the header, so the height is set from
+       the viewport and the header bottom */
+    box-sizing: border-box;
+    block-size: calc(100vh - var(--header-bottom, var(--header-h)));
+    block-size: calc(100dvh - var(--header-bottom, var(--header-h)));
+    z-index: var(--z-menu);
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0;
+    /* the bottom air is a spacer, not padding: with border-box the padding sum cannot exceed the panel height, and
+       at large text --s9 alone (192px) did */
+    padding: var(--s5) var(--gutter) var(--s4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--paper) var(--art-contours) center bottom / 100% auto no-repeat;
+    border-block-start: var(--hair) solid var(--rule);
+  }
+  html[data-js][data-nav-collapsed] .site-nav__list[data-state="open"]::after { content: ""; flex: none; block-size: var(--s5); }
+  /* Menu open: the header does not move. The wordmark stays and the Menu button stays exactly where it was pressed
+     (it jumped to the corner and the brand vanished). Reserve and Ask Wren step out with visibility, which keeps their
+     boxes, so nothing in the row shifts and the header keeps its height; Reserve is the panel's last item instead, and
+     Wren waits until the menu closes. visibility:hidden also takes them out of the tab order. The row is already one
+     line at every width and text size (initFit), so the open header needs nothing of its own. */
+  html[data-menu-open] .site-header__reserve,
+  html[data-menu-open] .wren__launcher { visibility: hidden; }
+  html[data-js][data-nav-collapsed][data-menu-open] .site-nav__item--reserve { display: block; margin-block-start: var(--s6); border-block-end: 0; }
+  html[data-js][data-nav-collapsed][data-menu-open] .site-nav__item--reserve .button { inline-size: 100%; }
+  html[data-js][data-nav-collapsed] .site-nav__item { border-block-end: var(--hair) solid var(--rule); }
+  html[data-js][data-nav-collapsed] .site-nav__link {
+    display: block;
+    padding-block: var(--s3);
+    font: 300 clamp(1.75rem, 1.4rem + 2vw, 2.25rem) / 1.2 var(--serif);
+    background: none;
+  }
+  /* a short screen (under 20rem tall, as the media query counts rem) with large text: a two-line item plus its
+     padding must still fit in the panel under the header, so the padding tightens */
+  @media (max-height: 20rem) {
+    html[data-js][data-nav-collapsed] .site-nav__link { padding-block: var(--s2); }
+  }
+  /* the current page is ink with a small ink dot: magenta is reserved for the action, focus and the hour dot */
+  html[data-js][data-nav-collapsed] .site-nav__link[aria-current="page"] { color: var(--fg); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
+  html[data-js][data-nav-collapsed] .site-nav__link[aria-current="page"]::after {
+    content: "";
+    display: inline-block;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    margin-inline-start: 0.75rem;
+    vertical-align: middle;
+    border-radius: 50%;
+    background: var(--fg);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-js][data-nav-collapsed] .site-nav__list[data-state="open"] { animation: ah-menu-in 180ms var(--ease-out); }
+    @keyframes ah-menu-in { from { opacity: 0; } }
   }
   /* JS off on a phone: the nav wraps under the brand as a plain line of links */
   @media (width <= 64rem) {
@@ -199,7 +194,7 @@
     html:not([data-js]) .site-nav { order: 3; flex-basis: 100%; }
   }
   @media (width < 40rem) {
-    /* a name that still does not fit (between the container thresholds) ellipsizes instead of running under Menu */
+    /* a name that still does not fit (initFit measures with the fonts it has) ellipsizes instead of running under Menu */
     /* The clip box is taller than the glyphs' em box (line-height 1 leaves the ascent and descent 5-6px outside the line),
        so the padding keeps that area inside the box; the negative margin cancels it, so the header does not move. */
     .site-header__name { font-size: 1.3125rem; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; padding-block: 0.3em; margin-block: -0.3em; }
@@ -210,13 +205,6 @@
        JS off: no bar and no Wren, so the header keeps Reserve and the nav wraps below. */
     html[data-js] .site-header__inner { flex-wrap: nowrap; }
     html[data-js] .site-header__reserve { display: none; }
-  }
-  /* very narrow: the Menu button keeps its name for assistive tech but shows only its icon */
-  @media (width < 26rem) {
-    html[data-js] .site-nav__toggle { inline-size: 2.75rem; justify-content: center; padding: 0; }
-    html[data-js] .site-nav__toggle-label {
-      position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-    }
   }
 
   /* ================================================================ phone menu: the Reserve action.
@@ -394,10 +382,11 @@
     border: 1.5px solid currentColor;
   }
   .wren__launcher:hover { background: var(--shoal-2); }
-  /* while the menu is open the launcher leaves the layout: visibility:hidden kept its box, so it still took header
-     room (the Menu button overlapped the wordmark at 360 with a scrollbar gutter) and it stayed in the tab order. */
-  html[data-menu-open] .wren__launcher { display: none; }
   .wren__launcher[aria-expanded="true"] { background: var(--sea-blue); color: var(--paper); }
+  /* The panel never grows past its cap. Its parts are a column: the head, the form and the note keep their size, the
+     log keeps at least 4rem (the greeting and the latest answer are always reachable), and the suggested questions
+     shrink and scroll. If the parts still do not fit a short screen, the panel scrolls as a whole, so the input and
+     the Ask button stay reachable inside it (focusing the input scrolls it into view). Nothing spills past the cap. */
   .wren {
     --bg: var(--paper);
     position: fixed;
@@ -407,6 +396,8 @@
     max-block-size: calc(100dvh - var(--header-bottom, var(--header-h)) - var(--reserve-bar-h, 0px) - var(--s5));
     margin: 0;
     padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     flex-direction: column;
     border: var(--hair) solid var(--sea-blue);
     background: var(--paper);
@@ -415,6 +406,7 @@
     font-size: var(--step--1);
   }
   .wren[open] { display: flex; }
+  .wren > * { flex: none; }
   @media (prefers-reduced-motion: no-preference) {
     .wren[open] { animation: ah-wren-in 150ms ease-out; }
     @keyframes ah-wren-in { from { opacity: 0; } }
@@ -429,7 +421,7 @@
   }
   .wren__title { font: 400 var(--step-2) / 1.1 var(--serif); }
   .wren__close {
-    min-block-size: 2.25rem;
+    min-block-size: 2.75rem;
     padding: 0 var(--s3);
     border: var(--hair) solid var(--rule-strong);
     border-radius: var(--radius-pill);
@@ -441,7 +433,7 @@
   .wren__sub { grid-column: 1 / -1; color: var(--fg-2); }
   .wren__log {
     flex: 1 1 auto;
-    min-block-size: 0;
+    min-block-size: 4rem;
     overflow: auto;
     overscroll-behavior: contain;
     padding: var(--s2) var(--s5);
@@ -459,7 +451,14 @@
   .wren__links li { margin: 0; }
   .wren__link { display: inline-block; padding-block: 0.3rem; font-weight: 500; text-decoration-color: var(--accent); }
   .wren__also, .wren__suggest-title { font-weight: 600; font-size: var(--step--2); color: var(--fg-2); }
-  .wren__suggest { padding: var(--s2) var(--s5) var(--s3); border-block-start: var(--hair) solid var(--rule); }
+  .wren__suggest {
+    flex: 0 1 auto;
+    min-block-size: 2.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--s2) var(--s5) var(--s3);
+    border-block-start: var(--hair) solid var(--rule);
+  }
   .wren__chips { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); margin-block-start: var(--s2); }
   .wren__chip-item { margin: 0; }
   .wren__chip {

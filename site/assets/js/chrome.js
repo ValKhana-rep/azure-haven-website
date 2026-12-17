@@ -8,7 +8,9 @@
  *   [data-menu]             the navigation panel. On a narrow screen JS closes it (hidden + data-state="closed")
  *                           and opens it (data-state="open"). On a wide screen it is left alone and always visible.
  *                           Without JS it is never touched, so the links stay reachable.
- *   [data-menu-query]       optional, on the toggle: media query for "menu is collapsed". Default (max-width: 60rem).
+ *                           "Collapsed" is not a breakpoint: initFit measures the header row and sets <html data-nav-collapsed>
+ *                           (the links move into the panel), then data-nav-tight, data-nav-dot and data-nav-compact as the
+ *                           row needs them (the Menu label, the Ask Wren label, the wordmark hide). See initFit.
  *   [data-reserve-bar]      optional phone-only bar. Created (link to reserve.html) if the layout did not render one.
  *                           JS sets data-state="visible|hidden" (+ hidden/inert when hidden). CSS decides phone-only.
  *   [data-hides-reserve-bar] on any region (a reservation form) that should hide the bar while it is on screen.
@@ -18,7 +20,7 @@
  *
  * State attributes on <html>: data-js is set before first paint by the inline script in <head> (src/layout.mjs), which
  * removes it again at load if this file never set data-menu-ready; this file sets data-menu-ready, data-menu-open (while the menu is open),
- * data-scroll-locked (while the page is locked), and --ah-scrollbar (px width of the scrollbar gutter) plus
+ * data-scroll-locked (while the page is locked; "gutter" when a classic scrollbar took room), and
  * --reserve-bar-h (px height of the visible Reserve bar, 0 otherwise) so the skin can pad the footer.
  * --header-bottom (px bottom edge of the header, kept current by a ResizeObserver) is where the open menu panel starts,
  * and the page's top padding: the header is fixed (30-chrome.css), so the page starts below this much space.
@@ -116,10 +118,10 @@
   }
 
   /* ---------- scroll lock without layout shift or jump ---------- */
-  // CSS does the locking: html[data-scroll-locked] (10-base.css) is overflow hidden, scrollbar-gutter stable and
-  // overflow-anchor none. JS saves scrollY on lock and puts it back on unlock, because two things move it while
-  // the menu is open: the header shrinks (which moves the content below it), and focus() on a panel link scrolls
-  // the page (smooth under html:focus-within). restoreScroll() always uses behavior 'instant' for that reason.
+  // CSS does the locking: html[data-scroll-locked] (10-base.css) is overflow hidden (with a stable gutter if a scrollbar took room) and
+  // overflow-anchor none. JS saves scrollY on lock and puts it back on unlock (the Reserve bar and header can change
+  // the page's height on the way out). restoreScroll() always uses behavior 'instant' (html:focus-within is smooth).
+  // lockScroll() only reads before it writes, so call it before anything else changes the page: its reads are then free.
   var lock = { on: false, y: 0, paddingRight: null };
   function pageY() {
     return window.pageYOffset || root.scrollTop || 0;
@@ -130,12 +132,12 @@
     lock.on = true;
     lock.y = pageY();
     lock.paddingRight = root.style.paddingRight;
-    root.style.setProperty('--ah-scrollbar', gutter + 'px');
-    // Browsers without scrollbar-gutter keep the scrollbar's width as padding instead.
+    // A scrollbar that took room keeps it: scrollbar-gutter (10-base.css, the "gutter" value), or the same width as
+    // padding where scrollbar-gutter is not supported. No room taken (overlay scrollbars), no gutter.
     if (gutter && !(window.CSS && CSS.supports && CSS.supports('scrollbar-gutter', 'stable'))) {
       root.style.paddingRight = gutter + 'px';
     }
-    root.setAttribute('data-scroll-locked', '');
+    root.setAttribute('data-scroll-locked', gutter ? 'gutter' : '');
   }
   function restoreScroll() {
     if (Math.abs(pageY() - lock.y) >= 0.5) window.scrollTo({ top: lock.y, behavior: 'instant' });
@@ -145,13 +147,100 @@
     lock.on = false;
     root.style.paddingRight = lock.paddingRight;
     root.removeAttribute('data-scroll-locked');
-    root.style.removeProperty('--ah-scrollbar');
     // Unlocking turns scroll anchoring back on, and its next layout can move the page. Flush that layout now and put
     // the position back after it.
     if (restore) {
       void root.offsetHeight;
       restoreScroll();
     }
+  }
+
+  /* ---------- header fit: one line, measured ---------- */
+  // The header row is measured, not compared with a breakpoint. A media query cannot follow the root font size (text
+  // zoom), so a 64rem breakpoint collapsed the row far too late at 200% text and too early at 100%. The flags on <html>:
+  //   collapsed  data-nav-collapsed: the links move into the Menu panel
+  //   tight      data-nav-tight: the Menu button is its icon (the button keeps "Menu" as its name)
+  //   dot        data-nav-dot: the Ask Wren label is hidden and the launcher is its dot (it keeps "Ask Wren" as its name)
+  //   compact    data-nav-compact: the wordmark is hidden and the mark keeps the name (the link's aria-label)
+  // LAYOUTS lists the combinations in order of preference and the first one that fits is used. The wordmark is worth
+  // the most, so both labels go before it; once the wordmark has gone, the labels come back if there is room for them.
+  // This replaced two CSS thresholds (a 19rem container query for the Wren dot, a 26rem media query for the Menu icon)
+  // that guessed at the same thing and could disagree with the measurement.
+  // The row is measured with every child at its natural width (30-chrome.css keeps it on one line under data-js).
+  var fitListeners = [];
+  function isCollapsed() {
+    return root.hasAttribute('data-nav-collapsed');
+  }
+  function setFlag(name, on) {
+    if (on) root.setAttribute(name, '');
+    else root.removeAttribute(name);
+  }
+  function setFit(f) {
+    setFlag('data-nav-collapsed', !!f.collapsed);
+    setFlag('data-nav-compact', !!f.compact);
+    setFlag('data-nav-dot', !!f.dot);
+    setFlag('data-nav-tight', !!f.tight);
+  }
+  var LAYOUTS = [
+    {},
+    { collapsed: true },
+    { collapsed: true, tight: true },
+    { collapsed: true, tight: true, dot: true },
+    { collapsed: true, compact: true },
+    { collapsed: true, compact: true, tight: true },
+    { collapsed: true, compact: true, tight: true, dot: true }
+  ];
+  // True when the visible children, side by side at their natural widths, fit in the row's content box.
+  function rowFits(row) {
+    var cs = window.getComputedStyle(row);
+    var room = row.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    var kids = Array.prototype.filter.call(row.children, function (el) { return el.getClientRects().length > 0; });
+    var need = Math.max(0, kids.length - 1) * (parseFloat(cs.columnGap) || 0);
+    kids.forEach(function (el) { need += el.getBoundingClientRect().width; });
+    return need <= room + 0.5;
+  }
+  function measureFit(row) {
+    var wasCollapsed = isCollapsed();
+    // The panel is hidden while the links are in the Menu panel. Inline, the links are part of the row, so they are
+    // shown for the measurement (a hidden list has no width and would always look as if the row fits).
+    // An open menu changes nothing in the row (30-chrome.css only hides Reserve and Wren with visibility, which keeps
+    // their boxes), so the open header measures the same as the closed one. Nothing is painted in between.
+    var list = row.querySelector('[data-menu]');
+    var listWasHidden = list ? list.hidden : false;
+    if (list) list.hidden = false;
+    var fit = LAYOUTS[LAYOUTS.length - 1];
+    for (var i = 0; i < LAYOUTS.length; i++) {
+      setFit(LAYOUTS[i]);
+      if (rowFits(row)) { fit = LAYOUTS[i]; break; }
+    }
+    setFit(fit);
+    // Put the panel back as the menu wants it. A change of layout re-renders the menu below.
+    if (list) list.hidden = listWasHidden;
+    var collapsed = !!fit.collapsed;
+    if (collapsed !== wasCollapsed) fitListeners.forEach(function (fn) { fn(collapsed, !!fit.compact); });
+  }
+  function initFit() {
+    var header = doc.querySelector('[data-site-header]');
+    var row = header && (header.querySelector('.site-header__inner') || header);
+    if (!row) return;
+    // Measure once per frame at most: a measurement can change the row's height, which the observer reports again.
+    var queued = false;
+    function run() { queued = false; measureFit(row); }
+    function schedule() {
+      if (queued) return;
+      queued = true;
+      window.requestAnimationFrame(run);
+    }
+    if (window.ResizeObserver) new ResizeObserver(schedule).observe(row);
+    window.addEventListener('resize', schedule);
+    // Fonts swap in after the first layout (font-display: swap), and the row's width depends on them. document.fonts.ready
+    // can resolve before a late font has finished, so every font load that completes measures again.
+    if (doc.fonts) {
+      if (doc.fonts.addEventListener) doc.fonts.addEventListener('loadingdone', schedule);
+      if (doc.fonts.ready) doc.fonts.ready.then(schedule);
+    }
+    window.addEventListener('load', schedule);
+    run();
   }
 
   /* ---------- mobile menu ---------- */
@@ -164,14 +253,18 @@
     if (!toggle || !panel) return;
 
     var header = toggle.closest('[data-site-header], header') || toggle.parentElement;
-    var mq = window.matchMedia(toggle.getAttribute('data-menu-query') || '(max-width: 60rem)');
     var open = false;
     var inerted = [];
 
-    // The open panel starts at the header's real bottom edge. At large text the header wraps and is taller than
-    // the --header-h token, so measure it. Set on resize, and again on open (the header shrinks as the menu opens).
+    // The open panel starts at the header's real bottom edge, and the page's top padding follows it. At large text the
+    // header is taller than the --header-h token, so measure it (ResizeObserver). A custom property on <html> restyles the
+    // whole page, so it is only written when the value changes.
+    var headerBottom = '';
     function syncHeaderBottom() {
-      root.style.setProperty('--header-bottom', Math.ceil(header.getBoundingClientRect().bottom) + 'px');
+      var v = Math.ceil(header.getBoundingClientRect().bottom) + 'px';
+      if (v === headerBottom) return;
+      headerBottom = v;
+      root.style.setProperty('--header-bottom', v);
     }
     if (window.ResizeObserver) new ResizeObserver(syncHeaderBottom).observe(header);
     else window.addEventListener('resize', syncHeaderBottom);
@@ -198,7 +291,7 @@
 
     function render() {
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (mq.matches) {
+      if (isCollapsed()) {
         panel.setAttribute('data-state', open ? 'open' : 'closed');
         setHidden(panel, !open);
       } else {
@@ -208,22 +301,22 @@
       }
     }
 
+    // One style and layout pass, not one per step: lockScroll() reads first (the layout is still clean from the last
+    // frame), then everything is written, and only focus() at the end needs the new layout. The header keeps its size
+    // and its row while the menu is open (30-chrome.css), so there is nothing to re-measure and the page does not move.
     function openMenu() {
-      if (open || !mq.matches) return;
+      if (open || !isCollapsed()) return;
+      lockScroll();
       // Wren is a dialog, not a second menu: close it first, and let the menu take focus without Wren handing it back to its launcher.
       if (AH.concierge && AH.concierge.close) AH.concierge.close({ restoreFocus: false });
       open = true;
       render();
       inertBackground();
-      lockScroll();
       root.setAttribute('data-menu-open', '');
-      syncHeaderBottom();
-      // The header shrinks as the menu opens (and scroll anchoring would move the page with it): put the page back.
-      restoreScroll();
-      // The panel is fixed, so focusing its first link scrolls only the panel (to show the link in full), not the page.
-      var first = focusables(panel)[0];
-      if (first) first.focus();
       if (menuApi.onChange) menuApi.onChange(true);
+      // The first link is at the top of the fixed panel, already in view: preventScroll keeps the page where it is.
+      var first = focusables(panel)[0];
+      if (first) first.focus({ preventScroll: true });
     }
 
     // restore: put the page back where it was when the menu opened. false when the link leads to another page.
@@ -236,8 +329,8 @@
       releaseBackground();
       root.removeAttribute('data-menu-open');
       render();
-      // The header grows back here, and the body padding follows --header-bottom. Sync it now (the ResizeObserver
-      // would catch up a frame later, after the position was restored), so the restore sees the final layout.
+      // The header keeps its size while the menu is open, so this normally changes nothing. If it did change (text zoom
+      // while open), sync it now: the ResizeObserver would catch up a frame later, after the position was restored.
       syncHeaderBottom();
       if (menuApi.onChange) menuApi.onChange(false);
       unlockScroll(restore !== false);
@@ -294,12 +387,11 @@
       }
     });
 
-    function onQueryChange() {
-      if (!mq.matches && open) closeMenu(false);
+    // The header fit changed: an open menu closes once the links fit inline again; otherwise the panel follows the layout.
+    fitListeners.push(function (collapsed) {
+      if (!collapsed && open) closeMenu(false);
       else render();
-    }
-    if (mq.addEventListener) mq.addEventListener('change', onQueryChange);
-    else if (mq.addListener) mq.addListener(onQueryChange);
+    });
 
     // Back/forward cache can restore the page with the menu open.
     window.addEventListener('pageshow', function (e) {
@@ -341,14 +433,19 @@
     // on a page scrolled to its end would clamp scrollY and leave the footer behind the bar.
     // The body's bottom padding follows the bar's real height. Text zoom changes that height without any state change,
     // so it is re-measured by a ResizeObserver as well (a stale value leaves the footer's last line under the bar).
+    var barHeight = '';
     function setBarHeight() {
-      root.style.setProperty('--reserve-bar-h', formVisible ? '0px' : Math.ceil(bar.getBoundingClientRect().height) + 'px');
+      var v = formVisible ? '0px' : Math.ceil(bar.getBoundingClientRect().height) + 'px';
+      if (v === barHeight) return;
+      barHeight = v;
+      root.style.setProperty('--reserve-bar-h', v);
     }
     if (window.ResizeObserver) new ResizeObserver(setBarHeight).observe(bar);
 
     function apply() {
       var key = formVisible ? 'form' : menuOpen ? 'menu' : 'visible';
       if (key === state) return;
+      var prev = state;
       state = key;
       if (formVisible) {
         bar.setAttribute('data-state', 'hidden');
@@ -362,7 +459,9 @@
       bar.style.visibility = visible ? '' : 'hidden';
       if (visible) bar.removeAttribute('inert');
       else bar.setAttribute('inert', '');
-      setBarHeight();
+      // Between visible and menu the bar keeps its box, so its height is already right (and the ResizeObserver follows
+      // text zoom). Reading it here would force a layout in the middle of opening the menu.
+      if (!((prev === 'visible' && key === 'menu') || (prev === 'menu' && key === 'visible'))) setBarHeight();
     }
 
     if (targets.length && 'IntersectionObserver' in window) {
@@ -397,6 +496,8 @@
   AH.ready(function () {
     initYear();
     initHeader();
+    // initFit before initMenu: the menu draws its panel for the layout the row has been measured into.
+    initFit();
     initMenu();
     initReserveBar();
   });
