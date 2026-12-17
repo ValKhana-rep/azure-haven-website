@@ -156,7 +156,7 @@ describe('connected target', () => {
 
   test('the saved state keeps the reference, shows the sign-in line, and links to the Haven', () => {
     const html = read(out, 'reserve.html')
-    assert.match(html, /Sign in with your Haven guest login, then include your reference and dates in the request\./)
+    assert.match(html, /First use <strong>Copy request details<\/strong>\. Then sign in with your Haven guest login and paste the details, with your reference, into the request; the link does not carry them\./)
     assert.match(html, /data-testid="reference"/)
   })
 

@@ -65,7 +65,7 @@
     @media (width < 26rem) { & .haven-facts__value { font-size: 2.5rem; } & .haven-facts__list { column-gap: var(--s4); } }
     /* at 200% text the figure and its label no longer fit side by side: stack them (container rem follows the root size) */
     & .haven-facts { container-type: inline-size; }
-    @container (width < 14rem) {
+    @container (width < 15.5rem) {
       & .haven-facts__list { grid-template-columns: minmax(0, 1fr); }
       & .haven-facts__item { grid-template-areas: "value" "label"; row-gap: var(--s2); }
     }
