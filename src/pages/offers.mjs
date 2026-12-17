@@ -92,7 +92,7 @@ export default {
   <div class="page-head__text offers__text">
     <h1 class="page-head__title offers__title" id="offers-title">${intro.subheading}</h1>
     <p class="page-head__lede offers__lede">${intro.body}</p>
-    <p class="price-note offers__notice">${data.priceNotice}</p>
+    <p class="price-note offers__price-note">${data.priceNotice}</p>
   </div>
   ${lead
     ? html`<figure class="page-head__aside offers__lead">
