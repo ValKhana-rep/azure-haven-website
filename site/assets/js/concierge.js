@@ -655,9 +655,11 @@
     function nearCancel(w) {
       return w.length > 4 && w !== 'cancer' && (distance(w, 'cancel', 1) <= 1 || distance(w, 'cancellation', 2) <= 2 || distance(w, 'refund', 1) <= 1)
     }
+    // 'I can't make our reservation, the form won't submit': trouble with the page, not a cancellation.
+    var FORM_TROUBLE = /\b(forms?|submit\w*|buttons?|web ?page|this page|website|errors?|broken|not working|wont work|doesnt work|wont load|glitch\w*)\b/
     function asksToCancel(q) {
       var lower = foldAccents(q.toLowerCase()).replace(/[‘’`']/g, '').replace(/\s+/g, ' ').replace(/\bchanging (rooms?|tables?)\b/g, ' ')
-      return CANCEL_RE.test(lower) || CANT_MAKE_IT.test(lower) || CANT_MAKE_BOOKING.test(lower) || CHANGE_RE.test(lower) || lower.split(/[^a-z]+/).some(nearCancel)
+      return CANCEL_RE.test(lower) || CANT_MAKE_IT.test(lower) || (CANT_MAKE_BOOKING.test(lower) && !FORM_TROUBLE.test(lower)) || CHANGE_RE.test(lower) || lower.split(/[^a-z]+/).some(nearCancel)
     }
     // "The Cascade for four people" names a table, not a room: the thing named is the answer. Stays keep the party answer, and
     // so does any question that also asks for a room.
@@ -687,8 +689,8 @@
     var NUM = '(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)'
     var ADULTS_RE = new RegExp('\\b' + NUM + '\\s*(adults?|grown[- ]?ups?)\\b')
     // '2 school-age children' or 'one small child': a number may come before up to two describing words; 'a'/'an' only right before the noun.
-    var KID = '(kids?|children|child|babies|baby|infants?|toddlers?|teens?|teenagers?)\\b'
-    var KIDS_RE = new RegExp('\\b(?:' + NUM + '\\s+(?:(?!(?:adults?|grown|and|with|plus|or|for|in|of|years?|yrs?|months?|old)\\b)[a-z]+[\\s-]+){0,2}?|(a|an)\\s+(?:\\d{1,2}[\\s-]+(?:years?|yrs?|months?)[\\s-]+old\\s+)?)' + KID, 'g')
+    var KID = '(kids?|children|child|babies|baby|infants?|toddlers?|teens?|teenagers?)\\b(?!\\s+(menus?|clubs?|pools?|areas?|activit\\w*|programs?|programmes?|polic\\w*|friendly))'
+    var KIDS_RE = new RegExp('\\b(?:' + NUM + '\\s+(?:(?!(?:adults?|grown|and|with|plus|or|for|in|of|years?|yrs?|months?|old)\\b)[a-z]+[\\s-]+){0,2}?|(a|an)\\s+(?:' + NUM + '[\\s-]+(?:years?|yrs?|weeks?|months?)[\\s-]+old\\s+|(?!(?:kids?|child)\\b)(?:small|little|young|newborn|new|toddler|teenage|older|younger)\\s+)?)' + KID, 'g')
     var FAMILY_RE = new RegExp('\\bfamily of\\s*' + NUM + '\\b')
     function count(v) { return /^\d+$/.test(v) ? parseInt(v, 10) : v === 'a' || v === 'an' ? 1 : NUMBER_WORDS[v] }
     /** The question without its headcount: '2 adults and 2 kids', 'a family of 4', '4 people'. */
@@ -700,13 +702,13 @@
       var ad = ADULTS_RE.exec(lower), fam = FAMILY_RE.exec(lower), kids = 0, km
       KIDS_RE.lastIndex = 0
       while ((km = KIDS_RE.exec(lower))) kids += count(km[1] || km[2]) || 0 // '1 child and 1 infant' is 2
-      if (fam) return count(fam[1]) || null
-      if (ad && kids) return (count(ad[1]) + kids) || null
       var people = PARTY_PEOPLE.exec(lower)
       var forAny = people ? null : PARTY_FOR.exec(lower)
       var v = people ? people[1] : forAny ? forAny[2] : null
       var n = !v ? 0 : /^\d+$/.test(v) ? parseInt(v, 10) : NUMBER_WORDS[v] || 0
       if (kids > n && (n || ROOM_RE.test(lower))) n = kids // children alone count only when a room is asked for
+      if (ad && kids) n = Math.max(n, count(ad[1]) + kids) // '7 people including 2 adults and 2 kids' stays 7
+      if (fam) n = Math.max(n, count(fam[1]) || 0)
       return n >= 1 ? n : null
     }
     /** The stays that sleep n or more, from the data. Packages are not added. */
@@ -755,10 +757,13 @@
       var forN = /\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/.test(lower0) && !ROOM_RE.test(lower0) && namedEntry(q)
       if (forN) return { type: 'answer', entry: forN, score: 99, cov: 1, alts: [], tokens: [] }
       var party = partySize(lower0)
+      if (party && /\b(kids?|child(ren)?|toddlers?|teens?|teenagers?|infants?|babies|baby)\b/.test(lower0) && /\b(spa|bath[\s-]?house|treatments?|massages?|rituals?)\b/.test(lower0)) return { type: 'none', tokens: [] }
+      var whereless = lower0.replace(/\b(our|my) (rooms?|suites?|villas?|stays?|house)\b/g, ' ')
       // 'A wedding for 50 guests', 'a boardroom day for 15 people': an event headcount, not a room search.
-      if (party && byId['events-and-weddings'] && EVENT_RE.test(lower0) && !ASKS_ROOM_RE.test(lower0)) return { type: 'answer', entry: byId['events-and-weddings'], score: 99, cov: 1, alts: [], tokens: [] }
-      if (TRANSPORT_RE.test(lower0) && (party || /\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/.test(lower0))) { party = null; q = withoutParty(lower0).replace(/\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/g, ' ') }
-      if (party && !ROOM_RE.test(lower0.replace(/\bbath[\s-]?house\b/g, ' ').replace(/\b(our|my) (rooms?|suites?|villas?|stays?|house)\b/g, ' '))) {
+      if (party && byId['events-and-weddings'] && EVENT_RE.test(lower0) && !ASKS_ROOM_RE.test(whereless)) return { type: 'answer', entry: byId['events-and-weddings'], score: 99, cov: 1, alts: [], tokens: [] }
+      // 'a room for 4 with airport pickup' asks for a room; 'a shuttle for four from the villa' does not
+      if (TRANSPORT_RE.test(lower0) && !/\b(a|an|any|need|book|have|want) (\w+ )?(rooms?|suites?|villas?|stays?|accommodations?)\b|\b(rooms?|suites?|villas?) for\b/.test(whereless) && (party || /\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/.test(lower0))) { party = null; q = withoutParty(lower0).replace(/\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/g, ' ') }
+      if (party && !ROOM_RE.test(whereless.replace(/\bbath[\s-]?house\b/g, ' '))) {
         var thing = namedEntry(q)
         if (thing) return { type: 'answer', entry: thing, score: 99, cov: 1, alts: [], tokens: [] }
         if (NOT_ROOM_RE.test(lower0)) { party = null; q = withoutParty(lower0) } // the number is not what it is about
