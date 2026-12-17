@@ -40,6 +40,12 @@
     [data-page="stay"] .stay-compare__table td[data-label="Size"] { grid-column: 1 / -1; }
     [data-page="stay"] .stay-compare__size .scalebar__bar { inline-size: calc(var(--m) * 1.5px); }
   }
+  /* enlarged text on a phone (an em query, so it follows the text size): a name such as "Driftwood" is wider than what
+     the rate leaves beside it and ran under the price. The rate drops to its own line under the name. */
+  @container (width < 15em) {
+    [data-page="stay"] .stay-compare__table tbody th { grid-column: 1 / -1; }
+    [data-page="stay"] .stay-compare__table td[data-label="Per night"] { grid-column: 1 / -1; grid-row: 2; text-align: start; }
+  }
   [data-page="stay"] .stay-compare__note { max-inline-size: 34em; color: var(--fg-2); }
 
   /* ------------------------------------------------------------ the four stays: shared frame */

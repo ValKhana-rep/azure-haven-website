@@ -209,7 +209,7 @@ describe('validate', () => {
     // Salt & Cedar Ritual is 90 minutes: last start 6:30 pm.
     assert.equal(B.lastStart(B.getItem(data, 'salt-and-cedar-ritual'), data), '18:30')
     assert.deepEqual(t('salt-and-cedar-ritual', '18:30'), {})
-    assert.match(t('salt-and-cedar-ritual', '18:31').time, /6:30 pm/)
+    assert.match(t('salt-and-cedar-ritual', '18:31').time, /6:30\spm/)
     // Sunrise Sound Bath is 45 minutes: last start 7:15 pm.
     assert.equal(B.lastStart(B.getItem(data, 'sunrise-sound-bath'), data), '19:15')
     assert.deepEqual(t('sunrise-sound-bath', '19:15'), {})
@@ -217,7 +217,7 @@ describe('validate', () => {
     // Bamboo Deep Tissue is 75 minutes: last start 6:45 pm.
     assert.equal(B.lastStart(B.getItem(data, 'bamboo-deep-tissue'), data), '18:45')
     assert.deepEqual(t('bamboo-deep-tissue', '08:00'), {})
-    assert.match(t('bamboo-deep-tissue', '07:59').time, /8:00 am/)
+    assert.match(t('bamboo-deep-tissue', '07:59').time, /8:00\sam/)
     assert.ok(t('bamboo-deep-tissue', '').time, 'a treatment needs a time')
     assert.ok(t('bamboo-deep-tissue', '25:00').time)
     assert.ok(t('bamboo-deep-tissue', '9am').time)
@@ -232,8 +232,8 @@ describe('validate', () => {
     const c = (time) => B.validate(data, req({ kind: 'table', itemId: 'the-cascade', date: '2026-12-20', time, guests: 4 }), NOW)
     assert.deepEqual(c('18:00'), {})
     assert.deepEqual(c('22:00'), {})
-    assert.match(c('17:59').time, /6:00 pm/)
-    assert.match(c('22:30').time, /10:30 pm/)
+    assert.match(c('17:59').time, /6:00\spm/)
+    assert.match(c('22:30').time, /10:30\spm/)
     assert.ok(c('23:00').time)
     assert.ok(c('').time, 'The Cascade needs a time')
   })

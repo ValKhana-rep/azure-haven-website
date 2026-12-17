@@ -22,6 +22,13 @@ const out = (v) => {
 export const html = (strings, ...vals) =>
   raw(strings.reduce((acc, s, i) => acc + s + (i < vals.length ? out(vals[i]) : ''), ''))
 
+/** A no-break space between a time and its am/pm ("7:00&nbsp;pm", "6&nbsp;pm"), so a line never breaks between
+    them. For a whole document: <script> and <style> contents are left alone (JSON and CSS must not get an entity). */
+export const keepTimes = (doc) =>
+  String(doc).split(/(<(script|style)\b[\s\S]*?<\/\2>)/i)
+    .map((part, i) => (i % 3 === 0 ? part.replace(/(\d) (am|pm)\b/g, '$1&nbsp;$2') : i % 3 === 1 ? part : ''))
+    .join('')
+
 /** J$1,240 (Jamaican dollars, decided by the owner). */
 export const price = (n) => `J$${Number(n).toLocaleString('en-US')}`
 export const href = (page, hash) => `${page}.html${hash ? `#${hash}` : ''}`

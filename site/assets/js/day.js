@@ -12,7 +12,7 @@
       var parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Jamaica', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())
       var get = function (t) { for (var i = 0; i < parts.length; i++) if (parts[i].type === t) return +parts[i].value; return 0 }
       var shown = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Jamaica', hour: 'numeric', minute: '2-digit' })
-        .format(new Date()).replace(/\s?AM$/, ' am').replace(/\s?PM$/, ' pm')
+        .format(new Date()).replace(/\s?AM$/, '\u00a0am').replace(/\s?PM$/, '\u00a0pm') // no-break: the time never wraps from its am/pm
       return { minutes: (get('hour') % 24) * 60 + get('minute'), shown: shown }
     } catch (e) { return null }
   }
