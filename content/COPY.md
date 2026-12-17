@@ -107,7 +107,7 @@ Wren searches the answers published on this site. It is not a person and not an 
 - Attribution under every answer: From the published answer: "[question]". <!-- src: ui -->
 - Answer link: Read the full answer on the FAQ <!-- src: ui -->
 - Empty: Nothing asked yet. Try one of the questions above, or write your own. <!-- src: ui -->
-- No match: I could not find that in the published answers. Write to the front desk at stay@azurehaven.example. A person replies, usually the same day. <!-- src: orig#contact -->
+- No match: I could not find that in the published answers. Write to the front desk at stay@azurehaven.example (example address). <!-- src: orig#contact -->
 - Too long: That is over 500 characters. Shorten it and ask again. <!-- src: cat CH-03 -->
 - Error: I could not reach the answers just now. Try again in a moment, or write to stay@azurehaven.example. <!-- src: cat CH-05 -->
 - Scripts off: Wren needs scripts switched on. The answers are all on the FAQ page. <!-- src: ui -->
@@ -127,7 +127,7 @@ Wren searches the answers published on this site. It is not a person and not an 
 - Tertiary link: Explore the suites <!-- src: orig#hero -->
 - Fact strip (three items, replaces the original trust line): <!-- src: orig#hero; "Best rate, booked direct" dropped -->
   - Free cancellation up to seven days before arrival; inside seven days the first night is retained <!-- src: cat CX-02 -->
-  - 35 min from Montego Bay <!-- src: orig#hero -->
+  - About 90 minutes from Montego Bay <!-- src: owner, 2026-12-17 -->
   - Front desk open 24 hours <!-- src: orig#contact -->
 - Strip link: Cancellation in full <!-- src: ui, to policies -->
 
@@ -167,7 +167,7 @@ Wren searches the answers published on this site. It is not a person and not an 
 
 ### The Haven
 - Heading: A house that was always meant to be quiet <!-- src: orig#about -->
-- Figures (three separate items): 31 suites and villas; ½ mile of quiet coast; 35 min from Montego Bay <!-- src: orig#about; "12 spa rituals" dropped -->
+- Figures (three separate items): 31 suites and villas; ½ mile of quiet coast; about 90 min from Montego Bay <!-- src: orig#about; "12 spa rituals" dropped -->
 - Link: Read the story <!-- src: ui -->
 
 ### Closing call to action
@@ -274,11 +274,11 @@ Wren searches the answers published on this site. It is not a person and not an 
 
 ### Cards
 1. **Sunrise Catamaran**, 3 hours. Leave at first light for the reef, back in time for breakfast. US$145 <!-- src: orig#experiences -->
-2. **Yard Cooking Class**, 4 hours. Market at eight, cook at eleven, eat at one, with Chef Orville. US$110
+2. **Yard Cooking Class**, 5 hours. Market at eight, cook at eleven, eat at one, with Chef Orville. US$110
 3. **Blue Hole & Falls**, half day. A guided morning at the falls, with a picnic packed by the kitchen. US$165
 
 - Button on each: Request this experience
-- Transfers: We meet guests at Montego Bay (MBJ) and drive you to the Haven in about thirty-five minutes. Add a transfer to your reservation request, or ask the front desk. <!-- src: cat FQ-02; one route -->
+- Transfers: We meet guests at Montego Bay (MBJ) and drive you to the Haven in about 90 minutes. Add a transfer to your reservation request, or ask the front desk. <!-- src: cat FQ-02; one route -->
 - Empty: No experiences are listed right now. Ask the front desk.
 
 ---
@@ -291,7 +291,7 @@ Wren searches the answers published on this site. It is not a person and not an 
 - Intro: Azure Haven began as a family house on a stretch of Negril coast too rocky for the crowds. It is still run by the same family, now with thirty-one suites, a spa built into the old cistern, and a kitchen that buys from whichever boat comes in first. <!-- src: orig#about -->
 
 ### Figures (separate items)
-- 31 suites and villas; ½ mile of quiet coast; 35 min from Montego Bay; six treatment rooms <!-- src: orig#about, orig#spa; "12 spa rituals" replaced -->
+- 31 suites and villas; ½ mile of quiet coast; about 90 min from Montego Bay; six treatment rooms <!-- src: orig#about, orig#spa; "12 spa rituals" replaced -->
 
 ### Section headings
 - The day, hour by hour. The coast. The family. <!-- src: ui, orig#about -->
@@ -312,7 +312,7 @@ Wren searches the answers published on this site. It is not a person and not an 
 
 ### Questions and answers
 1. **What time is check-in and check-out?** Check-in from 3:00 pm and check-out by 11:00 am. Early arrival and late departure can usually be arranged: write to the front desk the day before you travel. <!-- src: cat FQ-01 -->
-2. **Do you offer airport transfers?** Yes. We meet guests at Montego Bay (MBJ) and drive you to the Haven in about thirty-five minutes. Add a transfer to your reservation request, or ask the front desk. <!-- src: cat FQ-02 -->
+2. **Do you offer airport transfers?** Yes. We meet guests at Montego Bay (MBJ) and drive you to the Haven in about 90 minutes. Add a transfer to your reservation request, or ask the front desk. <!-- src: cat FQ-02 -->
 3. **Is the spa open to guests who are not staying?** The Bath House welcomes day guests by appointment, subject to availability. Ask for a time at least a day ahead in holiday season. <!-- src: cat FQ-03 -->
 4. **Are children welcome?** Very. The Little Turtle programme runs every morning in holiday season, and family villas sleep up to five. <!-- src: cat FQ-04 -->
 5. **What is the cancellation policy?** Free cancellation up to seven days before arrival. Inside seven days, the first night is retained. <!-- src: cat FQ-05 -->
@@ -331,7 +331,7 @@ The form opens the guest's own email app (mailto:). The page never says a messag
 - Page title: Contact — Azure Haven <!-- src: orig#contact -->
 - Meta description: Contact the Azure Haven front desk, open 24 hours: Norman Manley Boulevard, Negril, Jamaica. Weddings, retreats, boardroom days and transfers. <!-- src: orig#contact -->
 - Headline: Ask the front desk <!-- src: orig#contact -->
-- Intro: Weddings, retreats, boardroom days, transfers, or anything Wren could not answer. A person replies, usually the same day. <!-- src: orig#contact, "concierge" changed to "Wren" -->
+- Intro: Weddings, retreats, boardroom days, transfers, or anything Wren could not answer. <!-- src: orig#contact, "concierge" changed to "Wren" -->
 
 ### Details
 - Address: Norman Manley Boulevard, Negril, Jamaica
@@ -339,7 +339,7 @@ The form opens the guest's own email app (mailto:). The page never says a messag
 - Email: stay@azurehaven.example
 - Events: events@azurehaven.example <!-- src: cat FQ-06 -->
 - Hours (separate items): Front desk, open 24 hours. The Bath House, 8:00 am to 8:00 pm. The Cascade, 6:00 pm to 10:30 pm. <!-- src: orig#contact -->
-- Directions: About thirty-five minutes from Montego Bay. No map or step-by-step directions are published; ask the front desk. <!-- src: orig#contact, cat WI-25 -->
+- Directions: About 90 minutes from Montego Bay. No map or step-by-step directions are published; ask the front desk. <!-- src: orig#contact, cat WI-25 -->
 
 ### Form
 - Heading: Write to us
@@ -445,7 +445,7 @@ There are no accounts. This page lists requests saved in this browser, via `list
 
 **Reservations.** Stays, packages, treatments, tables and experiences are all requested on the reservation page. We ask for a name, an email and a phone number, and nothing more. This site has no booking system yet: a request is saved only in your browser and nothing is sent to the hotel, so follow it up by email or phone. <!-- src: orig#reservations, contract -->
 
-**Airport transfers.** We meet guests at Montego Bay (MBJ) and drive you to the Haven in about thirty-five minutes. Add a transfer to your reservation request, or ask the front desk. <!-- src: cat FQ-02 -->
+**Airport transfers.** We meet guests at Montego Bay (MBJ) and drive you to the Haven in about 90 minutes. Add a transfer to your reservation request, or ask the front desk. <!-- src: cat FQ-02 -->
 
 **Day guests at the Bath House.** Day guests are welcome by appointment, subject to availability. Ask for a time at least a day ahead in holiday season. <!-- src: cat FQ-03 -->
 
@@ -473,7 +473,7 @@ There are no accounts. This page lists requests saved in this browser, via `list
 
 1. Currency settled as USD (owner, 2026-12-17). Whether prices are per person or per couple, and what taxes and fees apply, is still unpublished (cat WI-10).
 2. Hours for Firefly Beach Kitchen, Sorrel & Sea Moss, the Little Turtle programme and catamaran departures are unpublished. Copy states none.
-3. "A person replies, usually the same day" is the original's line. Confirm the team can stand behind it.
+3. "A person replies, usually the same day" was the original's line. Removed by the owner, 2026-12-17; a demonstration notice is on every page instead.
 4. The original says Blue Mahoe House has a "Boardroom for 12" (amenity) while the FAQ answer says it holds twenty for a boardroom day. Both are the original's; check which is right.
 5. The original's sign-in, "My stays" account and "held against your guest account" claim have no backend behind them. The deck drops them. Add accounts only with a real backend.
 6. Package season has no year; badges map to packages by page order.

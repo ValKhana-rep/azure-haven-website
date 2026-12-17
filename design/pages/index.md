@@ -3,7 +3,7 @@
 Source module: `src/pages/index.mjs`. Order: hero, a day at the Haven, the four stays, holiday season, the Bath House, the table, one guest voice, getting here, closing request.
 
 ## What the eye meets
-1. **First:** the headline over photo-01 (pastel sunrise, turquoise shore). One primary button, "Request a reservation"; the two secondary links sit quieter. The full cancellation sentence and "35 min from Montego Bay" sit under the buttons as plain small text, not tracked caps on the photo. Scrim measured so every text pixel is at least 4.5:1.
+1. **First:** the headline over photo-01 (pastel sunrise, turquoise shore). One primary button, "Request a reservation"; the two secondary links sit quieter. The full cancellation sentence and "About 90 minutes from Montego Bay" sit under the buttons as plain small text, not tracked caps on the photo. Scrim measured so every text pixel is at least 4.5:1.
 2. **Second:** the day. Eight times down the page in one strong column (time large, deep sea blue; title; one line; one link). This is the signature: it should feel like reading a tide table, not a card grid. On desktop the times can sit in a left rail with the text to the right; a sticky first-light-to-night colour shift (dawn pastel to deep blue) behind the list is welcome if it respects reduced motion and contrast. No photos inside the timeline: the hero already shows first light, and eight thumbnails would double the mobile length.
 3. **Third:** the stays table. A real `<table>`, smallest to largest, the rate column right-aligned with tabular figures. On phones each row stacks into a two-line block (name and rate on line one; suits, sleeps, size on line two) with the button underneath. No photos here; the stay page has them.
 
@@ -17,7 +17,7 @@ Source module: `src/pages/index.mjs`. Order: hero, a day at the Haven, the four 
 
 ## Left out on purpose (and why)
 - **Experiences** as a section: the timeline already links to the catamaran and the cooking class at their real times; a third card row would repeat them.
-- **The Haven story and the stat strip:** they belong on `haven.html`; the 31 suites and 35 minutes are already said in the hero copy.
+- **The Haven story and the stat strip:** they belong on `haven.html`; the 31 suites and 90 minutes are already said in the hero copy.
 - **Per-outlet ratings and dining prices:** detail for the dining page; the home sells the kitchen, not the menu.
 - **The six treatments in full:** the section names the shortest and longest only.
 - **FAQ:** the practical facts guests ask first (check-in, check-out, transfer, front desk) are in Getting here.

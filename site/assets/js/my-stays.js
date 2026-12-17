@@ -313,7 +313,7 @@
       dlg.returnValue = ''
       dlg.addEventListener('close', done)
       dlg.showModal()
-    } else if (window.confirm('Delete this request from this browser? Its name, email, phone and note are removed. It cannot be undone. Nothing was sent to the Haven.')) {
+    } else if (window.confirm('Delete this request from this browser? ' + role('delete-note').textContent)) {
       dlg.returnValue = 'delete'
       done()
     }

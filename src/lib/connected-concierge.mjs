@@ -98,8 +98,9 @@ export const EDITS = [
 `),
   replace('ask the remote first', '      say(engine.search(q))\n',
     String.raw`      var local = engine.search(q)
-      // Cancelling, refunds and changes always get Wren's own scoped answer (stays rule + front desk), never the AI's.
-      var ownAnswer = local.type === 'answer' && local.entry && local.entry.id === 'cancellation-policy'
+      // Cancelling, refunds and changes always get Wren's own scoped answer (stays rule + front desk), never the AI's;
+      // so does 'is this a real hotel?' (the demonstration notice).
+      var ownAnswer = local.type === 'answer' && local.entry && (local.entry.id === 'cancellation-policy' || local.entry.id === 'demo')
       if (remote && !ownAnswer && (local.type === 'answer' || local.type === 'none')) askAi(q, local)
       else say(local)
 `),

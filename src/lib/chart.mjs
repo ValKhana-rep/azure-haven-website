@@ -190,7 +190,7 @@ function westChart({ view = [20, 36, 600, 414], compact = false, cls = '' } = {}
   ${label(mx - 14, my - 20, 'Montego Bay (MBJ)', '', 'end')}
   ${compact ? '' : label(WEST.lucea[0], WEST.lucea[1], 'Lucea', '', 'middle')}
   ${compact ? '' : label(WEST.sav[0], WEST.sav[1], 'Savanna-la-Mar', '', 'middle')}
-  ${label(WEST.minutes[0], WEST.minutes[1], 'about 35 minutes', 'chart__label--route', 'middle')}
+  ${label(WEST.minutes[0], WEST.minutes[1], 'about 90 minutes', 'chart__label--route', 'middle')}
   <text class="chart__water" x="${view[0] + 22}" y="${view[1] + 48}" font-size="${compact ? 25 : 22}">Caribbean Sea</text>
   <g transform="translate(${view[0] + 62} ${view[1] + (compact ? 150 : 140)}) scale(${compact ? 0.62 : 0.55})">${compassBody()}</g>
 </svg>`)
@@ -212,7 +212,7 @@ export function coastHero({ content = '', photo = 'photo-01-portrait', photoAlt 
   </figure>
   <figure class="coast-hero__chart">
     ${westChart({ view: [24, 48, 560, 380], compact: true, cls: 'coast-hero__map' })}
-    <figcaption class="coast-hero__caption">Azure Haven is on Norman Manley Boulevard in Negril, at the western tip of Jamaica, about 35 minutes by road from Montego Bay (MBJ).</figcaption>
+    <figcaption class="coast-hero__caption">Azure Haven is on Norman Manley Boulevard in Negril, at the western tip of Jamaica, about 90 minutes by road from Montego Bay (MBJ).</figcaption>
   </figure>
 </div>`
 }
@@ -419,7 +419,7 @@ export function dayCurve(dayTimeline, { linkHref = (h) => h, headingLevel = 3, i
 /* ------------------------------------------------------------------ route map */
 
 /** Negril to Montego Bay, with a locator of the whole island. Informative: the caption is its text. */
-export function routeMap({ caption = 'Azure Haven is in Negril, at the western tip of Jamaica. Montego Bay (MBJ) is along the north coast, about 35 minutes by road; we meet guests there and drive them to the Haven.' } = {}) {
+export function routeMap({ caption = 'Azure Haven is in Negril, at the western tip of Jamaica. Montego Bay (MBJ) is along the north coast, about 90 minutes by road; we meet guests there and drive them to the Haven.' } = {}) {
   const m = sourceMaps()
   const view = [20, 36, 600, 414]
   // Locator: the whole island, with the chart's frame drawn on it.

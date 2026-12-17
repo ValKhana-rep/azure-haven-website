@@ -39,13 +39,20 @@ const siteData = {
     // Corrected: "Best rate, booked direct" dropped (unsupported). Cancellation stated in full per brief.
     trust: [
       "Free cancellation up to seven days before arrival",
-      // Travel time is on the original but not externally checked.
-      "35 min from Montego Bay",
+      // Travel time set by the owner on 2026-12-17, from published estimates (the original said 35 min).
+      "About 90 minutes from Montego Bay",
     ],
     ctas: [
       { label: "See holiday offers", href: "#offers" },
       { label: "Explore the suites", href: "#rooms" },
     ],
+  },
+
+  // Owner's decision, 2026-12-17: every page says that this is a demonstration. One text per build target, because a ticket
+  // raised on the connected build does reach the Haven's guest desk. {phone} is contact.phone (src/lib/demo-notice.mjs).
+  demoNotice: {
+    public: "Azure Haven is a demonstration site. Requests are not monitored. For real enquiries, call {phone}.",
+    connected: "Azure Haven is a demonstration site. For real enquiries, call {phone}.",
   },
 
   contact: {
@@ -55,13 +62,13 @@ const siteData = {
     phoneHref: "tel:+18768995492",
     email: "stay@azurehaven.example",
     emailHref: "mailto:stay@azurehaven.example",
+    emailNote: "(example address)", // printed after every email address: .example never receives mail
     eventsEmail: "events@azurehaven.example",
     frontDesk: "Open 24 hours",
     formHeading: "Ask the front desk",
-    // "A person replies, usually the same day" is kept from the original. It is an unsupported
-    // response-time promise (WI-11d). Owner to confirm or remove.
+    // "A person replies, usually the same day" was an unsupported promise (WI-11d): removed by the owner, 2026-12-17.
     formCopy:
-      "Weddings, retreats, boardroom days, transfers — or anything the concierge could not answer. A person replies, usually the same day.",
+      "Weddings, retreats, boardroom days, transfers — or anything the concierge could not answer.",
     formFields: ["Name", "Email", "Message"],
     formSubmitLabel: "Send message",
   },
@@ -364,12 +371,12 @@ const siteData = {
     {
       id: "yard-cooking-class",
       name: "Yard Cooking Class",
-      duration: "4 hours",
+      duration: "5 hours",
       price: 110,
       priceLabel: null,
       priceUnit: null, // As above.
-      // Start times, read from the description ("market at eight, cook at eleven, eat at one"). Each is a
-      // start time, not a stage of one five-hour class: the class takes four hours (see duration).
+      // One class with three stages ("market at eight, cook at eleven, eat at one"), never three start times. Five hours:
+      // set by the owner on 2026-12-17 to match those stages (the original said 4 hours).
       description: "Market at eight, cook at eleven, eat at one — with Chef Orville.",
       photo: "verandah",
     },
@@ -436,7 +443,7 @@ const siteData = {
         id: "airport-transfers",
         question: "Do you offer airport transfers?",
         answer:
-          "Yes. We meet guests at Montego Bay (MBJ) and drive you to the Haven in about thirty-five minutes. Add a transfer to your reservation request, or ask the front desk.",
+          "Yes. We meet guests at Montego Bay (MBJ) and drive you to the Haven in about 90 minutes. Add a transfer to your reservation request, or ask the front desk.",
         // No transfer price, vehicle or booking option shown (WI-18).
       },
       {
@@ -463,7 +470,7 @@ const siteData = {
         id: "events-and-weddings",
         question: "Can I host a business function or a wedding?",
         answer:
-          "Blue Mahoe House holds twenty for a boardroom day and sixty for a reception. Write to events@azurehaven.example and we will send the pack.",
+          "Blue Mahoe House holds twenty for a boardroom day and sixty for a reception. Write to events@azurehaven.example (example address) and we will send the pack.",
         // Event pricing not stated.
       },
       {
@@ -494,8 +501,8 @@ const siteData = {
     // Corrected: "12 Spa rituals" is wrong. Six treatments, six treatment rooms. Never print 12.
     { value: "6", label: "Spa treatments, in six treatment rooms" },
     { value: "½ mile", label: "Of quiet coast" },
-    // Travel time is on the original and is not externally checked.
-    { value: "35 min", label: "From Montego Bay" },
+    // Travel time set by the owner on 2026-12-17, from published estimates (the original said 35 min).
+    { value: "90 min", label: "From Montego Bay, roughly" },
   ],
 
   // Eight-stop day, from BRIEF.md. Sort minutes are used for ordering only.
@@ -579,7 +586,7 @@ const siteData = {
     // Scope unknown. The original does not say whether this applies to packages, treatments, dining or experiences.
     cancellationScope: null,
     // The one sentence every page uses about packages, treatments, tables and experiences. Shared, so the wording cannot drift.
-    cancellationScopeNote: "This cancellation policy applies to stays. Ask the front desk about packages, treatments, tables and experiences.",
+    cancellationScopeNote: "Our cancellation policy covers stays only. Ask the front desk about packages, treatments, tables and experiences.",
     packagesPeriod: "Packages run from 12 December to 6 January.",
     packagesRates: "Rates are for two unless the package says otherwise.",
     packagesInclude: "Every package includes breakfast on the terrace.",

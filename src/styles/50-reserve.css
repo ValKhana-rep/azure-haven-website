@@ -425,7 +425,7 @@
        button sits over the code */
     @container reserve-flow (width < 40rem) {
       & .reserve-saved__ref:not([hidden]) { grid-template-columns: minmax(0, 1fr); padding: var(--s4) var(--s3); }
-      & .reserve-saved__ref > .button { grid-column: 1; grid-row: auto; justify-self: start; }
+      & .reserve-saved__ref > .button { grid-column: 1; grid-row: auto; justify-self: start; max-inline-size: 100%; }
     }
     & .reserve-saved > .reserve-honesty { max-inline-size: 40rem; }
     & .reserve-saved__actions {

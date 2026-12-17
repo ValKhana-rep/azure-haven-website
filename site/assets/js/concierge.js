@@ -25,6 +25,7 @@
 
   var WORD_MAP = {
     // British, American and Jamaican spellings and short forms
+    taxes: 'tax', // stem() would give "taxe"
     colour: 'color', favourite: 'favorite', programme: 'program', centre: 'center', fibre: 'fiber', travelling: 'traveling',
     traveller: 'traveler', organise: 'organize', licence: 'license', enquire: 'inquire', enquiry: 'inquiry', grey: 'gray',
     cancelled: 'cancel', cancelling: 'cancel', canceled: 'cancel', canceling: 'cancel', cancelation: 'cancellation',
@@ -35,6 +36,24 @@
     three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', twelve: '12',
     twenty: '20', thirty: '30', sixty: '60', eleven: '11'
   }
+
+  // Common English words that are not this site's vocabulary. They are spelled right, so the typo repair leaves them alone:
+  // "start" is not a typo of "star" (reviews), nor "service" of "serve".
+  var COMMON = {}
+  ;('along around battery begin beginning bench block brand brown burning cable carry certain channel chapter chicken ' +
+    'cleaner connect contain content crown current dancing deliver diver diving feeling festival fight finger found ' +
+    'fountain glass guess heating horse interest leather maintain mention mouse normal north paper personal plane police ' +
+    'process reason receive remain remember remove right round server service serving session shake share sharp short sight ' +
+    'singer smooth snorkel snorkeling speed spend stage stair stand start station steak steal stock stone store storm story ' +
+    'strange stream street strong surprise teach tight timer toast towel tower trail train vending village waiter weather ' +
+    'white reading theater babysitter babysitting childcare kayak kayaking manicure pedicure rental').split(' ').forEach(function (w) { COMMON[w] = 1 })
+
+  // "Do you offer X?", "Is X included?": these words say nothing about X, so they never choose an answer by themselves.
+  var FILLER = {}
+  ;('provide provides provided providing offering offerings offered include includes included including inclusive inclusion inclusions ' +
+    'comes covered supply supplies supplied feature features').split(' ').forEach(function (w) { FILLER[w] = 1 })
+  // "offer" the verb ("do you offer", "the spa offers") is filler; the noun ("any offers", "a special offer") is the packages.
+  var OFFER_VERB = /\b(you|we|they|it|he|she|hotel|resort|haven|property|spa|house|villa|suite|studio|restaurant|kitchen|bar|staff|team|to|also|still|even|currently|not|dont|doesnt) (offers?)\b/g
 
   // Phrase rewrites run on the lower-cased, accent-stripped text before it is split into words.
   var PHRASES = [
@@ -59,7 +78,7 @@
     [/\bhow (do|can|would) (i|we) get (there|here|to)\b/g, ' directions '],
     [/\bgetting (there|here|to)\b/g, ' directions '],
     [/\bwhere (is|are|s)\b/g, ' location '],
-    [/\b(day|casual) (guests?|visitors?|visits?)\b/g, ' dayguest '],
+    [/\b(day|casual) (guests?|visitors?|visits?|pass(es)?)\b/g, ' dayguest '],
     [/\bnon[\s-]?(guests?|residents?)\b/g, ' dayguest '],
     [/\b(not|n t|isn t|aren t) staying\b/g, ' dayguest '],
     [/\bwithout staying\b/g, ' dayguest '],
@@ -153,6 +172,7 @@
   function rawTokens(text) {
     var s = foldAccents(String(text == null ? '' : text).toLowerCase())
     s = s.replace(/(\w)[‘’`'](\w)/g, '$1$2').replace(/[‘’`']/g, ' ').replace(/&/g, ' and ')
+    s = s.replace(OFFER_VERB, '$1 provide')
     PHRASES.forEach(function (p) { s = s.replace(p[0], p[1]) })
     var words = s.replace(/[^a-z0-9$]+/g, ' ').trim().split(' ')
     var out = []
@@ -238,15 +258,17 @@
     return 'Starts ' + orList(item.startTimes.map(shortTime)) + ' · takes ' + String(item.duration).toLowerCase() + '.'
   }
 
+  /** The email address as it is printed: with its "(example address)" note. */
+  function emailText(c) { return c.email + (c.emailNote ? ' ' + c.emailNote : '') }
   function frontDeskLine(contact) {
     var c = contact || {}
-    return 'The front desk is open 24 hours' + (c.phone ? ': phone ' + c.phone : '') + (c.email ? (c.phone ? ' or' : ':') + ' email ' + c.email : '') + '.'
+    return 'The front desk is open 24 hours' + (c.phone ? ': phone ' + c.phone : '') + (c.email ? (c.phone ? ' or' : ':') + ' email ' + emailText(c) : '') + '.'
   }
   function frontDeskLinks(contact) {
     var c = contact || {}
     var links = [{ label: 'Contact the front desk', href: 'contact.html' }]
     if (c.phoneHref) links.push({ label: 'Call ' + c.phone, href: c.phoneHref })
-    if (c.emailHref) links.push({ label: 'Email ' + c.email, href: c.emailHref })
+    if (c.emailHref) links.push({ label: 'Email ' + emailText(c), href: c.emailHref })
     return links
   }
 
@@ -320,11 +342,11 @@
       add({
         id: 'contact', kind: 'contact', title: 'Contact the front desk', question: 'How do I contact the front desk?',
         lines: ['The front desk is ' + String(contact.frontDesk || 'open 24 hours').replace(/^Open/, 'open') + '.',
-          contact.phone ? 'Phone ' + contact.phone + '.' : '', contact.email ? 'Email ' + contact.email + '.' : '',
+          contact.phone ? 'Phone ' + contact.phone + '.' : '', contact.email ? 'Email ' + emailText(contact) + '.' : '',
           contact.address ? 'Address: ' + contact.address + '.' : ''],
         keys: 'contact phone email address call write frontdesk reach speak talk person human staff',
         links: [{ label: 'Contact the front desk', href: 'contact.html' }, contact.phoneHref ? { label: 'Call ' + contact.phone, href: contact.phoneHref } : null,
-          contact.emailHref ? { label: 'Email ' + contact.email, href: contact.emailHref } : null].filter(Boolean),
+          contact.emailHref ? { label: 'Email ' + emailText(contact), href: contact.emailHref } : null].filter(Boolean),
         related: ['hours', 'location']
       })
     }
@@ -333,7 +355,7 @@
     add({
       id: 'location', kind: 'location', title: 'Where Azure Haven is', question: 'Where is Azure Haven and how do I get there?',
       lines: ['Azure Haven is in ' + ((data.brand && data.brand.location) || 'Negril, Jamaica') + (contact.address ? ', at ' + contact.address : '') + '.',
-        statMbj ? 'It is ' + statMbj.value + ' ' + String(statMbj.label).toLowerCase() + '.' : '',
+        statMbj ? 'It is about ' + String(statMbj.value).replace(/\bmin\b/, 'minutes') + ' from Montego Bay by road.' : '',
         statCoast ? 'The property sits on ' + statCoast.value + ' ' + String(statCoast.label).toLowerCase() + '.' : '',
         'The front desk can arrange a transfer from Montego Bay (MBJ); see the transfers answer.'],
       keys: 'location address where directions map negril jamaica getting here find far distance coast near',
@@ -481,6 +503,13 @@
         links: [{ label: 'Read about the Haven', href: 'haven.html' }], related: ['stay']
       })
     }
+    if (data.demoNotice) {
+      add({
+        id: 'demo', kind: 'about', title: 'About this site', question: 'Is Azure Haven a real hotel?',
+        lines: [data.demoNotice], keys: 'demonstration fictional fake genuine',
+        links: [contact.phoneHref ? { label: 'Call ' + contact.phone, href: contact.phoneHref } : { label: 'Contact', href: 'contact.html' }], related: ['contact']
+      })
+    }
     add({
       id: 'identity', kind: 'identity', title: 'About Wren', question: 'Are you a person?',
       lines: ["I’m Wren. I search the answers on this site, so I’m not a person and I’m not an AI. I cannot take a reservation or see availability."],
@@ -525,8 +554,8 @@
       // Returns {t, known}. word is one raw token.
       var c = canon(word)
       if (vocab[c]) return { t: c, known: true }
-      if (/^\d/.test(word) || word.length < 5) return { t: c, known: false }
-      var max = word.length >= 7 ? 2 : 1
+      if (/^\d/.test(word) || word.length < 5 || COMMON[word] || COMMON[stem(word)]) return { t: c, known: false }
+      var max = word.length >= 8 ? 2 : 1
       var best = null
       var bestD = max + 1
       var bestDf = -1
@@ -548,6 +577,8 @@
       var out = []
       rawTokens(q).forEach(function (w) {
         var r = repair(w)
+        if (FILLER[w]) r = { t: r.t, known: r.known, filler: true }
+        if (/^availab/.test(w)) r = { t: r.t, known: r.known, weak: true }
         if (seen[r.t]) return
         seen[r.t] = 1
         out.push(r)
@@ -563,6 +594,12 @@
       [/\b(smoke|smoking|smoker|smokers|vape|vaping|cigarettes?|cigars?)\b/, 'smoking is allowed'],
       [/\b(pets?|dogs?|cats?|puppy|puppies|kittens?)\b/, 'pets are welcome'],
       [/\broom[\s-]?service\b/, 'room service is offered'],
+      [/\ball[\s\u2010-\u2015-]*inclusive\b/, 'stays are all-inclusive'],
+      [/\b(tax(es|ed|ation)?|vat|gct|fees?|service[\s-]charges?|surcharges?)\b/, 'taxes, service charges or other fees are added to the listed prices'],
+      // gratuities, not advice ("tips for packing") and not a place ("the western tip of Jamaica")
+      [/\b(gratuit(y|ies)|tipping|tip(?! of\b)|tips(?! (for|on|about) (?!.*\b(staff|drivers?|servers?|waiters?|therapists?|guides?|housekeep\w*|service)\b)))\b/, 'tips are included or expected'],
+      // a hired car is not the airport transfer ("car" alone finds it)
+      [/\b(car|vehicle|jeep|scooter|bike|bicycle)s?[\s-](rentals?|hire)\b|\b(rent|hire|renting|hiring) (a |an |our |my |some )?(car|vehicle|jeep|scooter|bike|bicycle)s?\b/, 'car, scooter or bicycle hire is offered'],
     ]
     var DAY_WORDS = { monday: 1, tuesday: 1, wednesday: 1, thursday: 1, friday: 1, saturday: 1, sunday: 1 }
     var NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }
@@ -604,9 +641,12 @@
       copy.links = e.links.concat(frontDeskLinks(data && data.contact))
       return copy
     }
+    // "I can't make it" is about cancelling only at the end of its clause, with a day, or for something booked. "Can't make it
+    // before midnight" (a late check-in), "to the front desk" or "up the stairs" is about something else.
+    var CANT_MAKE_IT = /\b(cant|cannot|can not|wont|will not|unable to|not able to) make it(?=\s*([.,;:!?)]|$)| (and|but|so|or|because|since|due|do|does|will|what|can|is|are)\b| (today|tonight|tomorrow|after all|any ?more|this (?!far|way)\w+|next \w+)\b| on (the )?(\d|mon|tues?|wed|thur?s?|fri|sat|sun|jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)| (to|for) (dinner|breakfast|brunch|lunch|(my|our|the) (\w+ )?(reservations?|bookings?|stays?|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|breakfasts?|brunch(es)?|lunch(es)?|tables?|catamaran|excursions?|spa|weddings?|events?))\b)/
     // Cancelling, refunds and changes. Every such question gets the same answer (cancellationLines), whatever it names:
     // the words are never used to decide whether the stay rule applies, because the answer says so itself.
-    var CANCEL_RE = /\b(cancel\w*|cancle\w*|cansel\w*|(non-?)?refund\w*|reimburse\w*|money back|call(ed|ing)? (it |this |that |everything )?off|reschedul\w*|postpon\w*|withdraw\w*|deposits? back|no longer (want|need)|no[- ]?shows?|not show(ing)? up|dont show up|(?<!\b(not|dont|never|to|wanna) )miss(ed|es|ing)? (my|our|the|this|that|a) (\w+ )?(reservations?|bookings?|stays?|arrival|check[- ]?in|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|tables?|catamaran|excursions?|spa)|(cant|cannot|can not|wont|will not|unable to|not able to) make it(?! (up|down|out|work|through|across|over|into|onto|by|for|in time)\b)|back(ed|ing|s)? out|pull(ed|ing|s)? out of|push(ed|es|ing)? (my|our|the|this|that) (\w+ )?(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival|check-?in|trip|visit|dinner) (\w+ ){0,2}back|bring(ing|s)? (my|our|the|this|that) (\w+ )?(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival|check-?in|trip|visit|dinner) (\w+ ){0,2}forward|mov(e|ed|es|ing) (\w+ ){1,2}(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival))\b/
+    var CANCEL_RE = /\b(cancel\w*|cancle\w*|cansel\w*|(non-?)?refund\w*|reimburse\w*|money back|call(ed|ing)? (it |this |that |everything )?off|reschedul\w*|postpon\w*|withdraw\w*|deposits? back|no longer (want|need)|no[- ]?shows?|not show(ing)? up|dont show up|(?<!\b(not|dont|never|to|wanna) )miss(ed|es|ing)? (my|our|the|this|that|a) (\w+ )?(reservations?|bookings?|stays?|arrival|check[- ]?in|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|tables?|catamaran|excursions?|spa)|back(ed|ing|s)? out|pull(ed|ing|s)? out of|push(ed|es|ing)? (my|our|the|this|that) (\w+ )?(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival|check-?in|trip|visit|dinner) (\w+ ){0,2}back|bring(ing|s)? (my|our|the|this|that) (\w+ )?(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival|check-?in|trip|visit|dinner) (\w+ ){0,2}forward|mov(e|ed|es|ing) (\w+ ){1,2}(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival))\b/
     // A change to something the guest has or is planning, not a change of money, clothes or towels (nor a changing room).
     var CHANGE_RE = /\b(chang(e|es|ed|ing)|amend\w*|modif(y|ies|ied|ying|ications?)|mov(e|ed|ing)|switch(ed|ing)?|swap(ped|ping)?|alter(ed|ing)?|shorten(ed|ing)?|extend(ed|ing)?|void) (?!(\w+ ){0,2}(money|currency|cash|dollars?|clothes|clothing|towels?|sheets?|linens?|bedding|diapers?|nappy|nappies)\b)(to |of )?(a|an|my|our|your|the|this|that|it|these|those|dates?|days?|times?|plans?|names?|rooms?|suites?|villas?|stays?|bookings?|reservations?|orders?|packages?|treatments?|tables?)\b|\b(make|making|made|allow|allowed|accept|permit) (\w+ )?changes?\b|\bchange (fees?|charges?|polic(y|ies)|requests?)\b|\b(plans?|dates?|bookings?|reservations?) ((have|has|had|might|may|will|do|does|should|need|needs|must|can|could|be|been|to) )*(chang(e|es|ed|ing)|fall|falls|fell)\b/
     /** "cancilation", "canel", "refnd": a near spelling of the subject. */
@@ -615,7 +655,27 @@
     }
     function asksToCancel(q) {
       var lower = foldAccents(q.toLowerCase()).replace(/[‘’`']/g, '').replace(/\s+/g, ' ').replace(/\bchanging (rooms?|tables?)\b/g, ' ')
-      return CANCEL_RE.test(lower) || CHANGE_RE.test(lower) || lower.split(/[^a-z]+/).some(nearCancel)
+      return CANCEL_RE.test(lower) || CANT_MAKE_IT.test(lower) || CHANGE_RE.test(lower) || lower.split(/[^a-z]+/).some(nearCancel)
+    }
+    // "The Cascade for four people" names a table, not a room: the thing named is the answer. Stays keep the party answer, and
+    // so does any question that also asks for a room.
+    var ROOM_RE = /\b(rooms?|suites?|villas?|house|stays?|accommodations?|sleeps?|lodging)\b/
+    var NOT_ROOM_RE = /\b(massages?|treatments?|spa|bath ?house|rituals?|tables?|restaurants?|breakfast|brunch|lunch|dinner|supper|class(es)?|tours?|trips?|excursions?|catamaran|boat|experiences?|transfers?)\b/
+    function plainName(s) { return foldAccents(String(s).toLowerCase()).replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '') }
+    var named = []
+    ;['outlets', 'treatments', 'experiences', 'packages'].forEach(function (k) {
+      ;((data && data[k]) || []).forEach(function (i) {
+        var name = plainName(i.name)
+        named.push([name, i.id], [name.split(' ').slice(0, 2).join(' '), i.id])
+        if (k === 'outlets') named.push([name.split(' ')[0], i.id])
+      })
+    })
+    named.sort(function (a, b) { return b[0].length - a[0].length }) // the longest name wins
+    /** The restaurant, treatment, experience or package that the question names, or null. */
+    function namedEntry(q) {
+      var text = ' ' + plainName(q) + ' '
+      var hit = named.filter(function (n) { return text.indexOf(' ' + n[0] + ' ') >= 0 })[0]
+      return hit ? byId[hit[1]] : null
     }
     function partySize(lower) {
       var people = PARTY_PEOPLE.exec(lower)
@@ -646,6 +706,8 @@
       }
     }
 
+    // "Is this real?", "Is Azure Haven a real hotel?" (not "are you a real person", which is about Wren)
+    var REAL_RE = /\b(demo|demonstration) (site|website|hotel|only|version)\b|\b(a|just a) (demo|demonstration)\b|\b(fictional|fictitious|scam|legit|legitimate)\b|\b(real|fake|genuine|exists?)\b.*\b(hotel|resort|website|site|business|property|company)\b|\b(is|does) (this|it|that|azure haven|the haven|the hotel|the resort|this (hotel|place|site|website|resort))( all| really| actually)?( an?)? (real|fake|genuine|exist)( (place|one))?\s*[?.!]*$/
     var SMALLTALK = /^(hi|hello|hey|hiya|good (morning|afternoon|evening)|yo|greetings|howdy|wah gwaan|wagwan|irie)\b[\s!.,?]*(wren)?[\s!.?]*$/i
     var THANKS = /^(thanks?|thank you|thx|cheers|nice one|ta|appreciate it|great thanks|perfect|brilliant|cool)\b[^a-z]*(wren)?[\s!.]*$/i
 
@@ -658,13 +720,22 @@
       // First of all, so that no other word in the question (a pet, a date, a deposit) can lead anywhere else.
       if (byId['cancellation-policy'] && asksToCancel(q)) return { type: 'answer', entry: byId['cancellation-policy'], score: 99, cov: 1, alts: [], tokens: [] }
       var lower0 = q.toLowerCase()
+      if (byId.demo && REAL_RE.test(lower0)) return { type: 'answer', entry: byId.demo, score: 99, cov: 1, alts: [], tokens: [] }
       // Topics the site says nothing about are checked on the raw words before any stemmed matching: "smoke" must not
       // find "pimento-smoked snapper" (smoked is a different word, and the regex is whole-word).
       for (var u = 0; u < UNKNOWN_TOPICS.length; u++) {
         if (UNKNOWN_TOPICS[u][0].test(lower0)) return { type: 'none', tokens: [], topic: UNKNOWN_TOPICS[u][1] }
       }
       // "Room for 4 people" asks for the stays that fit. Packages come only when the guest asks about them.
+      // "The Cascade for four": a named restaurant, treatment, experience or package with a bare number is about that thing.
+      var forN = /\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/.test(lower0) && !ROOM_RE.test(lower0) && namedEntry(q)
+      if (forN) return { type: 'answer', entry: forN, score: 99, cov: 1, alts: [], tokens: [] }
       var party = partySize(lower0)
+      if (party && !ROOM_RE.test(lower0.replace(/\bbath[\s-]?house\b/g, ' '))) {
+        var thing = namedEntry(q)
+        if (thing) return { type: 'answer', entry: thing, score: 99, cov: 1, alts: [], tokens: [] }
+        if (NOT_ROOM_RE.test(lower0)) { party = null; q = lower0.replace(PARTY_PEOPLE, ' ') } // the number is not what it is about
+      }
       if (party && !PACKAGE_RE.test(lower0) && !PRICE_RE.test(lower0)) return { type: 'answer', entry: partyAnswer(party, q), score: 99, cov: 1, alts: [], tokens: [] }
       var meal = MEAL_RE.exec(lower0)
       if (meal && MEAL_ASK_RE.test(lower0) && !PACKAGE_RE.test(lower0) && !/\binclud/.test(lower0) &&
@@ -681,11 +752,17 @@
       var toks = analyze(q)
       if (!toks.length) return { type: 'none', tokens: [] }
       if (toks.some(function (x) { return !x.known && UNPUBLISHED[x.t] })) return { type: 'none', tokens: toks }
+      // What the question is about, without "offer" and "include": if the site has none of it, say so.
+      var subjects = toks.filter(function (x) { return !x.filler })
+      if (!subjects.some(function (x) { return x.known })) return { type: 'none', tokens: toks }
+      // "Is babysitting available?" is about babysitting, not about how to reserve.
+      if (!subjects.some(function (x) { return x.known && !x.weak }) &&
+        subjects.some(function (x) { return !x.known && !DAY_WORDS[x.t] && !/^\d+$/.test(x.t) })) return { type: 'none', tokens: toks }
       // "USD?" or "is that in $": every price line names the currency, so the word alone scores too low to find its answer.
       if (toks.length === 1 && toks[0].t === 'currency') return { type: 'answer', entry: byId.currency, score: 99, cov: 1, alts: [], tokens: toks }
       // Day names and bare numbers ("Sunday", "9") do not count against coverage: the answers here do not name days.
       var total = 0
-      toks.forEach(function (x) {
+      subjects.forEach(function (x) {
         if (!x.known && (DAY_WORDS[x.t] || /^\d+$/.test(x.t))) return
         total += x.known ? idf(x.t) : IDF_UNKNOWN
       })
@@ -693,16 +770,18 @@
       var scored = entries.map(function (e) {
         var score = 0
         var matched = 0
-        toks.forEach(function (x) {
+        subjects.forEach(function (x) {
           if (x.known && e.w[x.t]) { score += idf(x.t) * e.w[x.t]; matched += idf(x.t) }
         })
+        // A filler word only adds a little, and only to an entry that already matched the subject ("included in the packages").
+        if (matched) toks.forEach(function (x) { if (x.filler && x.known && e.w[x.t]) score += 0.25 * idf(x.t) * e.w[x.t] })
         // "Is the spa open at 9 pm" asks for hours; a plain open/close/time question prefers the hours answer.
         if (e.kind === 'hours' && asksHours) score *= 1.6
         return { entry: e, score: score, cov: total ? matched / total : 0 }
       }).filter(function (s) { return s.score > 0 })
         .sort(function (a, b) { return (b.score + b.cov * 4) - (a.score + a.cov * 4) })
       var top = scored[0]
-      var min = toks.length === 1 ? 0.5 : 0.4
+      var min = subjects.length === 1 ? 0.5 : 0.4
       if (!top || top.score < 3.2 || top.cov < min) return { type: 'none', tokens: toks }
       var alts = scored.slice(1, 4).filter(function (s) { return s.score >= top.score * 0.55 && s.cov >= min }).map(function (s) { return s.entry })
       return { type: 'answer', entry: top.entry, score: top.score, cov: top.cov, alts: alts, tokens: toks }
@@ -723,7 +802,7 @@
         : 'I could not find that on this site. The front desk can help, and it is open 24 hours.']
       var links = []
       if (c.phone) { lines.push('Phone ' + c.phone + '.'); if (c.phoneHref) links.push({ label: 'Call ' + c.phone, href: c.phoneHref }) }
-      if (c.email) { lines.push('Email ' + c.email + '.'); if (c.emailHref) links.push({ label: 'Email ' + c.email, href: c.emailHref }) }
+      if (c.email) { lines.push('Email ' + emailText(c) + '.'); if (c.emailHref) links.push({ label: 'Email ' + emailText(c), href: c.emailHref }) }
       links.push({ label: 'Use the contact form', href: 'contact.html' })
       return { lines: lines, links: links }
     }

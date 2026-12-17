@@ -31,6 +31,9 @@ export const keepTimes = (doc) =>
 
 /** US$1,240 (US dollars, decided by the owner). */
 export const price = (n) => `US$${Number(n).toLocaleString('en-US')}`
+/** The cancellation rule with its scope in front ("Stays: free cancellation …"), for places that do not print
+    policies.cancellationScopeNote beside it. tools/qa/facts.mjs [cancellation-scope] requires one or the other. */
+export const staysOnly = (rule) => `Stays: ${rule.charAt(0).toLowerCase()}${rule.slice(1)}`
 export const href = (page, hash) => `${page}.html${hash ? `#${hash}` : ''}`
 export const reserveHref = (itemId, kind) => {
   const query = [itemId ? `item=${encodeURIComponent(itemId)}` : '', kind ? `kind=${encodeURIComponent(kind)}` : ''].filter(Boolean)

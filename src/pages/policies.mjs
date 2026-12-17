@@ -12,7 +12,9 @@ export default {
   title: 'Policies',
   description:
     'Cancellation, check-in and check-out, transfers, children, what this website stores, and accessibility at Azure Haven.',
-  body: (data) => {
+  body: (data, { target } = {}) => {
+    const connected = target === 'connected'
+    const tickets = html`<a href="/help/my-tickets">My tickets</a>`
     const p = data.policies
     const c = data.contact
     // Things we have not written down yet. Each is a question for the front desk, not a rule.
@@ -67,7 +69,9 @@ export default {
   <p>${p.packagesPeriod} ${p.packagesRates} ${p.packagesInclude}</p>
 
   <h3>How to reserve</h3>
-  <p>There is one route: the reservation request, for stays, packages, treatments, tables and experiences alike. We ask for a name, an email and a phone number, and nothing more. We do not have a booking system on this website yet. A request is saved only in your browser and nothing is sent to us, so follow it up by email or phone.</p>
+  <p>There is one route: the reservation request, for stays, packages, treatments, tables and experiences alike. We ask for a name, an email and a phone number, and nothing more. ${connected
+    ? html`Your request is saved in this browser until you raise it in ${tickets}, where you sign in with your Haven guest login. Once raised, it is held in the Haven’s guest desk. It is a request, not a confirmed booking.`
+    : 'We do not have a booking system on this website yet. A request is saved only in your browser and nothing is sent to us, so follow it up by email or phone.'}</p>
   <p><a class="link" href="${reserveHref()}">Request a reservation</a></p>
 </section>
 
@@ -75,13 +79,16 @@ export default {
   <h2 id="privacy-title">Privacy on this website</h2>
   <p>We have not written a privacy policy for this website yet. We will share how we handle your details on request, so ask the front desk. Until then, this is how the website behaves.</p>
   <ul class="policy__list">
-    <li>A reservation request, and any draft you have not finished, is saved in this browser on this device. Nothing is sent to us.</li>
+    <li>A reservation request, and any draft you have not finished, is saved in this browser on this device. ${connected ? html`It is not sent to us until you raise it in ${tickets}.` : 'Nothing is sent to us.'}</li>
     <li>The request asks for ${p.reservation.requestFields.map((f) => f.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}, and nothing more.</li>
     <li>You can see, withdraw and delete what is saved on <a href="${href('my-stays')}">My stays</a>. Clearing this browser’s site data removes it as well.</li>
-    <li>The contact form opens your own email app with the message ready to send. It is not sent until you send it, from your account, to <a href="${c.emailHref}">${c.email}</a>.</li>
-    <li>Nothing is stored on a server, so a different browser or device will not show your requests.</li>
+    <li>The contact form opens your own email app with the message ready to send. It is not sent until you send it, from your account, to <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}.</li>
+    ${connected
+      ? html`<li>Once you raise a request, it is held in the Haven’s guest desk. Deleting it from this browser does not delete it there.</li>
+    <li>Questions you put to Ask Wren are sent to an AI service, so please do not include personal details.</li>`
+      : html`<li>Nothing is stored on a server, so a different browser or device will not show your requests.</li>`}
   </ul>
-  <p>A saved request is not yet a booking. To reach us, phone <a href="${c.phoneHref}">${c.phone}</a>, or email <a href="${c.emailHref}">${c.email}</a>.</p>
+  <p>A saved request is not yet a booking. To reach us, phone <a href="${c.phoneHref}">${c.phone}</a>, or email <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}.</p>
 </section>
 
 <section class="policy" id="accessibility" aria-labelledby="accessibility-title">
@@ -92,11 +99,11 @@ export default {
   <ul class="policy__list">
     <li>Every page works from the keyboard, with a visible focus mark and a skip link to the main content.</li>
     <li>Text and controls keep enough contrast, and buttons and links are large enough to tap.</li>
-    <li>Pages are readable with scripts turned off, and reflow from a 360 px screen to a wide one without sideways scrolling.</li>
+    <li>Pages are readable with scripts turned off, and reflow from a 320 px screen to a wide one without sideways scrolling.</li>
     <li>Motion is kept small and is turned off if your device asks for reduced motion.</li>
     <li>Form fields have labels, and errors say which field and what to change.</li>
   </ul>
-  <p>If something here does not work for you, tell us at <a href="${c.emailHref}">${c.email}</a> or on <a href="${c.phoneHref}">${c.phone}</a>, and say how you would like to be answered.</p>
+  <p>If something here does not work for you, tell us at <a href="${c.emailHref}">${c.email}</a> ${c.emailNote} or on <a href="${c.phoneHref}">${c.phone}</a>, and say how you would like to be answered.</p>
 </section>
 
 <section class="policy policy--open" id="ask-the-front-desk" aria-labelledby="open-title">
@@ -106,7 +113,7 @@ export default {
     ${notYetWritten.map((u) => html`<li>${u}</li>`)}
   </ul>
   <p>${data.priceNotice} Ask whether a price includes taxes and fees.</p>
-  <p>The front desk is ${c.frontDesk.toLowerCase()}: <a href="${c.phoneHref}">${c.phone}</a> or <a href="${c.emailHref}">${c.email}</a>.</p>
+  <p>The front desk is ${c.frontDesk.toLowerCase()}: <a href="${c.phoneHref}">${c.phone}</a> or <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}.</p>
 </section>`
   },
 }

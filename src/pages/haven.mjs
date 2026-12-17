@@ -1,4 +1,4 @@
-import { html, img, href, reserveHref, OPENER_ART, OPENER_SIZES } from '../lib/helpers.mjs'
+import { html, img, href, staysOnly, reserveHref, OPENER_ART, OPENER_SIZES } from '../lib/helpers.mjs'
 import { routeMap, spot } from '../lib/chart.mjs'
 
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
@@ -11,7 +11,7 @@ export default {
   title: 'The Haven',
   description:
     'A family house on a stretch of Negril coast too rocky for the crowds, now thirty-one suites, a spa built into the old cistern and a kitchen that buys from whichever boat comes in first.',
-  body: (data) => {
+  body: (data, { target } = {}) => {
     const { haven, contact, policies, quoteFromKingston: kingston, hours, stats } = data
     const stat = (re) => stats.find((s) => re.test(s.label))
     const suites = stat(/^Suites/)
@@ -138,9 +138,9 @@ export default {
 
 <section class="closing haven-reserve" aria-labelledby="haven-reserve-title">
   <h2 id="haven-reserve-title">${reservation.heading}</h2>
-  <p>${reservation.body} The request is saved in this browser; nothing is sent to the hotel.</p>
+  <p>${reservation.body} The request is saved in this browser; nothing is sent to the hotel${target === 'connected' ? html` until you raise it in <a href="/help/my-tickets">My tickets</a>` : ''}.</p>
   <p class="haven-reserve__action"><a class="button button--primary haven-reserve__cta" href="${reserveHref()}">Request a reservation</a></p>
-  <p class="haven-reserve__note">${policies.cancellation}</p>
+  <p class="haven-reserve__note">${staysOnly(policies.cancellation)}</p>
 </section>
 `
   },

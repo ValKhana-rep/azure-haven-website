@@ -1,4 +1,4 @@
-import { html, price, img, href, reserveHref } from '../lib/helpers.mjs'
+import { html, price, img, href, staysOnly, reserveHref } from '../lib/helpers.mjs'
 import { scaleBar, spot } from '../lib/chart.mjs'
 
 // Every fact (name, guests, size, price, description, amenities, times, policies) is read from site-data.
@@ -23,8 +23,8 @@ const PHOTO = {
   'sea-grape-suite': { name: 'photo-10', alt: 'A white bed on a timber floor, with sun coming through open doors.', sizes: '100vw' },
   // runs off the right edge of a warm band; the text beside it sets the height (about 43rem, then 40rem), so the photo is drawn that x 1.5 wide
   'mango-walk-villa': { name: 'photo-12', alt: 'A warm timber room looking out to the garden.', sizes: '(min-width: 75rem) max(60rem, 26.25vw + 24.1rem), (min-width: 60rem) 65rem, 100vw' },
-  // Tight crop of photo-04: the boardroom only, never the glass building (AUDIT R4.3).
-  'blue-mahoe-house': { name: 'boardroom', alt: 'A boardroom table beside a glass wall.', sizes: '(min-width: 60rem) min(33.4vw, 30rem), 100vw' },
+  // Tight crop of photo-04 (AUDIT R4.3). No boardroom table is in it: the alt is the one in content/images.json.
+  'blue-mahoe-house': { name: 'boardroom', alt: 'Glass-walled interior with black metal frames, a grey sofa with blue cushions and a white standing lamp.', sizes: '(min-width: 60rem) min(33.4vw, 30rem), 100vw' },
 }
 const photoFor = (s) => PHOTO[s.id] || (s.photo && !s.photo.endsWith('.png') ? { name: s.photo, alt: '' } : null)
 
@@ -63,7 +63,7 @@ const stayBlock = (data, s) => {
       ${s.amenities.map((a) => html`<li>${a.replace(/^Boardroom for \d+$/, 'Boardroom')}</li>`)}
     </ul>` : ''}
     ${extra ? html`<p class="stay__note">${extra}</p>` : ''}
-    ${s.id === 'blue-mahoe-house' && data.contact?.eventsEmail ? html`<p class="stay__note">Planning a boardroom day or a reception? Write to <a href="mailto:${data.contact.eventsEmail}">${data.contact.eventsEmail}</a> and we will send the events pack.</p>` : ''}
+    ${s.id === 'blue-mahoe-house' && data.contact?.eventsEmail ? html`<p class="stay__note">Planning a boardroom day or a reception? Write to <a href="mailto:${data.contact.eventsEmail}">${data.contact.eventsEmail}</a> ${data.contact.emailNote} and we will send the events pack.</p>` : ''}
     <p class="stay__action"><a class="button button--primary" href="${reserveHref(s.id)}">Request this stay<span class="visually-hidden">: ${s.name}</span></a></p>
     </div>
   </div>
@@ -136,7 +136,7 @@ export default {
   ${transfer ? html`<h3 class="stay-arrival__subhead">From the airport</h3>
   <p class="stay-arrival__note">${transfer}</p>` : ''}
   <h3 class="stay-arrival__subhead">If your plans change</h3>
-  <p class="stay-arrival__note">${p.cancellation} <a href="${href('policies')}">Read the full policy</a></p>
+  <p class="stay-arrival__note">${staysOnly(p.cancellation)} <a href="${href('policies')}">Read the full policy</a></p>
 </section>
 
 <section class="closing stay-close" aria-labelledby="stay-close-h">

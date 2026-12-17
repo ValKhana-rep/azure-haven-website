@@ -10,8 +10,8 @@ export default {
   <header class="my-stays__head" data-hides-reserve-bar>
     <h1 id="my-stays-title">My stays</h1>
     <p class="my-stays__lede">${ctx.target === 'connected'
-      ? html`Requests saved in this browser are listed here. They are not sent to the Haven until you raise them in <a href="/help/my-tickets">My tickets</a>, where you sign in with your Haven guest login. Each one is a request, not a confirmed booking. To have the front desk act on a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>.`
-      : html`Requests you make on this site are kept in this browser only. There is no account, and nothing has been sent to the hotel. To have the front desk act on a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>.`}</p>
+      ? html`Requests saved in this browser are listed here. They are not sent to the Haven until you raise them in <a href="/help/my-tickets">My tickets</a>, where you sign in with your Haven guest login. Each one is a request, not a confirmed booking. To have the front desk act on a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a> ${data.contact.emailNote}.`
+      : html`Requests you make on this site are kept in this browser only. There is no account, and nothing has been sent to the hotel. To have the front desk act on a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a> ${data.contact.emailNote}.`}</p>
     <p class="my-stays__currency">${data.policies.currency.notice}</p>
   </header>
 
@@ -36,7 +36,7 @@ export default {
   <div class="my-stays__unavailable" data-role="unavailable" hidden>
     <h2 class="my-stays__subhead" id="my-stays-unavailable-title">This browser cannot save requests</h2>
     <p>Storage is switched off here, which happens in some private windows and with some privacy settings. Requests cannot be kept or listed on this page.</p>
-    <p>Call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>, or <a href="${href('contact')}">find the front desk’s details</a>.</p>
+    <p>Call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a> ${data.contact.emailNote}, or <a href="${href('contact')}">find the front desk’s details</a>.</p>
   </div>
 
   <div class="my-stays__empty" data-role="empty" data-reading-order="columns" data-hides-reserve-bar hidden>
@@ -84,7 +84,9 @@ export default {
     <form method="dialog" class="my-stays__dialog-form">
       <h2 id="my-stays-delete-title">Delete this request from this browser?</h2>
       <p data-role="delete-what"></p>
-      <p>This removes the request, and the name, email, phone and note saved with it, from this browser. It cannot be undone. Nothing was sent to the Haven. If you have already emailed or phoned the front desk about it, contact them to cancel.</p>
+      ${ctx.target === 'connected'
+        ? html`<p data-role="delete-note">This removes only the copy in this browser, with the name, email, phone and note saved in it. It cannot be undone. If you have already sent the request to the Haven, it stays there: to change or cancel it, reply on your ticket in <a href="/help/my-tickets">My tickets</a>.</p>`
+        : html`<p data-role="delete-note">This removes the request, and the name, email, phone and note saved with it, from this browser. It cannot be undone. Nothing was sent to the Haven. If you have already emailed or phoned the front desk about it, contact them to cancel.</p>`}
       <div class="my-stays__dialog-actions">
         <button value="keep" autofocus>Keep it</button>
         <button value="delete" data-testid="confirm-delete">Delete from this browser</button>
