@@ -3,9 +3,9 @@ import { spot } from '../lib/chart.mjs'
 import { scene } from '../lib/scenes.mjs'
 
 // Experiences: each one drawn as its shape in time. Facts come from `data`; only connecting copy is written here.
-// Leads (DESIGN.md section 8): Sunrise Catamaran is a generated scene (catamaran-dawn, src/lib/scenes.mjs), Blue Hole
-// & Falls the falls spot drawing, and the cooking class the verandah photo. No photograph shows a boat or a wave
-// that the copy does not describe. The catamaran spot stays in the sail course as the boat at the start of the line.
+// Leads (DESIGN.md section 8): Sunrise Catamaran is a generated dawn scene (catamaran-dawn, src/lib/scenes.mjs), Blue
+// Hole & Falls a generated falls-pool scene (same file), and the cooking class the verandah photo. No photograph shows
+// a boat or a wave that the copy does not describe. The catamaran spot stays in the sail course as the boat at the start of the line.
 // Sunrise Catamaran: the dawn scene plus the catamaran drawing on an out-and-back course (no clock times are published).
 // Yard Cooking Class: a clock line read out of its description ("Market at eight, cook at eleven, eat at one").
 // Blue Hole & Falls: a half day in two parts.
@@ -76,7 +76,7 @@ const cookingClass = (e) => {
 
 const falls = (e) => html`<article class="experience experience--${e.id}" id="${e.id}" aria-labelledby="${e.id}-h">
   <figure class="experience__media experience__media--scene">
-    ${spot('falls-blue-hole', { cls: 'experience__falls' })}
+    ${scene('falls-pool', { cls: 'experience__falls' })}
   </figure>
   <div class="experience__body">
     <h2 class="experience__title" id="${e.id}-h">${e.name}</h2>
