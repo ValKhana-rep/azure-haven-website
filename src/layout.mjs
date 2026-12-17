@@ -3,7 +3,8 @@
 //
 // Hooks other scripts rely on (keep stable):
 //   chrome.js     [data-site-header], [data-menu-toggle] (button; chrome.js drives aria-expanded and collapses
-//                 [data-menu] on narrow screens), [data-menu] (the nav list, id="site-menu"), [data-reserve-link].
+//                 [data-menu] when the header row does not fit inline: it measures the row, see initFit),
+//                 [data-menu] (the nav list, id="site-menu"), [data-reserve-link].
 //                 The toggle does nothing without JS: the skin should show it only under html[data-js]
 //                 (set by chrome.js), so with JS off the nav is a plain visible list.
 //   concierge.js  [data-concierge-mount] (empty container, id="concierge"), [data-concierge-open] buttons
@@ -41,7 +42,7 @@ function header(page, data) {
           <span class="site-header__name">${data.brand.name}</span>
         </a>
         <nav class="site-nav" id="site-nav" aria-label="Main">
-          <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-toggle data-menu-query="(max-width: 64rem)">
+          <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-toggle>
             <span class="site-nav__toggle-label">Menu</span>
           </button>
           <ul class="site-nav__list" id="site-menu" data-menu>

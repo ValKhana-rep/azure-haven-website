@@ -8,7 +8,8 @@
  *   [data-menu]             the navigation panel. On a narrow screen JS closes it (hidden + data-state="closed")
  *                           and opens it (data-state="open"). On a wide screen it is left alone and always visible.
  *                           Without JS it is never touched, so the links stay reachable.
- *   [data-menu-query]       optional, on the toggle: media query for "menu is collapsed". Default (max-width: 60rem).
+ *                           "Collapsed" is not a breakpoint: initFit measures the header row and sets <html data-nav-collapsed>
+ *                           (the links move into the panel) and data-nav-compact (the wordmark hides). See initFit.
  *   [data-reserve-bar]      optional phone-only bar. Created (link to reserve.html) if the layout did not render one.
  *                           JS sets data-state="visible|hidden" (+ hidden/inert when hidden). CSS decides phone-only.
  *   [data-hides-reserve-bar] on any region (a reservation form) that should hide the bar while it is on screen.
@@ -153,6 +154,93 @@
     }
   }
 
+  /* ---------- header fit: one line, measured ---------- */
+  // The header row is measured, not compared with a breakpoint. A media query cannot follow the root font size (text
+  // zoom), so a 64rem breakpoint collapsed the row far too late at 200% text and too early at 100%. The layouts, widest first
+  // (each step is tried only when the one before it does not fit):
+  //   inline     (no attribute): brand, links, Reserve and Wren on one line
+  //   collapsed  data-nav-collapsed on <html>: the links move into the Menu panel
+  //   compact    data-nav-compact as well: the wordmark is hidden and the mark keeps the name (the link's aria-label)
+  //   dot        data-nav-dot as well: the Ask Wren label is hidden and the launcher is its dot (the name stays)
+  //   tight      data-nav-tight as well: the Menu button is its icon (the name stays)
+  // The row is measured with every child at its natural width (30-chrome.css keeps it on one line under data-js).
+  var fitListeners = [];
+  function isCollapsed() {
+    return root.hasAttribute('data-nav-collapsed');
+  }
+  function setFlag(name, on) {
+    if (on) root.setAttribute(name, '');
+    else root.removeAttribute(name);
+  }
+  function setFit(collapsed, compact, dot, tight) {
+    setFlag('data-nav-collapsed', collapsed);
+    setFlag('data-nav-compact', compact);
+    setFlag('data-nav-dot', dot);
+    setFlag('data-nav-tight', tight);
+  }
+  // True when the visible children, side by side at their natural widths, fit in the row's content box.
+  function rowFits(row) {
+    var cs = window.getComputedStyle(row);
+    var room = row.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    var kids = Array.prototype.filter.call(row.children, function (el) { return el.getClientRects().length > 0; });
+    var need = Math.max(0, kids.length - 1) * (parseFloat(cs.columnGap) || 0);
+    kids.forEach(function (el) { need += el.getBoundingClientRect().width; });
+    return need <= room + 0.5;
+  }
+  function measureFit(row) {
+    var menuWasOpen = root.hasAttribute('data-menu-open');
+    var wasCollapsed = isCollapsed();
+    // The panel is hidden while the links are in the Menu panel. Inline, the links are part of the row, so they are
+    // shown for the measurement (a hidden list has no width and would always look as if the row fits).
+    var list = row.querySelector('[data-menu]');
+    var listWasHidden = list ? list.hidden : false;
+    if (list) list.hidden = false;
+    // Measure the closed header (an open menu hides the brand and Reserve). Nothing is painted in between.
+    root.removeAttribute('data-menu-open');
+    setFit(false, false, false, false);
+    var collapsed = !rowFits(row);
+    var compact = false;
+    if (collapsed) {
+      // Each step is tried in turn and the last one applied is the layout (every setFit call sets all the flags).
+      setFit(true, false, false, false);
+      if (!rowFits(row)) {
+        compact = true;
+        setFit(true, true, false, false);
+        if (!rowFits(row)) {
+          setFit(true, true, true, false);
+          if (!rowFits(row)) setFit(true, true, true, true);
+        }
+      }
+    }
+    if (menuWasOpen && collapsed) root.setAttribute('data-menu-open', '');
+    // Put the panel back as the menu wants it. A change of layout re-renders the menu below.
+    if (list) list.hidden = listWasHidden;
+    if (collapsed !== wasCollapsed) fitListeners.forEach(function (fn) { fn(collapsed, compact); });
+  }
+  function initFit() {
+    var header = doc.querySelector('[data-site-header]');
+    var row = header && (header.querySelector('.site-header__inner') || header);
+    if (!row) return;
+    // Measure once per frame at most: a measurement can change the row's height, which the observer reports again.
+    var queued = false;
+    function run() { queued = false; measureFit(row); }
+    function schedule() {
+      if (queued) return;
+      queued = true;
+      window.requestAnimationFrame(run);
+    }
+    if (window.ResizeObserver) new ResizeObserver(schedule).observe(row);
+    window.addEventListener('resize', schedule);
+    // Fonts swap in after the first layout (font-display: swap), and the row's width depends on them. document.fonts.ready
+    // can resolve before a late font has finished, so every font load that completes measures again.
+    if (doc.fonts) {
+      if (doc.fonts.addEventListener) doc.fonts.addEventListener('loadingdone', schedule);
+      if (doc.fonts.ready) doc.fonts.ready.then(schedule);
+    }
+    window.addEventListener('load', schedule);
+    run();
+  }
+
   /* ---------- mobile menu ---------- */
   var menuApi = { isOpen: function () { return false; } };
   AH.menu = menuApi;
@@ -163,7 +251,6 @@
     if (!toggle || !panel) return;
 
     var header = toggle.closest('[data-site-header], header') || toggle.parentElement;
-    var mq = window.matchMedia(toggle.getAttribute('data-menu-query') || '(max-width: 60rem)');
     var open = false;
     var inerted = [];
 
@@ -197,7 +284,7 @@
 
     function render() {
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (mq.matches) {
+      if (isCollapsed()) {
         panel.setAttribute('data-state', open ? 'open' : 'closed');
         setHidden(panel, !open);
       } else {
@@ -208,7 +295,7 @@
     }
 
     function openMenu() {
-      if (open || !mq.matches) return;
+      if (open || !isCollapsed()) return;
       // Wren is a dialog, not a second menu: close it first, and let the menu take focus without Wren handing it back to its launcher.
       if (AH.concierge && AH.concierge.close) AH.concierge.close({ restoreFocus: false });
       open = true;
@@ -293,12 +380,11 @@
       }
     });
 
-    function onQueryChange() {
-      if (!mq.matches && open) closeMenu(false);
+    // The header fit changed: an open menu closes once the links fit inline again; otherwise the panel follows the layout.
+    fitListeners.push(function (collapsed) {
+      if (!collapsed && open) closeMenu(false);
       else render();
-    }
-    if (mq.addEventListener) mq.addEventListener('change', onQueryChange);
-    else if (mq.addListener) mq.addListener(onQueryChange);
+    });
 
     // Back/forward cache can restore the page with the menu open.
     window.addEventListener('pageshow', function (e) {
@@ -395,6 +481,8 @@
   AH.ready(function () {
     initYear();
     initHeader();
+    // initFit before initMenu: the menu draws its panel for the layout the row has been measured into.
+    initFit();
     initMenu();
     initReserveBar();
   });

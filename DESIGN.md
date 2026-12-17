@@ -64,8 +64,9 @@ or coloured single word in a heading. Numbers use lining figures; times and pric
   alternate sides automatically (media split, section 6).
 - Space scale `--s1`..`--s10` (0.25-9rem). Between sections `--section-y` (3.5-6.5rem). Inside a section:
   heading, `--s4`, intro, `--s6`, content. Use the tokens, not new numbers.
-- Breakpoints: 40rem (phone: Reserve bar, stacked tables), 60rem (page-head split), 64rem (full nav),
-  80rem (long Reserve label). Test 360, 390, 1024, 1440, 1920.
+- Breakpoints: 40rem (phone: Reserve bar, stacked tables), 60rem (page-head split), 80rem (long Reserve label).
+  The header is not a breakpoint: chrome.js measures whether the row fits (full nav, then the Menu, then the
+  compact wordmark, then the Wren dot), so it follows text size. Test 360, 390, 1024, 1440, 1920 at 100/150/200%.
 
 ## 5. Photographs and chart art
 
