@@ -506,7 +506,7 @@
     if (data.demoNotice) {
       add({
         id: 'demo', kind: 'about', title: 'About this site', question: 'Is Azure Haven a real hotel?',
-        lines: [data.demoNotice], keys: 'demonstration demo fictional fake genuine',
+        lines: [data.demoNotice], keys: 'demonstration fictional fake genuine',
         links: [contact.phoneHref ? { label: 'Call ' + contact.phone, href: contact.phoneHref } : { label: 'Contact', href: 'contact.html' }], related: ['contact']
       })
     }
@@ -707,7 +707,7 @@
     }
 
     // "Is this real?", "Is Azure Haven a real hotel?" (not "are you a real person", which is about Wren)
-    var REAL_RE = /\b(demo|demonstration|fictional|fictitious|scam|legit|legitimate)\b|\b(real|fake|genuine|exists?)\b.*\b(hotel|resort|website|site|business|property|company)\b|\b(is|does) (this|it|that|azure haven|the haven|the hotel|the resort|this (hotel|place|site|website|resort))( all| really| actually)?( an?)? (real|fake|genuine|exist)( (place|one))?\s*[?.!]*$/
+    var REAL_RE = /\b(demo|demonstration) (site|website|hotel|only|version)\b|\b(a|just a) (demo|demonstration)\b|\b(fictional|fictitious|scam|legit|legitimate)\b|\b(real|fake|genuine|exists?)\b.*\b(hotel|resort|website|site|business|property|company)\b|\b(is|does) (this|it|that|azure haven|the haven|the hotel|the resort|this (hotel|place|site|website|resort))( all| really| actually)?( an?)? (real|fake|genuine|exist)( (place|one))?\s*[?.!]*$/
     var SMALLTALK = /^(hi|hello|hey|hiya|good (morning|afternoon|evening)|yo|greetings|howdy|wah gwaan|wagwan|irie)\b[\s!.,?]*(wren)?[\s!.?]*$/i
     var THANKS = /^(thanks?|thank you|thx|cheers|nice one|ta|appreciate it|great thanks|perfect|brilliant|cool)\b[^a-z]*(wren)?[\s!.]*$/i
 

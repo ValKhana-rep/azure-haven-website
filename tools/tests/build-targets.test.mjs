@@ -211,7 +211,7 @@ describe('connected target', () => {
   })
 
   test('the unsaved request screen: both builds say it was not saved; only the connected one says to paste into a ticket', () => {
-    for (const dir of [out, SITE]) assert.match(read(dir, 'reserve.html'), /data-reserve-unsaved hidden>\s*<p><strong>We couldn’t save this request in your browser\. Copy or email the details now\./)
+    for (const dir of [out, SITE]) assert.match(read(dir, 'reserve.html'), /data-reserve-unsaved hidden>\s*<p><strong>We couldn’t save this request in your browser\. Copy the details now\./)
     assert.match(read(out, 'reserve.html'), /data-reserve-if-unsaved hidden>.*paste them into the request; there is no reference to include/)
     assert.doesNotMatch(read(SITE, 'reserve.html'), /paste them into/)
   })

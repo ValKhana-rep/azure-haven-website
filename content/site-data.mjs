@@ -502,7 +502,7 @@ const siteData = {
     { value: "6", label: "Spa treatments, in six treatment rooms" },
     { value: "½ mile", label: "Of quiet coast" },
     // Travel time set by the owner on 2026-12-17, from published estimates (the original said 35 min).
-    { value: "90 min", label: "From Montego Bay, approximately" },
+    { value: "90 min", label: "From Montego Bay, roughly" },
   ],
 
   // Eight-stop day, from BRIEF.md. Sort minutes are used for ordering only.

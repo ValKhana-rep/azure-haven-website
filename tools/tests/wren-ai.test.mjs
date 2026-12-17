@@ -251,7 +251,7 @@ test('each edit must find its text exactly once: missing or repeated text throws
 
 test('cancellation questions never go to the AI: Wren answers them itself with the stays scope and front desk', () => {
   const src = connectedConcierge(publicSource)
-  assert.match(src, /var ownAnswer = local\.type === 'answer' && local\.entry && local\.entry\.id === 'cancellation-policy'/)
+  assert.match(src, /var ownAnswer = local\.type === 'answer' && local\.entry && \(local\.entry\.id === 'cancellation-policy' \|\| local\.entry\.id === 'demo'\)/)
   assert.match(src, /if \(remote && !ownAnswer && \(local\.type === 'answer' \|\| local\.type === 'none'\)\) askAi\(q, local\)/)
 })
 

@@ -254,12 +254,12 @@ export default {
         <p>Clearing this browser’s site data removes it. To reach the Haven, email or phone: <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}, <a href="${c.phoneHref}">${c.phone}</a> (front desk ${frontDesk}).</p>`}
       </div>
       <div class="reserve-honesty" data-reserve-unsaved hidden>
-        <p><strong>We couldn’t save this request in your browser. Copy or email the details now.</strong></p>
+        <p><strong>We couldn’t save this request in your browser. Copy the details now.</strong></p>
         <p>Nothing has been sent to the Haven. The details are lost when you close or reload this page.${hub ? '' : html` Or phone the front desk: <a href="${c.phoneHref}">${c.phone}</a>.`}</p>
       </div>
       <p class="reserve-saved__actions">
         ${hub ? html`<a class="button button--primary" href="${HUB_LINK}" data-reserve-if-saved>${HUB_SEND}</a>
-        ` : ''}<a class="button ${hub ? 'button--secondary' : 'button--primary'}" href="${c.emailHref}" data-reserve-mailto>Email this request to the front desk</a>
+        ` : ''}<a class="button ${hub ? 'button--secondary' : 'button--primary'}" href="${c.emailHref}" data-reserve-mailto data-reserve-if-saved>Email this request to the front desk</a>
         <button class="button button--secondary" type="button" data-reserve-copy-details>Copy request details</button>
       </p>${hub ? html`
       <p class="reserve-saved__hub" data-reserve-if-saved>Sign in with your Haven guest login, then include your reference and dates in the request. In the form, choose Booking as the type.</p>
