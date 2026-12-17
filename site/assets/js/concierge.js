@@ -603,7 +603,9 @@
     var launcher = el('button', {
       type: 'button', class: 'wren__launcher', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'wren-panel',
       'aria-label': "Ask Wren, a search of this site's published answers", 'data-testid': 'wren-launcher'
-    }, 'Ask Wren')
+    })
+    // The name is a span so phones can hide it visually (the dot stays); aria-label keeps the full name.
+    launcher.appendChild(el('span', { class: 'wren__launcher-label' }, 'Ask Wren'))
 
     var dlg = el('dialog', { class: 'wren', id: 'wren-panel', 'aria-labelledby': 'wren-title', 'aria-describedby': 'wren-sub', 'data-testid': 'wren-panel' })
     var head = el('div', { class: 'wren__head' })

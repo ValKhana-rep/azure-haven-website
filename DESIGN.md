@@ -76,13 +76,24 @@ distorting. Phones: photos run edge to edge (negative gutter) and get shorter (3
 Always `img()` from helpers with real `width/height`, `sizes`, and alt that says what is in the frame.
 
 **Chart art** (`src/lib/chart.mjs`, coloured by `40-chart.css`):
-- `coastHero` home hero only. `dayCurve` home only (the signature; never a second copy).
+- `coastHero` is not used on any page. The home page opens on its full photograph (section 8): on phones it reads better. `dayCurve` home only (the signature; never a second copy).
 - `routeMap` the Haven "getting here" only. Labels in it must render at 14px or more (open point).
 - `scaleBar(m2)` stay sizes. `durationMark(min)` spa treatment lengths. These replace bare numbers.
 - `spot(name)` engraved spot drawings, one per page at most, from the list in section 8.
 - `compass`, `contourField` quiet texture for night bands (contact, 404, footer). Never behind body text.
 - Art is `aria-hidden` unless it carries information; when it does, the information is also in text.
 - Never draw soundings, depths, distances or times that are not in the facts.
+
+**Generated SVG art** (`src/lib/scenes.mjs`, the same way as `chart.mjs`: built in Node, or hand-written as SVG; no
+paid or hosted generators such as Figma AI or kie.ai).
+- Use it where no fitting photograph exists: spot illustrations, page-intro art, chart details, icons, meaningful
+  dividers, empty states, the day-hour art, the favicon and the social card. Never depict a fact the site does not have
+  (no boats, rooms or views that the copy does not claim).
+- Style: the engraved sea-chart line of `spot()`: one hairline stroke, a light solid fill, a few hatch marks. Colour
+  comes from CSS custom properties (`currentColor`, `var(--fg)`, `var(--contour)`, `var(--shoal)`), never a hard-coded palette.
+- Decorative art is `aria-hidden="true"` with `focusable="false"`. Informative art carries a `<title>` or the same
+  information in text nearby, and is named with `role="img"` and `aria-labelledby`.
+- Keep each drawing small (under about 4 KB of markup) and use a shared `<symbol>` in the page's sprite for art that repeats.
 
 **The hour.** A page may name its hour with `<p class="page-head__hour"><time>3 pm</time> Check-in</p>`
 inside its page-head (or inside the opener title box). Only then is the arc of the day drawn along the
@@ -131,12 +142,12 @@ Do not borrow another page's lead. "Hour" = optional `page-head__hour` label, ex
 
 | Page | Lead image | Spot drawing | Colour weight (hour) | Composition | Hour label |
 |---|---|---|---|---|---|
-| index | photo-01 in `coastHero` | none (the day chart is the art) | first light; the only page with the full day strip | hero, then the day as the centrepiece, stays table, closing | none (the day chart carries it) |
+| index | photo-01, full-photo opener (not `coastHero`: it works better on phones) | none (the day chart is the art) | first light; the only page with the full day strip | hero, then the day as the centrepiece, stays table, closing | none (the day chart carries it) |
 | offers | photo-09 lead; photo-05 New Year, photo-06 Solstice in rows | none | golden afternoon band | compare table first, then packages as alternating media splits with badge and nights beside the name | none |
 | stay | photo-10 lead (Sea Grape); photo-11 Driftwood, photo-12 Mango Walk, boardroom Blue Mahoe | `sea-grape` in the page-head aside | afternoon | intro with aside, compare table, one media split per stay with `scaleBar`, arrival times as `facts` | `3 pm` Check-in |
 | spa | `treatment` crop (opener) | `soaking-pool` (body, once) | morning | opener, treatment list as a ruled menu with `durationMark` (not cards), visit facts | `8 am` The Bath House opens |
-| dining | `cascade-plate` lead; `verandah` Sorrel & Sea Moss, photo-05 Firefly | `sorrel` | evening, warm | intro with aside (cascade-plate), glance table, three outlets as alternating splits | `6 pm` The Cascade opens |
-| experiences | photo-05 catamaran lead; `verandah` cooking class; photo-08 Blue Hole; `reef` only for snorkel | `catamaran` | first light | three experiences, each staged on its hour of the day | First light: the catamaran |
+| dining | `sorrel` spot drawing as the page-head lead (owner decision); `cascade-plate` further down in The Cascade's split; `verandah` Sorrel & Sea Moss, photo-05 Firefly | `sorrel` | evening, warm | intro with the sorrel drawing in the aside, glance table, three outlets as alternating splits | `6 pm` The Cascade opens |
+| experiences | generated `catamaran-dawn` lead (Sunrise Catamaran) and `falls-pool` lead (Blue Hole & Falls), from section 5; `verandah` cooking class; `reef` only for snorkel | `catamaran` (in the sail course) | first light | three experiences, each staged on its hour of the day | First light: the catamaran |
 | haven | photo-06 (opener) | `almond-tree` | noon, brightest | opener, family, facts, coast, `routeMap` for getting here | none |
 | faq | no photo | `cocoa-coffee` in aside | late morning | type-led: quick facts `dl`, grouped `details`, toc in the head | `11 am` Check-out |
 | contact | `compass` in the page-head aside (no photo) | `compass` | night band head | ways to reach the desk as `facts`, form, find us | Night: the front desk is open 24 hours |

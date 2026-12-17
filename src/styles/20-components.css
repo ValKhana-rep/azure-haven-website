@@ -510,9 +510,10 @@
     display: inline-block;
     inline-size: fit-content;
     padding: 0.125rem 0.625rem 0.1875rem;
-    border: 1px solid currentColor;
+    border: var(--hair) solid var(--rule-strong);
     border-radius: var(--radius-pill);
-    color: var(--accent);
+    background: var(--tint);
+    color: var(--fg);
     font: 600 0.875rem / 1.35 var(--sans);
     letter-spacing: 0.01em;
     white-space: nowrap;

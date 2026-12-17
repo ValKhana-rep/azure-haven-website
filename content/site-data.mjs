@@ -21,7 +21,7 @@ const siteData = {
 
   brand: {
     name: "Azure Haven",
-    tagline: "Jamaica · Coastal Wellness Retreat",
+    tagline: "Coastal wellness retreat in Negril, Jamaica",
     location: "Negril, Jamaica",
     title: "Azure Haven — Coastal Wellness Retreat, Jamaica",
     description:

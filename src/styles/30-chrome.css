@@ -127,7 +127,8 @@
       font: 300 clamp(1.75rem, 1.4rem + 2vw, 2.25rem) / 1.2 var(--serif);
       background: none;
     }
-    html[data-js] .site-nav__link[aria-current="page"] { color: var(--accent); }
+    /* the current page is ink with a small ink dot: magenta is reserved for the action, focus and the hour dot */
+    html[data-js] .site-nav__link[aria-current="page"] { color: var(--fg); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
     html[data-js] .site-nav__link[aria-current="page"]::after {
       content: "";
       display: inline-block;
@@ -136,7 +137,7 @@
       margin-inline-start: 0.75rem;
       vertical-align: middle;
       border-radius: 50%;
-      background: var(--accent);
+      background: var(--fg);
     }
     @media (prefers-reduced-motion: no-preference) {
       html[data-js] .site-nav__list[data-state="open"] { animation: ah-menu-in 180ms var(--ease-out); }
@@ -153,6 +154,11 @@
     .site-header__inner { gap: var(--s2); }
     .site-header__brand { min-inline-size: 0; }
     .site-header__reserve { padding-inline: 1rem; }
+    /* Ask Wren is its dot on phones; its name stays in the button for assistive tech */
+    .wren__launcher { inline-size: var(--wren-w); padding: 0; }
+    .wren__launcher-label {
+      position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
     /* JS on: the phone Reserve bar carries the action and the header holds brand, menu and Wren.
        JS off: no bar and no Wren, so the header keeps Reserve and the nav wraps below. */
     html[data-js] .site-header__inner { flex-wrap: nowrap; }
@@ -164,6 +170,15 @@
     html[data-js] .site-nav__toggle-label {
       position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
     }
+  }
+
+  /* ================================================================ phone menu: the Reserve action.
+     Shown only on phones with JS, where the header's Reserve button and the bar are both out of the way
+     (the bar hides while the menu is open). Everywhere else the menu is the plain nav and this item is hidden. */
+  .site-nav__item--reserve { display: none; }
+  @media (width < 40rem) {
+    html[data-js] .site-nav__item--reserve { display: block; margin-block-start: var(--s6); border-block-end: 0; }
+    html[data-js] .site-nav__item--reserve .button { inline-size: 100%; }
   }
 
   /* ================================================================ phone Reserve bar */
