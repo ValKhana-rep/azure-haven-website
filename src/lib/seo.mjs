@@ -102,7 +102,7 @@ export function headTags(page, data) {
     noindex ? '<meta name="robots" content="noindex, nofollow">' : '',
     url ? `<link rel="canonical" href="${esc(url)}">` : '',
     `<meta name="theme-color" content="${THEME_COLOR}">`,
-    `<meta property="og:type" content="${page.slug === 'index' ? 'website' : 'article'}">`,
+    `<meta property="og:type" content="website">`, // a hotel site: no article pages on any page
     `<meta property="og:site_name" content="${esc(data.brand.name)}">`,
     `<meta property="og:locale" content="${LOCALE}">`,
     `<meta property="og:title" content="${esc(title)}">`,

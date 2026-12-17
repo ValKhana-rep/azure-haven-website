@@ -3,10 +3,16 @@
 //
 //   node tools/build.mjs                 build every src/pages/*.mjs into site/<slug>.html
 //   node tools/build.mjs --strict        also fail (exit 1) when an expected page is missing or a check warns
-//   node tools/build.mjs --pages=DIR --out=DIR [--styles=DIR]   build other page modules into another folder (tests, stubs)
+//   node tools/build.mjs --pages=DIR --out=DIR [--styles=DIR] [--assets=DIR]   build other page modules into another folder (tests, stubs)
 //
 // One broken or missing page is reported and never stops the others. Exit code 1 if any page failed.
 // Also concatenates src/styles/*.css (filename order) into <out>/assets/css/site.css when any exist.
+// CSS structure check (each src/styles/*.css): braces balance, no declaration where only rules are allowed,
+// and no rule left outside @layer after the file's opening layer closes. See scanCss below.
+// Link check (every page, <head> and <body>): href, src and srcset, both quote styles and unquoted.
+// Local page targets and their #ids, local asset files and icon <use> ids are checked. External URLs,
+// mailto:, tel: and data: are skipped. A broken target is a warning; --strict turns warnings into a failure.
+// --assets=DIR points asset lookups at another folder than the committed site/ (tests use an empty one).
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -20,7 +26,7 @@ const args = Object.fromEntries(
 )
 const PAGES_DIR = path.resolve(ROOT, args.pages || 'src/pages')
 const OUT_DIR = path.resolve(ROOT, args.out || 'site')
-const SITE_DIR = path.join(ROOT, 'site') // assets (img, js, fonts) always live here
+const SITE_DIR = path.resolve(ROOT, args.assets || 'site') // assets (img, js, fonts) live here
 const STYLES_DIR = path.resolve(ROOT, args.styles || 'src/styles')
 const ICONS_FILE = path.join(SITE_DIR, 'assets/img/icons.svg')
 const STRICT = !!args.strict
@@ -33,6 +39,42 @@ const errors = [] // { where, message }
 const warnings = []
 const fail = (where, message) => errors.push({ where, message })
 const warn = (where, message) => warnings.push({ where, message })
+
+// ---------------------------------------------------------------- reference parsing (pure; used by the link check)
+const ENTITIES = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', '#39': "'", '#x27': "'" }
+const unescapeAttr = (s) => s.replace(/&(#x27|#39|amp|quot|apos|lt|gt);/g, (_, k) => ENTITIES[k])
+const safeDecode = (s) => { try { return decodeURIComponent(s) } catch { return s } }
+
+/**
+ * Every href, src and srcset value on an element in an HTML document, whatever the quote style
+ * (double, single or none). Comments go, and script/style bodies are emptied, so markup inside JS strings is not read.
+ * Returns [{ tag, attr, value }] with the attribute value entity-decoded.
+ */
+function urlAttributes(html) {
+  const text = html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style)\b([^>]*)>[\s\S]*?<\/\1\s*>/gi, '<$1$2></$1>')
+  const tagRe = /<([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>/g
+  const attrRe = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
+  const found = []
+  for (const t of text.matchAll(tagRe)) {
+    for (const a of t[2].matchAll(attrRe)) {
+      const attr = a[1].toLowerCase()
+      if (attr !== 'href' && attr !== 'src' && attr !== 'srcset') continue
+      found.push({ tag: t[1].toLowerCase(), attr, value: unescapeAttr(a[2] ?? a[3] ?? a[4] ?? '') })
+    }
+  }
+  return found
+}
+
+/** The URLs in one attribute: the single value, or each candidate of a srcset. */
+function urlsOf({ attr, value }) {
+  if (attr !== 'srcset') return [value.trim()]
+  return value.split(',').map((part) => part.trim().split(/\s+/)[0]).filter(Boolean)
+}
+
+/** External, mailto:, tel:, data:, javascript: and protocol-relative URLs: not checked here. */
+const isExternalUrl = (u) => /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(u)
 
 // ---------------------------------------------------------------- shared inputs (fatal if broken)
 let data, layoutMod, seoMod
@@ -63,11 +105,190 @@ if (fs.existsSync(ICONS_FILE)) {
 }
 const iconIds = new Set([...icons.matchAll(/<symbol[^>]*\sid="([^"]+)"/g)].map((m) => m[1]))
 
+// ---------------------------------------------------------------- CSS structure (pure; run on each src/styles file)
+// A small hand-written scanner, not a CSS parser. maskCss blanks comments, strings and unquoted url(...), so the
+// braces, colons and semicolons inside them never count. scanCss then walks the rest with a stack of open blocks.
+// It reports:
+//   1. braces that do not balance, or that go negative;
+//   2. a declaration (or any other statement) where only rules are allowed: the top level, or directly inside
+//      @layer, @media, @container, @supports. Declarations are fine inside a style rule, inside a descriptor
+//      block (@property, @font-face, ...), and in any at-rule nested inside those (CSS nesting);
+//   3. when the file opens with `@layer <name> {`: a rule or declaration outside every @layer after that first
+//      layer has closed. Further @layer blocks may follow it (20-components.css, 50-index.css). A rule with a
+//      comment that says "unlayered" directly above it is allowed (30-chrome.css documents one that way).
+const DESCRIPTOR_AT = new Set(['property', 'font-face', 'page', 'counter-style', 'font-feature-values', 'position-try', 'view-transition'])
+// At-rules that end with ; and have no block. Every other at-rule must have one.
+const STATEMENT_AT = new Set(['import', 'charset', 'namespace', 'layer'])
+const DECLARATION = /^(?:--[\w-]+|-?[a-zA-Z_][\w-]*)\s*:/
+// A line of a rule's prelude that reads as a declaration: "color: red" (colon then whitespace). a:hover and ::before have no space after the colon.
+const DECLARATION_LINE = /^[ \t]*(?=-{0,2}[a-z][a-z0-9-]*[ \t]*:[ \t]+\S)/m
+
+/** masked from `from` to `to`, with everything inside an unclosed ( blanked (line breaks kept): a multiline condition is not a declaration list. */
+function outsideParens(masked, from, to) {
+  let depth = 0
+  let out = ''
+  for (let i = from; i < to; i++) {
+    const c = masked[i]
+    out += depth > 0 && c !== ')' && c !== '\n' ? ' ' : c
+    if (c === '(') depth++
+    else if (c === ')' && depth > 0) depth--
+  }
+  return out
+}
+
+/** Comments, strings and unquoted url(...) replaced by spaces (newlines kept), so the rest is code only. */
+function maskCss(src) {
+  const blank = (s) => s.replace(/[^\n]/g, ' ')
+  const comments = [] // { start, end, text }
+  const problems = [] // { index, message }
+  let out = ''
+  let i = 0
+  while (i < src.length) {
+    const c = src[i]
+    if (c === '/' && src[i + 1] === '*') {
+      const close = src.indexOf('*/', i + 2)
+      const end = close === -1 ? src.length : close + 2
+      if (close === -1) problems.push({ index: i, message: 'comment is never closed' })
+      comments.push({ start: i, end, text: src.slice(i + 2, close === -1 ? src.length : close) })
+      out += blank(src.slice(i, end))
+      i = end
+    } else if (c === '"' || c === "'") {
+      let j = i + 1
+      while (j < src.length && src[j] !== c && src[j] !== '\n') j += src[j] === '\\' ? 2 : 1
+      j = Math.min(j, src.length)
+      const closed = src[j] === c
+      if (!closed) problems.push({ index: i, message: 'string is never closed' })
+      out += c + blank(src.slice(i + 1, j)) + (closed ? c : '')
+      i = closed ? j + 1 : j
+    } else if (/^url\(/i.test(src.slice(i, i + 4)) && !/[\w-]/.test(src[i - 1] ?? '')) {
+      const open = i + 3
+      let k = open + 1
+      while (k < src.length && /\s/.test(src[k])) k++
+      if (src[k] === '"' || src[k] === "'") { out += src.slice(i, open + 1); i = open + 1; continue } // a quoted url is a string
+      const close = src.indexOf(')', open + 1)
+      const end = close === -1 ? src.length : close
+      out += src.slice(i, open + 1) + blank(src.slice(open + 1, end)) + (close === -1 ? '' : ')')
+      i = close === -1 ? src.length : close + 1
+    } else if (c === '\\') {
+      out += src.slice(i, i + 2)
+      i += 2
+    } else {
+      out += c
+      i++
+    }
+  }
+  return { masked: out, comments, problems }
+}
+
+/** Problems in one stylesheet: [{ line, message }]. Pure: no files, no output. */
+function scanCss(src) {
+  const { masked, comments, problems } = maskCss(src) // masked: same length and line breaks as src
+  const found = [...problems] // { index, message }
+  const starts = [0]
+  for (let k = 0; k < masked.length; k++) if (masked[k] === '\n') starts.push(k + 1)
+  const lineAt = (index) => {
+    let lo = 0
+    let hi = starts.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if (starts[mid] <= index) lo = mid
+      else hi = mid - 1
+    }
+    return lo + 1
+  }
+  const shown = (text) => {
+    const t = text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ').trim()
+    return t.length > 60 ? `${t.slice(0, 57)}...` : t
+  }
+  const opensWithLayer = /^@layer\b[^;{]*\{/.test(masked.trimStart())
+  const stack = [{ kind: 'root', open: -1, layer: false }]
+  const permissive = () => stack.some((f) => f.kind === 'style' || f.kind === 'desc') // declarations allowed here
+  const inLayer = () => stack.some((f) => f.layer)
+  const inKeyframes = () => stack.some((f) => f.kind === 'keyframes') // keyframe selectors (from, 50%) are not cascade rules
+  const startOf = (from, to) => { let s = from; while (s < to && /\s/.test(masked[s])) s++; return s }
+  const unlayeredAbove = (at) => {
+    for (let c = comments.length - 1; c >= 0; c--) {
+      if (comments[c].end > at) continue
+      return masked.slice(comments[c].end, at).trim() === '' && /\bunlayered\b/i.test(comments[c].text)
+    }
+    return false
+  }
+  let firstLayer = null // the frame of the file's opening @layer block
+  let closedAt = null // index of the } that closed firstLayer
+  let pending = 0 // index just after the last ; { or }
+
+  /** Text from `from` to `to` that is a statement or trailing text: only legal where rules are allowed if it is not an at-rule. */
+  const checkStatement = (from, to) => {
+    const text = masked.slice(from, to).trim()
+    if (!text) return
+    if (text.startsWith('@')) {
+      const name = (/^@([\w-]+)/.exec(text) || [])[1] || ''
+      if (!STATEMENT_AT.has(name)) found.push({ index: startOf(from, to), message: `at-rule needs a block: "${shown(src.slice(from, to))}"` })
+      return
+    }
+    if (permissive()) return
+    const message = DECLARATION.test(text)
+      ? `declaration outside any rule: "${shown(src.slice(from, to))}"`
+      : `text outside any rule: "${shown(src.slice(from, to))}"`
+    found.push({ index: startOf(from, to), message })
+  }
+
+  for (let k = 0; k < masked.length; k++) {
+    const c = masked[k]
+    if (c === ';') {
+      checkStatement(pending, k)
+      pending = k + 1
+    } else if (c === '{') {
+      const at = startOf(pending, k)
+      const text = masked.slice(at, k).trim()
+      // In a rule-only context a declaration with no semicolon would swallow the next rule's selector: "color: red" + ".x {".
+      // An at-rule prelude (first character @) is never checked: its lines are conditions, even when they contain a colon.
+      const decl = permissive() || text.startsWith('@') ? null : DECLARATION_LINE.exec(outsideParens(masked, at, k))
+      if (decl) {
+        const start = at + decl.index + decl[0].length
+        const nl = src.indexOf('\n', start)
+        found.push({ index: start, message: `declaration outside any rule: "${shown(src.slice(start, Math.min(nl === -1 ? k : nl, k)))}"` })
+      }
+      if (text.startsWith('@')) {
+        const name = (/^@([\w-]+)/.exec(text) || [])[1] || ''
+        const kind = DESCRIPTOR_AT.has(name) ? 'desc' : /keyframes$/.test(name) ? 'keyframes' : 'rules'
+        const frame = { kind, open: k, layer: name === 'layer' }
+        if (frame.layer && stack.length === 1 && opensWithLayer && !firstLayer) firstLayer = frame
+        stack.push(frame)
+      } else {
+        if (closedAt !== null && !permissive() && !inLayer() && !inKeyframes() && !unlayeredAbove(at)) {
+          found.push({ index: at, message: `rule outside every @layer: "${shown(src.slice(at, k))}" (the layer opened on line ${lineAt(firstLayer.open)} closed on line ${lineAt(closedAt)})` })
+        }
+        stack.push({ kind: 'style', open: k, layer: false })
+      }
+      pending = k + 1
+    } else if (c === '}') {
+      checkStatement(pending, k)
+      pending = k + 1
+      if (stack.length === 1) found.push({ index: k, message: 'unexpected } with no block open' })
+      else {
+        const frame = stack.pop()
+        if (frame === firstLayer) closedAt = k
+      }
+    }
+  }
+  checkStatement(pending, masked.length)
+  for (const frame of stack.slice(1)) found.push({ index: frame.open, message: 'this { is never closed' })
+
+  return found
+    .sort((a, b) => a.index - b.index)
+    .map((p) => ({ line: lineAt(p.index), message: p.message }))
+}
+
 // ---------------------------------------------------------------- CSS
 const cssOut = path.join(OUT_DIR, 'assets/css/site.css')
 let cssFiles = []
 if (fs.existsSync(STYLES_DIR)) {
   cssFiles = fs.readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css')).sort((a, b) => a.localeCompare(b, 'en'))
+}
+for (const f of cssFiles) {
+  const where = rel(path.join(STYLES_DIR, f))
+  for (const p of scanCss(fs.readFileSync(path.join(STYLES_DIR, f), 'utf8'))) warn(`${where}:${p.line}`, p.message)
 }
 if (cssFiles.length) {
   const css = cssFiles
@@ -116,13 +337,16 @@ for (const f of pageFiles) {
 }
 
 // ---------------------------------------------------------------- checks (warnings; never block a write)
+/** The id values in an HTML or SVG document, comments removed first so a commented-out element does not count. */
+const idsIn = (html) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/\sid=(?:"([^"]+)"|'([^']+)')/g)].map((m) => m[1] ?? m[2])
+
 const ids = new Map() // slug -> Set(id)
-for (const b of built) ids.set(b.slug, new Set([...b.doc.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])))
+for (const b of built) ids.set(b.slug, new Set(idsIn(b.doc)))
 const builtSlugs = new Set(built.map((b) => b.slug))
 
-const missingScripts = new Map() // script path -> slugs
+const missingAssets = new Map() // absolute path -> slugs that use it
 for (const b of built) {
-  const { where, body, doc, page } = b
+  const { where, body, doc } = b
   const h1 = (body.match(/<h1[\s>]/g) || []).length
   if (h1 !== 1) warn(where, `has ${h1} <h1> elements in main (need exactly one)`)
   let last = 1
@@ -131,39 +355,49 @@ for (const b of built) {
     if (lvl > last + 1) warn(where, `heading jumps from h${last} to h${lvl}`)
     last = lvl
   }
-  const idList = [...doc.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
+  const idList = idsIn(doc)
   const dup = [...new Set(idList.filter((id, i) => idList.indexOf(id) !== i))]
   if (dup.length) warn(where, `duplicate id(s): ${dup.join(', ')}`)
   if (/<main[\s>]/.test(body)) warn(where, 'body contains its own <main>; the layout already provides it')
   if (/\bUSD\b|(?<![J\w])\$\d/.test(body.replace(/<script[\s\S]*?<\/script>/g, ''))) warn(where, 'bare "$" price or "USD" in the page (prices are J$, JMD)')
 
-  for (const m of doc.matchAll(/<(?:a|area|link)\b[^>]*?\shref="([^"]*)"/g)) {
-    const h = m[1].replace(/&amp;/g, '&')
-    if (/^(https?:|mailto:|tel:|data:|\/\/)/.test(h) || h.startsWith('assets/')) continue
-    const [, file = '', hash = ''] = h.match(/^([^#?]*)(?:\?[^#]*)?(?:#(.*))?$/) || []
-    const target = file === '' ? page.slug : file.replace(/\.html$/, '')
-    if (file && !file.endsWith('.html')) { warn(where, `link "${h}" is not a page link`); continue }
-    if (!builtSlugs.has(target)) {
-      if (!EXPECTED.includes(target)) warn(where, `link "${h}" points to a page that is not planned`)
-      continue // planned but not built yet: reported once under "missing pages"
+  for (const r of urlAttributes(doc)) {
+    if (r.tag === 'use' && r.attr === 'href' && r.value.startsWith('#')) { // SVG sprite reference: <use href="#icon-name">
+      if (iconIds.size && !iconIds.has(r.value.slice(1))) warn(where, `icon "${r.value.slice(1)}" not in icons.svg`)
+      continue
     }
-    if (hash && !ids.get(target).has(decodeURIComponent(hash))) warn(where, `link "${h}": no id="${hash}" on ${target}.html`)
-  }
-  for (const m of doc.matchAll(/\s(?:src|srcset)="([^"]+)"/g)) {
-    for (const part of m[1].split(',')) {
-      const u = part.trim().split(/\s+/)[0]
-      if (!u.startsWith('assets/') || u.startsWith('assets/css/')) continue
-      if (fs.existsSync(path.join(SITE_DIR, u))) continue
-      if (u.startsWith('assets/js/')) missingScripts.set(u, [...(missingScripts.get(u) || []), b.slug])
-      else warn(where, `missing file site/${u}`)
+    for (const raw of urlsOf(r)) { // a file-backed <use href="file.svg#id"> goes through the asset check below too
+      if (!raw || isExternalUrl(raw)) continue
+      const [, file = '', hash = ''] = raw.match(/^([^#?]*)(?:\?[^#]*)?(?:#(.*))?$/) || []
+      if (file === '' || file.endsWith('.html')) { // a page, or a #fragment on this page
+        const target = file === '' ? b.slug : file.replace(/^\.\//, '').replace(/\.html$/, '')
+        if (!builtSlugs.has(target)) {
+          if (file !== '' && !EXPECTED.includes(target)) warn(where, `link "${raw}" points to a page that is not planned`)
+          continue // planned but not built yet: reported once under "missing pages"
+        }
+        if (hash && !ids.get(target).has(safeDecode(hash))) warn(where, `link "${raw}": no id="${hash}" on ${target}.html`)
+        continue
+      }
+      // Any other local URL is a file: under site/, or the generated site.css under the output folder.
+      const name = safeDecode(file).replace(/^\/+/, '')
+      const abs = path.join(name.startsWith('assets/css/') ? OUT_DIR : SITE_DIR, name)
+      if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+        if (r.tag === 'use' && hash) { // <use href="file.svg#id">: the id must be in that file
+          const frag = safeDecode(hash)
+          if (!idsIn(fs.readFileSync(abs, 'utf8')).includes(frag)) warn(where, `link "${raw}": no id="${frag}" in ${file}`)
+        }
+        continue
+      }
+      if ((r.tag === 'a' || r.tag === 'area') && !/\.[a-z0-9]+$/i.test(file)) { warn(where, `link "${raw}" is not a page link`); continue }
+      missingAssets.set(abs, [...(missingAssets.get(abs) || []), b.slug])
     }
-  }
-  for (const m of doc.matchAll(/<use href="#([^"]+)"/g)) {
-    if (iconIds.size && !iconIds.has(m[1])) warn(where, `icon "${m[1]}" not in icons.svg`)
   }
 }
 
-for (const [u, slugs] of missingScripts) warn(`site/${u}`, `not there yet (used by ${slugs.length === built.length ? 'every page' : slugs.join(', ')})`)
+for (const [abs, slugs] of missingAssets) {
+  const users = [...new Set(slugs)]
+  warn(rel(abs), `missing (used by ${users.length === built.length ? 'every page' : users.join(', ')})`)
+}
 
 const dupes = (key) => {
   const by = new Map()

@@ -1,0 +1,22 @@
+/* Azure Haven: chrome (fixture). A copy of the broken 30-chrome.css header rule: a stray } after
+   z-index closes .site-header early, so the declarations after it are orphaned, the layer closes early,
+   and the rules after that leak out of the layer. build --strict must fail on this file. */
+@layer chrome {
+
+  /* ================================================================ header */
+  .site-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--z-header);
+  }
+    /* solid, no backdrop-filter: a filter would trap the fixed menu panel inside the header */
+    background: var(--paper);
+    border-block-end: var(--hair) solid transparent;
+    transition: border-color 200ms ease;
+  }
+  .site-header[data-scrolled="true"] { border-block-end-color: var(--rule); }
+  .site-header__inner {
+    display: flex;
+    min-block-size: var(--header-h);
+  }
+}
