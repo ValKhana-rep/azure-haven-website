@@ -4,6 +4,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script>document.documentElement.setAttribute('data-js', '')</script>
     <title>Guest FAQ — Azure Haven</title>
     <meta name="description" content="Check-in and check-out, airport transfers, day guests at the spa, children, cancellation, events, Wi-Fi and what to pack.">
     <meta name="robots" content="noindex, nofollow">
@@ -67,7 +68,7 @@
     <a class="skip-link" href="#main">Skip to main content</a>
     <header class="site-header" data-site-header>
       <div class="site-header__inner">
-        <a class="site-header__brand" href="index.html">
+        <a class="site-header__brand" href="index.html" aria-label="Azure Haven">
           <svg class="site-header__mark" viewBox="0 0 22 30" width="22" height="30" aria-hidden="true" focusable="false"><path d="M11 29C4 18 2 9 11 1c9 8 7 17 0 28Z" fill="#A2245E"/><circle cx="11" cy="28" r="2" fill="#003F5C"/></svg>
           <span class="site-header__name">Azure Haven</span>
         </a>
@@ -85,14 +86,24 @@
     <main id="main" class="site-main" tabindex="-1">
 
 <section class="page-head faq-intro" aria-labelledby="faq-title">
+ <div class="page-head__text faq-intro__text">
   <h1 class="page-head__title faq-intro__title" id="faq-title">The questions guests ask most</h1>
-  <p class="page-head__lede faq-intro__lede">Before you arrive, the practical answers. Anything else, ask Wren at the bottom of every page, or the front desk, open 24 hours.</p>
+  <p class="page-head__lede faq-intro__lede">Before you arrive, the practical answers. Anything else, ask Wren at the top of every page, or the front desk, open 24 hours.</p>
   <nav class="toc faq-intro__jump" aria-label="Question groups">
     <ul class="toc__list faq-intro__jump-list">
       <li><a href="#quick-facts">Quick facts</a></li>
       <li><a href="#arriving">Arriving</a></li><li><a href="#during-your-stay">During your stay</a></li><li><a href="#booking-and-events">Booking and events</a></li>
     </ul>
   </nav>
+  <p class="page-head__hour"><time datetime="11:00">11 am</time> Check-out</p>
+ </div>
+ <div class="page-head__aside faq-intro__aside"><svg class="spot spot--cocoa-coffee " viewBox="0 0 120 120" aria-hidden="true" focusable="false"><g transform="translate(42 64) rotate(-22)">
+<path d="M0-48L2-56"/>
+<path class="spot__solid" d="M0-46C18-44 22-14 20 8C18 28 8 42 0 44C-8 42-18 28-20 8C-22-14-18-44 0-46Z"/>
+<path d="M0-46C6-24 6 22 0 44M0-46C-6-24-6 22 0 44M0-46C14-28 15 22 9 40M0-46C-14-28-15 22-9 40"/>
+<path class="spot__hatch" d="M-16 0l-3 4M-15 10l-3 4M-13 20l-3 4M-17-10l-2 4"/></g>
+<g transform="translate(86 42) rotate(28)"><ellipse rx="12" ry="16"/><path d="M0-13C6-4-6 4 0 13"/></g>
+<g transform="translate(94 82) rotate(-18)"><ellipse class="spot__solid" rx="12" ry="16"/><path d="M0-13C6-4-6 4 0 13"/></g></svg></div>
 </section>
 
 <section class="faq-facts" id="quick-facts" aria-labelledby="faq-facts-title">
@@ -103,7 +114,7 @@
     <div class="faq-facts__row"><dt>Front desk</dt><dd>Open 24 hours</dd></div>
     <div class="faq-facts__row"><dt>The Bath House (spa)</dt><dd>8:00 am – 8:00 pm</dd></div>
     <div class="faq-facts__row"><dt>The Cascade (dinner)</dt><dd>6:00 pm – 10:30 pm</dd></div>
-    <div class="faq-facts__row"><dt>Cancellation</dt><dd>Free cancellation up to seven days before arrival. Inside seven days, the first night is retained. <a href="policies.html">Read the full policy</a></dd></div>
+    <div class="faq-facts__row faq-facts__row--wide"><dt>Cancellation</dt><dd>Free cancellation up to seven days before arrival. Inside seven days, the first night is retained. <a href="policies.html">Read the full policy</a></dd></div>
   </dl>
 </section>
 

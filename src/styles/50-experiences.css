@@ -1,11 +1,18 @@
 /* Experiences: three outings, each drawn as its shape in time.
-   Catamaran: the reef photo large, the boat drawn on an out-and-back course line.
-   Cooking class: a shoal band with a clock line, stops placed by their real hours (--at from the data).
-   Blue Hole & Falls: the falls drawing, a half day in two parts.
+   Catamaran: photo-05 large (the page's lead), the boat drawn on an out-and-back course line.
+   Cooking class: a shoal band with the verandah photo and a clock line, stops placed by their real hours.
+   Blue Hole & Falls: photo-08 in a tall crop, a half day in two parts.
    Scoped to [data-page="experiences"]; tokens only. */
 @layer pages {
   [data-page="experiences"] {
 
+    @media (width < 40rem) {
+      & .page-head__hour { white-space: normal; max-inline-size: calc(100% - var(--gutter)); }
+      /* the arc climbs steeply on a phone: set the label clear of its crest, not across it */
+      & .page-head > .page-head__hour { inset-block-end: calc(var(--arc-h) + var(--s3)); }
+      /* room for a label that wraps to a second line (text zoom) above the arc */
+      & .page-head:has(> .page-head__hour) { padding-block-end: calc(var(--arc-h) + var(--s8) + var(--s7)); }
+    }
     /* ---- head: the hour label is not a clock time, so it is a span styled like the shared <time> */
     & .page-head__hour-name { font-weight: 400; font-family: var(--serif); font-size: var(--step-1); margin-inline-end: 0.4em; }
 
@@ -32,9 +39,10 @@
     & .experience--sunrise-catamaran { padding-block: var(--section-y); }
     @media (width < 56rem) {
       & .experience--sunrise-catamaran { padding-block-start: 0; }
-      & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 4 / 5; max-block-size: 34rem; }
+      & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 1; }
     }
-    & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 4 / 5; --crop: 55% 50%; }
+    & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 1; }
+    & .experience--sunrise-catamaran > .experience__media > img { --crop: 50% 40%; }
     & .experience__course { margin-block-start: var(--s7); }
     & .experience__boat { --spot: 6.5rem; color: var(--fg); margin-block-end: calc(var(--s2) * -1); }
     & .experience__shape--sail {
@@ -56,6 +64,25 @@
       background: var(--bg);
     }
     & .experience__shape--sail > .experience__stage:nth-child(2)::before { background: var(--rule-strong); }
+    /* narrow (phones, or enlarged text): the same course drawn down a vertical rule, like the class.
+       An em container query, so 200% text falls back to the rule instead of overflowing the columns. */
+    & .experience__course { container-type: inline-size; }
+    @container (width < 26em) {
+      & .experience__shape--sail {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--s5);
+        margin-inline-start: var(--s2);
+        padding-inline-start: var(--s5);
+        border-block-start: 0;
+        border-inline-start: var(--hair) solid var(--rule-strong);
+      }
+      & .experience__shape--sail > .experience__stage { padding-block-start: 0; }
+      & .experience__shape--sail > .experience__stage::before {
+        inset-block-start: 0.45rem;
+        inset-inline-start: calc(var(--s5) * -1 - var(--s2) - 0.5px);
+      }
+      & .experience__boat { margin-block-end: var(--s2); }
+    }
     @media (width >= 56rem) {
       & .experience--sunrise-catamaran {
         grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
@@ -73,10 +100,13 @@
       border-block: var(--hair) solid var(--rule);
     }
     & .experience--yard-cooking-class .experience__intro > * + * { margin-block-start: var(--s4); }
+    /* the verandah table: square file, cropped a little wide; edge to edge on phones */
+    & .experience__photo { margin-block: var(--s6) 0; margin-inline: calc(var(--gutter) * -1); aspect-ratio: 3 / 2; overflow: hidden; }
+    & .experience__photo > img { inline-size: 100%; block-size: 100%; object-fit: cover; object-position: 50% 55%; }
     & .experience__shape--day { margin-block-start: var(--s8); }
     & .experience__at {
       display: block;
-      font: 300 var(--step-5) / 1 var(--serif);
+      font: 300 var(--step-5) / 1.15 var(--serif);
       font-variant-numeric: lining-nums tabular-nums;
       letter-spacing: -0.02em;
     }
@@ -102,21 +132,28 @@
       border: var(--hair) solid var(--rule-strong);
       background: var(--shoal-2);
     }
-    & .experience__shape--day .experience__verb { margin-block-start: var(--s2); }
+    & .experience__shape--day .experience__verb { margin-block-start: var(--s3); }
 
     @media (width >= 56rem) {
       & .experience--yard-cooking-class .experience__body {
         display: grid;
         grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-        grid-template-areas: "intro close" "shape shape";
+        grid-template-areas: "intro photo" "close photo" "shape shape";
+        grid-template-rows: auto 1fr auto;
         column-gap: clamp(2.5rem, 6vw, 6rem);
-        align-items: end;
+        align-items: start;
       }
+      & .experience--yard-cooking-class .experience__body > :not(.experience__shape) { margin-block-start: 0; }
       & .experience--yard-cooking-class .experience__intro { grid-area: intro; }
-      & .experience--yard-cooking-class .experience__close { grid-area: close; margin-block-start: 0; justify-self: end; }
+      & .experience--yard-cooking-class .experience__photo { grid-area: photo; margin-inline: 0; aspect-ratio: 5 / 4; }
+      & .experience--yard-cooking-class .experience__close { grid-area: close; align-self: end; margin-block-start: var(--s6); }
       & .experience--yard-cooking-class .experience__shape--day { grid-area: shape; }
 
-      /* the clock line: a rule across the band; each stop sits at (hour - first) / (last - first) */
+    }
+
+    /* the clock line: a rule across the band; each stop sits at (hour - first) / (last - first).
+       An em container query, so enlarged text falls back to the vertical rule instead of colliding. */
+    @container (width >= 56em) {
       & .experience__shape--day {
         position: relative;
         display: block;
@@ -130,13 +167,12 @@
         position: absolute;
         inset-block-start: 0;
         inset-inline-start: calc(var(--at) * 100%);
-        translate: calc(var(--at) * -100%) 0;
         padding-block-start: var(--s5);
         text-align: start;
         inline-size: max-content;
         max-inline-size: 18rem;
       }
-      & .experience__shape--day > .experience__stage:last-child { text-align: end; }
+      & .experience__shape--day > .experience__stage:last-child { text-align: end; translate: -100% 0; }
       & .experience__shape--day > .experience__stage::before {
         inset-block-start: calc(var(--s2) * -1 - 0.5px);
         inset-inline-start: 0;
@@ -144,17 +180,9 @@
       & .experience__shape--day > .experience__stage:last-child::before { inset-inline-start: auto; inset-inline-end: 0; }
     }
 
-    /* ---- 3. the falls: drawing at right, a half day in two parts */
+    /* ---- 3. the falls: photo-08 at right, a half day in two parts */
     & .experience--blue-hole-and-falls { padding-block: var(--section-y); }
-    & .experience__media--art {
-      display: grid;
-      place-items: center;
-      aspect-ratio: auto;
-      overflow: visible;
-      margin-inline: 0;
-      padding-block: var(--s5);
-    }
-    & .experience__falls { --spot: 100%; max-inline-size: 22rem; color: var(--fg); }
+    & .experience--blue-hole-and-falls > .experience__media > img { --crop: 50% 50%; }
     & .experience__shape--half {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -167,10 +195,7 @@
       & .experience--blue-hole-and-falls { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(2.5rem, 6vw, 6rem); align-items: center; }
       & .experience--blue-hole-and-falls > .experience__media { grid-column: 2; grid-row: 1; }
       & .experience--blue-hole-and-falls > .experience__body { grid-column: 1; grid-row: 1; }
-      & .experience__falls { max-inline-size: 26rem; }
-    }
-    @media (width < 56rem) {
-      & .experience__falls { max-inline-size: 14rem; }
+      & .experience--blue-hole-and-falls > .experience__media { aspect-ratio: 4 / 5; }
     }
 
     /* ---- before you request */

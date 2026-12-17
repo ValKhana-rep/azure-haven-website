@@ -128,20 +128,10 @@
   [data-page="offers"] .package--the-solstice-wellness-package .package__figure > img { --crop: 50% 50%; }
   @media (width >= 56rem) {
     [data-page="offers"] .package__figure { aspect-ratio: 5 / 4; }
-  }
-
-  /* Twelve Days of Haven: no photograph suits it, so the engraved cocoa pod and coffee beans sit on a
-     shallow-water plate inside the chart's double neatline. */
-  [data-page="offers"] .package__figure--drawing {
-    display: grid;
-    place-items: center;
-    background: var(--tint) var(--art-contours) no-repeat center bottom / 100% 26%;
-    border: var(--neatline);
-    color: var(--fg);
-  }
-  [data-page="offers"] .package__figure--drawing > .spot { --spot: min(54%, 20rem); margin-block-end: 12%; }
-  @media (width < 56rem) {
-    [data-page="offers"] .package__figure--drawing { margin-inline: 0; aspect-ratio: 4 / 3; }
+    /* Twelve Days between them is type-led, so the second photograph takes the other side by hand */
+    [data-page="offers"] .package--the-solstice-wellness-package { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+    [data-page="offers"] .package--the-solstice-wellness-package > .package__figure { grid-column: 2; grid-row: 1; }
+    [data-page="offers"] .package--the-solstice-wellness-package > .package__body { grid-column: 1; grid-row: 1; }
   }
 
   /* Festive Family Escape: its photograph is the page's lead, so here it is type-led, set on the
@@ -152,20 +142,27 @@
     background: var(--hour-low);
     border-block: var(--hair) solid var(--rule-strong);
   }
-  [data-page="offers"] .package--lead .package__title { font-size: var(--step-4); }
-  [data-page="offers"] .package--lead .package__description { font-size: var(--step-2); max-inline-size: 22em; }
+  /* type-led entries (Twelve Days, and Festive on its band): title in the 5, text in the 7 */
+  [data-page="offers"] .package--type .package__title { font-size: var(--step-4); }
+  [data-page="offers"] .package--type:not(.package--lead) { padding-block-start: var(--s8); border-block-start: var(--hair) solid var(--rule); }
+  [data-page="offers"] .package--type:not(.package--lead) + .package {
+    margin-block-start: var(--s8);
+    padding-block-start: var(--s8);
+    border-block-start: var(--hair) solid var(--rule);
+  }
+  [data-page="offers"] .package--type .package__description { font-size: var(--step-2); max-inline-size: 22em; }
   @media (width >= 56rem) {
-    [data-page="offers"] .package--lead .package__body {
+    [data-page="offers"] .package--type .package__body {
       display: grid;
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
       column-gap: clamp(2.5rem, 5vw, 6rem);
       align-items: start;
     }
-    [data-page="offers"] .package--lead .package__body > * { grid-column: 2; margin-block-start: 0; }
-    [data-page="offers"] .package--lead .package__body > .package__title { grid-column: 1; grid-row: 1 / span 2; }
-    [data-page="offers"] .package--lead .package__body > .package__badge { grid-column: 1; grid-row: 3; align-self: start; margin-block-start: var(--s5); }
-    [data-page="offers"] .package--lead .package__body > .package__facts { margin-block-start: var(--s6); }
-    [data-page="offers"] .package--lead .package__body > .package__deal { margin-block-start: var(--s5); }
+    [data-page="offers"] .package--type .package__body > * { grid-column: 2; margin-block-start: 0; }
+    [data-page="offers"] .package--type .package__body > .package__title { grid-column: 1; grid-row: 1 / span 2; }
+    [data-page="offers"] .package--type .package__body > .package__badge { grid-column: 1; grid-row: 3; align-self: start; margin-block-start: var(--s5); }
+    [data-page="offers"] .package--type .package__body > .package__facts { margin-block-start: var(--s6); }
+    [data-page="offers"] .package--type .package__body > .package__deal { margin-block-start: var(--s5); }
   }
 
   /* ---------------------------------------------------------------- terms: the quiet last word */

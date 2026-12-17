@@ -4,6 +4,12 @@
 @layer pages {
   [data-page="dining"] {
 
+    @media (width < 40rem) {
+      /* the 6 pm dot sits right of centre: hang the label from the right gutter so it never squeezes */
+      & .page-head__hour { white-space: normal; inset-inline-start: auto; inset-inline-end: var(--gutter); translate: none; max-inline-size: calc(100% - var(--gutter) * 2); text-align: end; }
+      /* room for a label that wraps to a second line (text zoom) above the arc */
+      & .page-head:has(> .page-head__hour) { padding-block-end: calc(var(--arc-h) + var(--s8) + var(--s7)); }
+    }
     /* ---- head: title and promise left, the sorrel drawing right */
     & .dining-intro__art { display: grid; place-items: center; }
     & .dining-intro__art > svg { --spot: 100%; max-inline-size: 19rem; max-block-size: 19rem; color: var(--fg); }

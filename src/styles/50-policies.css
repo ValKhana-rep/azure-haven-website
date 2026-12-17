@@ -1,0 +1,68 @@
+/* 50-policies.css: Policies (owner: faq/policies/404 page designer). Plain noon, no art.
+   The most restrained page: a ruled register. Each policy is a 4/8 split, its name on the left
+   under a strong rule, the text on the right in one reading column. The cancellation rule is the
+   one sentence set large. "Not yet published" sits in the shallows, as a notice. */
+@layer pages {
+  [data-page="policies"] .policy { margin-block: var(--s9) 0; }
+  [data-page="policies"] .policies-head + .policy { margin-block-start: var(--s8); }
+  [data-page="policies"] .site-main > .policy:last-child { margin-block-end: 0; }
+
+  .policy > h2 { font-size: var(--step-3); margin: 0 0 var(--s5); max-inline-size: 16ch; }
+  .policy > :not(h2) { max-inline-size: var(--measure); }
+  .policy > * + :not(h2) { margin-block-start: var(--s4); }
+  .policy > h3 {
+    margin-block-start: var(--s7);
+    font-size: var(--step-2);
+  }
+  .policy > h3 + * { margin-block-start: var(--s3); }
+
+  @media (width >= 60rem) {
+    .policy {
+      display: grid;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-content: start;
+    }
+    .policy > * { grid-column: 2; }
+    .policy > h2 {
+      grid-column: 1;
+      grid-row: 1 / span 40;
+      align-self: start;
+      margin: 0;
+      padding-block-start: var(--s3);
+      border-block-start: var(--hair) solid var(--rule-strong);
+    }
+    .policy > h2 + * { margin-block-start: 0; }
+    /* the right column also opens on a rule, so both columns start on one line */
+    .policy > h2 + * { padding-block-start: var(--s3); border-block-start: var(--hair) solid var(--rule-strong); }
+  }
+
+  /* the one sentence the page exists for */
+  .policy__rule {
+    font: 300 var(--step-2) / 1.4 var(--serif);
+    text-wrap: pretty;
+  }
+
+  .policy__facts.policy__facts { max-inline-size: 40rem; }
+  @media (width >= 60rem) { .policy > .policy__facts:first-of-type { border: 0; padding-block-start: 0; } }
+
+  .policy a[href^="mailto:"] { overflow-wrap: anywhere; white-space: normal; }
+  .policy__list { padding-inline-start: 1.1em; }
+  .policy__list > li { padding-inline-start: var(--s2); }
+  .policy__list > li + li { margin-block-start: var(--s3); }
+  .policy__list > li::marker { content: "\2013"; color: var(--fg-2); }
+
+  /* not yet published: a notice in the shallows, full bleed */
+  [data-page="policies"] .policy--open {
+    margin-block-start: var(--s9);
+    padding-block: var(--s8) var(--section-y);
+    background: var(--shoal-2);
+    border-block-start: var(--hair) solid var(--rule-strong);
+  }
+  [data-page="policies"] .policy--open > h2 { border-block-start: 0; }
+  @media (width >= 60rem) {
+    [data-page="policies"] .policy--open > h2 + * { border-block-start: 0; padding-block-start: var(--s3); }
+    .policy--open .policy__list { columns: 2; column-gap: var(--s7); }
+    .policy--open .policy__list > li { break-inside: avoid; }
+  }
+}

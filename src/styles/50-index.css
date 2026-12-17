@@ -6,7 +6,11 @@
   .page--index .hero__photo { --crop: 42% 62%; }
   .page--index .hero__place { font-size: var(--step--1); color: var(--fg-2); }
   .page--index .hero__body { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 30em; }
-  .page--index .hero__actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
+  .page--index .hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); }
+  /* one action, two quiet ways on: the secondaries read as links, not three equal pills */
+  .page--index .hero__link { min-block-size: 24px; display: inline-flex; align-items: center; }
+  /* the "now" label sits at the top of the plate so it never runs into the hour light near the curve's low ends */
+  .page--index .daychart__now-label { bottom: auto; top: var(--s2); }
   .page--index .hero__facts {
     list-style: none; padding: 0;
     padding-block-start: var(--s4);
@@ -44,6 +48,10 @@
   /* tablets: keep each fact on one line so the six columns read across */
   @container (width >= 40rem) {
     .page--index .stays__table tbody :is(.stays__sleeps, .stays__size) { white-space: nowrap; }
+    /* at large text the button label may wrap so the table never runs past the screen */
+    .page--index .stays__table tbody :is(.stays__price, .stays__action, .stays__action .button) { white-space: normal; }
+    .page--index .stays__table tbody .stays__action .button { text-align: center; }
+    .page--index .stays__table tbody .stays__price data { white-space: nowrap; }
   }
   /* phones: name and rate on one line, the three facts on the next, a modest button under them */
   @container (width < 40rem) {
@@ -88,7 +96,9 @@
     }
     .page--index .season > :not(.season__list) { grid-column: 1; }
     .page--index .season__intro, .page--index .season__more { margin-block-start: 0; }
-    .page--index .season__list { grid-column: 2; grid-row: 1 / span 4; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+    .page--index .season__list { grid-column: 2; grid-row: 1 / span 3; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+    /* the link follows the list in reading and tab order, so it sits under it */
+    .page--index .season > .season__more { grid-column: 2; grid-row: 4; }
   }
 
   /* ---------------------------------------------------------------- the Bath House and the table: splits */
@@ -122,4 +132,10 @@
 @layer pages {
   /* at 200% text the long button labels must wrap rather than push the page sideways */
   .page--index :is(.hero__actions, .closing__action) .button { white-space: normal; max-inline-size: 100%; text-align: center; }
+
+  /* forced colours: the day tabs keep a visible edge; the open hour gets a heavier one */
+  @media (forced-colors: active) {
+    .page--index .daychart__tab { border: 1px solid ButtonText; }
+    .page--index .daychart__tab[aria-selected="true"] { border-width: 3px; }
+  }
 }

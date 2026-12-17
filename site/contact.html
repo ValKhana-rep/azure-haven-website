@@ -4,6 +4,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script>document.documentElement.setAttribute('data-js', '')</script>
     <title>Contact — Azure Haven</title>
     <meta name="description" content="Contact the Azure Haven front desk, open 24 hours: Norman Manley Boulevard, Negril, Jamaica. Weddings, retreats, boardroom days and transfers.">
     <meta name="robots" content="noindex, nofollow">
@@ -69,7 +70,7 @@
     <a class="skip-link" href="#main">Skip to main content</a>
     <header class="site-header" data-site-header>
       <div class="site-header__inner">
-        <a class="site-header__brand" href="index.html">
+        <a class="site-header__brand" href="index.html" aria-label="Azure Haven">
           <svg class="site-header__mark" viewBox="0 0 22 30" width="22" height="30" aria-hidden="true" focusable="false"><path d="M11 29C4 18 2 9 11 1c9 8 7 17 0 28Z" fill="#A2245E"/><circle cx="11" cy="28" r="2" fill="#003F5C"/></svg>
           <span class="site-header__name">Azure Haven</span>
         </a>
@@ -87,86 +88,97 @@
     <main id="main" class="site-main" tabindex="-1">
 
 <section class="page-head contact-intro" id="contact-intro" aria-labelledby="contact-title">
-  <h1 class="page-head__title" id="contact-title">Ask the front desk</h1>
-  <p class="page-head__lede contact-intro__lede">Weddings, retreats, boardroom days, transfers — or anything Wren could not answer. A person replies, usually the same day.</p>
-  <dl class="facts contact-intro__ways">
-    <div><dt class="contact-intro__label">Phone</dt><dd><a href="tel:+18760000000">+1 (876) 000-0000</a></dd></div>
-    <div><dt class="contact-intro__label">Email</dt><dd><a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a></dd></div>
-    <div><dt class="contact-intro__label">Front desk</dt><dd>Open 24 hours</dd></div>
-  </dl>
-  <p class="contact-intro__route">To book a stay, a package, a treatment, a table or an experience, <a href="reserve.html">request a reservation</a>. This page is for questions.</p>
+  <div class="page-head__text contact-intro__text">
+    <h1 class="page-head__title contact-intro__title" id="contact-title">Ask the front desk</h1>
+    <p class="page-head__lede contact-intro__lede">Weddings, retreats, boardroom days, transfers — or anything Wren could not answer. A person replies, usually the same day.</p>
+    <dl class="contact-intro__ways">
+      <div class="contact-intro__way"><dt class="contact-intro__label">Call</dt><dd><a class="contact-intro__route-link" href="tel:+18760000000">+1 (876) 000-0000</a></dd></div>
+      <div class="contact-intro__way"><dt class="contact-intro__label">Write</dt><dd><a class="contact-intro__route-link" href="mailto:stay@azurehaven.example">stay@azurehaven.example</a></dd></div>
+    </dl>
+    <p class="contact-intro__route">To book a stay, a package, a treatment, a table or an experience, <a href="reserve.html">request a reservation</a>. This page is for questions.</p>
+    <p class="page-head__hour"><span class="page-head__hour-name">Night</span> The front desk is open 24 hours</p>
+  </div>
+  <div class="page-head__aside contact-intro__aside"><svg class="compass contact-intro__compass" viewBox="-60 -78 120 138" aria-hidden="true" focusable="false"><g class="compass__body"><circle r="38"/><circle r="27" class="compass__inner"/><path class="compass__ticks" d="M0 -38L0 -30M6.6 -37.4L5.9 -33.5M13 -35.7L11.6 -31.9M19 -32.9L17 -29.4M24.4 -29.1L21.9 -26M29.1 -24.4L26 -21.9M32.9 -19L29.4 -17M35.7 -13L31.9 -11.6M37.4 -6.6L33.5 -5.9M38 0L30 0M37.4 6.6L33.5 5.9M35.7 13L31.9 11.6M32.9 19L29.4 17M29.1 24.4L26 21.9M24.4 29.1L21.9 26M19 32.9L17 29.4M13 35.7L11.6 31.9M6.6 37.4L5.9 33.5M0 38L0 30M-6.6 37.4L-5.9 33.5M-13 35.7L-11.6 31.9M-19 32.9L-17 29.4M-24.4 29.1L-21.9 26M-29.1 24.4L-26 21.9M-32.9 19L-29.4 17M-35.7 13L-31.9 11.6M-37.4 6.6L-33.5 5.9M-38 0L-30 0M-37.4 -6.6L-33.5 -5.9M-35.7 -13L-31.9 -11.6M-32.9 -19L-29.4 -17M-29.1 -24.4L-26 -21.9M-24.4 -29.1L-21.9 -26M-19 -32.9L-17 -29.4M-13 -35.7L-11.6 -31.9M-6.6 -37.4L-5.9 -33.5"/>
+<path class="compass__needle" d="M0-52L6 0L0 52L-6 0Z"/><path class="compass__north" d="M0-52L6 0L-6 0Z"/><path d="M-46 0L0-4L46 0L0 4Z"/>
+<text class="compass__n" y="-58" text-anchor="middle" font-size="15">N</text></g></svg></div>
 </section>
 
 <section class="contact-form" id="message" aria-labelledby="message-title">
-  <h2 id="message-title">Send a message</h2>
-  <p class="contact-form__how" id="message-how">This opens your own email app with the message already written. Nothing is sent from this site: you send it from your mail app. If it does not open, write to <a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a>.</p>
+  <div class="contact-form__intro">
+    <h2 class="contact-form__title" id="message-title">Send a message</h2>
+    <p class="contact-form__how" id="message-how">This opens your own email app with the message already written. Nothing is sent from this site: you send it from your mail app.</p>
+  </div>
   <form class="contact-form__form" id="contact-form" method="get" action="mailto:stay@azurehaven.example" aria-describedby="message-how"
     data-default-to="stay@azurehaven.example">
-    <div class="field">
+    <div class="field contact-form__field contact-form__field--topic">
       <label for="cf-topic">What is it about?</label>
       <select id="cf-topic" name="subject">
         <option value="A question for the front desk" data-to="stay@azurehaven.example">A question for the front desk</option><option value="A wedding at Blue Mahoe House" data-to="events@azurehaven.example">A wedding</option><option value="A boardroom day at Blue Mahoe House" data-to="events@azurehaven.example">A boardroom day</option><option value="A retreat or other event" data-to="events@azurehaven.example">A retreat or other event</option><option value="An airport transfer" data-to="stay@azurehaven.example">An airport transfer</option>
       </select>
     </div>
-    <div class="field">
+    <div class="field contact-form__field">
       <label for="cf-name">Name</label>
       <input id="cf-name" name="name" type="text" autocomplete="name" required aria-describedby="cf-name-help cf-name-error">
       <p class="field__help" id="cf-name-help">The name you would like us to use.</p>
       <p class="field__error" id="cf-name-error" hidden></p>
     </div>
-    <div class="field">
+    <div class="field contact-form__field">
       <label for="cf-email">Email</label>
-      <input id="cf-email" name="email" type="email" autocomplete="email" required aria-describedby="cf-email-help cf-email-error">
+      <input id="cf-email" name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" required aria-describedby="cf-email-help cf-email-error">
       <p class="field__help" id="cf-email-help">The address we would reply to.</p>
       <p class="field__error" id="cf-email-error" hidden></p>
     </div>
-    <div class="field">
+    <div class="field contact-form__field contact-form__field--message">
       <label for="cf-message">Message</label>
       <textarea id="cf-message" name="body" rows="6" required aria-describedby="cf-message-help cf-message-error"></textarea>
       <p class="field__help" id="cf-message-help">Tell us what you need and the dates, if there are any.</p>
       <p class="field__error" id="cf-message-error" hidden></p>
     </div>
-    <p class="contact-form__note">All three fields are needed.</p>
-    <button class="button button--primary" type="submit">Send message</button>
+    <div class="contact-form__send">
+      <button class="button button--primary contact-form__submit" type="submit">Send message</button>
+      <p class="contact-form__note">All three fields are needed. Your email app opens; nothing leaves this page until you send it there.</p>
+    </div>
     <p class="contact-form__status" id="cf-status" role="status"></p>
   </form>
   <p class="contact-form__fallback">Prefer to write it yourself? <a href="mailto:stay@azurehaven.example?body=Hello%2C%0A%0A">Open an email to stay@azurehaven.example</a>, or call <a href="tel:+18760000000">+1 (876) 000-0000</a>.</p>
 </section>
 
 <section class="contact-events" id="events" aria-labelledby="events-title">
-  <h2 id="events-title">Weddings, boardroom days and events</h2>
-  <p>Blue Mahoe House holds twenty for a boardroom day and sixty for a reception. Write to events@azurehaven.example and we will send the pack.</p>
-  <dl class="facts contact-events__facts">
-    <div><dt>Boardroom day</dt><dd>Twenty people</dd></div>
-    <div><dt>Reception</dt><dd>Sixty people</dd></div>
-    <div><dt>Where</dt><dd>Blue Mahoe House</dd></div>
-    <div><dt>Events email</dt><dd><a href="mailto:events@azurehaven.example">events@azurehaven.example</a></dd></div>
+  <div class="contact-events__text">
+    <h2 class="contact-events__title" id="events-title">Weddings, boardroom days and events at Blue Mahoe House</h2>
+    <p>A private residence with a boardroom, fibre connection and a chef on request — built for retreats and off-sites.</p>
+    <p>Write to <a href="mailto:events@azurehaven.example">events@azurehaven.example</a> and we will send the pack.</p>
+    <p>Blue Mahoe House is also a private residence to stay in, sleeping up to 8, from J$1,960 per night. Event prices are not published, so ask in your message. Prices are in Jamaican dollars (JMD).</p>
+    <p><a href="stay.html#blue-mahoe-house">See Blue Mahoe House</a></p>
+  </div>
+  <dl class="contact-events__facts">
+    <div class="contact-events__fact"><dt>People, for a boardroom day</dt><dd>Twenty</dd></div>
+    <div class="contact-events__fact"><dt>People, for a reception</dt><dd>Sixty</dd></div>
   </dl>
-  <p>Blue Mahoe House is also a private residence to stay in, sleeping up to 8, from J$1,960 per night. Event prices are not published, so ask in your message. Prices are in Jamaican dollars (JMD).</p>
-  <p><a href="stay.html#blue-mahoe-house">See Blue Mahoe House</a></p>
 </section>
 
 <section class="contact-find" id="find-us" aria-labelledby="find-title">
-  <h2 id="find-title">Find us</h2>
-  <address class="contact-find__address">Norman Manley Boulevard, Negril, Jamaica</address>
-  <p><a href="https://www.google.com/maps/search/?api=1&amp;query=Norman%20Manley%20Boulevard%2C%20Negril%2C%20Jamaica">Open Norman Manley Boulevard, Negril, Jamaica on a map</a> (opens in your maps app or browser).</p>
-  <p>We meet guests at Montego Bay (MBJ) and drive you to the Haven in about thirty-five minutes. Add a transfer to your reservation request, or ask the front desk. No step-by-step directions are published.</p>
-
-  <h3 id="hours-title">Hours</h3>
-  <table class="compare contact-hours" aria-labelledby="hours-title">
-    <thead><tr><th scope="col">Place</th><th scope="col">Hours</th></tr></thead>
-    <tbody>
-      <tr><th scope="row">Front desk</th><td>Open 24 hours</td></tr><tr><th scope="row">The Bath House (spa)</th><td>8:00 am – 8:00 pm</td></tr><tr><th scope="row">The Cascade (dinner)</th><td>6:00 pm – 10:30 pm</td></tr>
-      <tr><th scope="row">Sorrel &amp; Sea Moss</th><td>All day; hours not published, ask the front desk</td></tr><tr><th scope="row">Firefly Beach Kitchen</th><td>Lunch; hours not published, ask the front desk</td></tr>
-    </tbody>
-  </table>
-
-  <h3 id="arrive-title">Arriving and leaving</h3>
-  <dl class="facts contact-find__times">
-    <div><dt>Check-in</dt><dd>from 3:00 pm</dd></div>
-    <div><dt>Check-out</dt><dd>by 11:00 am</dd></div>
-  </dl>
-  <p>Early arrival and late departure can usually be arranged. Write to the front desk the day before you travel.</p>
+  <div class="contact-find__where">
+    <h2 class="contact-find__title" id="find-title">Find us</h2>
+    <address class="contact-find__address">Norman Manley Boulevard, Negril, Jamaica</address>
+    <p><a href="https://www.google.com/maps/search/?api=1&amp;query=Norman%20Manley%20Boulevard%2C%20Negril%2C%20Jamaica">Open the address on a map</a> (your maps app or browser).</p>
+    <p>We meet guests at Montego Bay (MBJ) and drive you to the Haven in about thirty-five minutes. Add a transfer to your reservation request, or ask the front desk. No step-by-step directions are published.</p>
+    <dl class="facts contact-find__times">
+      <div><dt>Check-in</dt><dd>From 3:00 pm</dd></div>
+      <div><dt>Check-out</dt><dd>By 11:00 am</dd></div>
+    </dl>
+    <p class="contact-find__early">Early arrival and late departure can usually be arranged. Write to the front desk the day before you travel.</p>
+  </div>
+  <div class="contact-find__hours">
+    <h3 class="contact-find__subtitle" id="hours-title">Hours</h3>
+    <table class="contact-hours" aria-labelledby="hours-title">
+      <thead><tr><th scope="col">Place</th><th scope="col">Hours</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Front desk</th><td>Open 24 hours</td></tr><tr><th scope="row">The Bath House (spa)</th><td>8:00 am – 8:00 pm</td></tr><tr><th scope="row">The Cascade (dinner)</th><td>6:00 pm – 10:30 pm</td></tr>
+        <tr><th scope="row">Sorrel &amp; Sea Moss</th><td>All day; hours not published, ask the front desk</td></tr><tr><th scope="row">Firefly Beach Kitchen</th><td>Lunch; hours not published, ask the front desk</td></tr>
+      </tbody>
+    </table>
+  </div>
 </section>
     </main>
     <footer class="site-footer">

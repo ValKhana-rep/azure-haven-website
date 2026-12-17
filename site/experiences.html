@@ -4,6 +4,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script>document.documentElement.setAttribute('data-js', '')</script>
     <title>Guest experiences — Azure Haven</title>
     <meta name="description" content="A sunrise catamaran, a yard cooking class with Chef Orville and a guided morning at Blue Hole and the falls.">
     <meta name="robots" content="noindex, nofollow">
@@ -67,7 +68,7 @@
     <a class="skip-link" href="#main">Skip to main content</a>
     <header class="site-header" data-site-header>
       <div class="site-header__inner">
-        <a class="site-header__brand" href="index.html">
+        <a class="site-header__brand" href="index.html" aria-label="Azure Haven">
           <svg class="site-header__mark" viewBox="0 0 22 30" width="22" height="30" aria-hidden="true" focusable="false"><path d="M11 29C4 18 2 9 11 1c9 8 7 17 0 28Z" fill="#A2245E"/><circle cx="11" cy="28" r="2" fill="#003F5C"/></svg>
           <span class="site-header__name">Azure Haven</span>
         </a>
@@ -92,7 +93,7 @@
 <section class="experiences" aria-label="The three experiences">
   <article class="experience experience--sunrise-catamaran" id="sunrise-catamaran" aria-labelledby="sunrise-catamaran-h">
   <figure class="experience__media">
-    <img src="assets/img/reef-900.webp" srcset="assets/img/reef-800.webp 800w, assets/img/reef-900.webp 900w" sizes="(min-width: 56rem) 50vw, 100vw" alt="Underwater: a shoal of yellow-striped snapper swimming past dark, coral-covered rock." width="960" height="1280" class="experience__img" loading="lazy" decoding="async">
+    <img src="assets/img/photo-05-portrait-1280.webp" srcset="assets/img/photo-05-portrait-800.webp 800w, assets/img/photo-05-portrait-1280.webp 1280w" sizes="(min-width: 82.5rem) 46rem, (min-width: 56rem) 56vw, 100vw" alt="A white beach with a palm, a sailboat drawn up on the sand, a thatch umbrella and turquoise sea." width="1280" height="1600" class="experience__img" fetchpriority="high" decoding="async">
   </figure>
   <div class="experience__body">
     <h2 class="experience__title" id="sunrise-catamaran-h">Sunrise Catamaran</h2>
@@ -113,7 +114,7 @@
   <div><dt>Takes</dt><dd>3 hours</dd></div>
   <div><dt>Price</dt><dd>J$145</dd></div>
 </dl>
-    <p class="experience__action"><a class="button button--primary" href="reserve.html?item=sunrise-catamaran">Request this experience<span class="visually-hidden">: Sunrise Catamaran</span></a></p>
+    <p class="experience__action"><a class="button button--primary" href="reserve.html?item=sunrise-catamaran" aria-label="Request this experience: Sunrise Catamaran">Request this experience</a></p>
   </div>
 </article><article class="experience experience--yard-cooking-class" id="yard-cooking-class" aria-labelledby="yard-cooking-class-h">
   <div class="experience__body">
@@ -121,6 +122,9 @@
       <h2 class="experience__title" id="yard-cooking-class-h">Yard Cooking Class</h2>
       <p class="experience__lede">Market at eight, cook at eleven, eat at one — with Chef Orville.</p>
     </div>
+    <figure class="experience__photo">
+      <img src="assets/img/verandah-1024.webp" srcset="assets/img/verandah-800.webp 800w, assets/img/verandah-1024.webp 1024w" sizes="(min-width: 82.5rem) 33rem, (min-width: 56rem) 38vw, 100vw" alt="A verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, and a bowl of sea moss and ginger." width="1024" height="1024" class="experience__img" loading="lazy" decoding="async">
+    </figure>
     <ol class="experience__shape experience__shape--day" aria-label="The shape of the class">
       <li class="experience__stage" style="--at: 0.000"><time class="experience__at" datetime="08:00">8 am</time> <strong class="experience__verb">Market</strong> <span class="experience__note">To market with Chef Orville.</span></li><li class="experience__stage" style="--at: 0.600"><time class="experience__at" datetime="11:00">11 am</time> <strong class="experience__verb">Cook</strong> <span class="experience__note">At the stove.</span></li><li class="experience__stage" style="--at: 1.000"><time class="experience__at" datetime="13:00">1 pm</time> <strong class="experience__verb">Eat</strong> <span class="experience__note">Sit down to what you made.</span></li>
     </ol>
@@ -129,16 +133,13 @@
   <div><dt>Takes</dt><dd>4 hours</dd></div>
   <div><dt>Price</dt><dd>J$110</dd></div>
 </dl>
-      <p class="experience__action"><a class="button button--primary" href="reserve.html?item=yard-cooking-class">Request this experience<span class="visually-hidden">: Yard Cooking Class</span></a></p>
+      <p class="experience__action"><a class="button button--primary" href="reserve.html?item=yard-cooking-class" aria-label="Request this experience: Yard Cooking Class">Request this experience</a></p>
     </div>
   </div>
 </article><article class="experience experience--blue-hole-and-falls" id="blue-hole-and-falls" aria-labelledby="blue-hole-and-falls-h">
-  <div class="experience__media experience__media--art"><svg class="spot spot--falls-blue-hole experience__falls" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><path d="M8 32C22 26 34 36 50 30M70 30C84 24 96 36 112 28"/>
-<path d="M8 32L13 58C17 70 30 74 42 77M112 28L107 58C103 70 90 74 78 77"/>
-<path d="M51 30C51 48 52 62 53 78M56 30C56 48 57 64 57 80M61 30C61 48 61 64 61 80M66 30C66 48 65 62 64 78M70 30C70 46 69 60 67 77"/>
-<path d="M46 80C50 75 54 76 56 80M62 80C65 75 70 75 74 80"/>
-<ellipse cx="60" cy="92" rx="48" ry="15"/><ellipse class="spot__solid" cx="60" cy="93" rx="32" ry="9.5"/><ellipse cx="60" cy="94" rx="16" ry="4.5"/>
-<path class="spot__hatch" d="M18 40l6 3M16 48l7 3M100 38l-6 3M102 46l-7 3M18 56l6 2M102 54l-6 2"/></svg></div>
+  <figure class="experience__media">
+    <img src="assets/img/photo-08-portrait-1280.webp" srcset="assets/img/photo-08-portrait-800.webp 800w, assets/img/photo-08-portrait-1280.webp 1280w" sizes="(min-width: 82.5rem) 33rem, (min-width: 56rem) 38vw, 100vw" alt="A deep-blue wave curling and breaking under a pink-tinged sky." width="1280" height="1600" class="experience__img" loading="lazy" decoding="async">
+  </figure>
   <div class="experience__body">
     <h2 class="experience__title" id="blue-hole-and-falls-h">Blue Hole &amp; Falls</h2>
     <p class="experience__lede">A guided morning at the falls, with a picnic packed by the kitchen.</p>
@@ -150,7 +151,7 @@
   <div><dt>Takes</dt><dd>Half day</dd></div>
   <div><dt>Price</dt><dd>J$165</dd></div>
 </dl>
-    <p class="experience__action"><a class="button button--primary" href="reserve.html?item=blue-hole-and-falls">Request this experience<span class="visually-hidden">: Blue Hole &amp; Falls</span></a></p>
+    <p class="experience__action"><a class="button button--primary" href="reserve.html?item=blue-hole-and-falls" aria-label="Request this experience: Blue Hole &amp; Falls">Request this experience</a></p>
   </div>
 </article>
 </section>

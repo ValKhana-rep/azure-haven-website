@@ -1,5 +1,4 @@
 import { html, raw, price, img, href, reserveHref } from '../lib/helpers.mjs'
-import { spot } from '../lib/chart.mjs'
 
 // Alt text describes what each permitted photo actually shows (BRIEF photo table).
 const ALT = {
@@ -10,11 +9,11 @@ const ALT = {
 
 // How each package is pictured on this page (DESIGN.md section 8: photo-09 is the page's lead, in the
 // page-head; New Year and Solstice carry their own photographs). Twelve Days of Haven has no suitable
-// photograph, so it gets the engraved cocoa and coffee drawing. The Festive Family Escape is the lead
-// photograph itself, so its own entry is type-led and points back up to it.
+// photograph and this page has no spot drawing (cocoa-coffee belongs to the FAQ), so it is type-led.
+// The Festive Family Escape is the lead photograph itself, so its entry is type-led on the golden band.
 const PICTURE = {
   'new-year-on-the-terrace': { photo: 'photo-05' },
-  'twelve-days-of-haven': { spot: 'cocoa-coffee' },
+  'twelve-days-of-haven': { type: true },
   'the-solstice-wellness-package': { photo: 'photo-06' },
   'festive-family-escape': { lead: true },
 }
@@ -85,8 +84,7 @@ export default {
 
     const figure = (p) => {
       const pic = PICTURE[p.id] || (p.photo ? { photo: p.photo } : null)
-      if (!pic || pic.lead) return ''
-      if (pic.spot) return html`<figure class="package__figure package__figure--drawing">${spot(pic.spot)}</figure>`
+      if (!pic || pic.lead || pic.type) return ''
       return html`<figure class="package__figure">${img(pic.photo, { alt: ALT[pic.photo] || '', sizes: '(min-width: 56rem) 66vw, 100vw' })}</figure>`
     }
 
@@ -133,7 +131,7 @@ export default {
 
 <section class="offers offers__details" aria-label="Each package in full">
   ${pkgs.map(
-    (p) => html`<article class="package package--${p.id}${PICTURE[p.id]?.lead ? ' package--lead' : ''}" id="${p.id}" aria-labelledby="${p.id}-title">
+    (p) => html`<article class="package package--${p.id}${PICTURE[p.id]?.lead ? ' package--type package--lead' : PICTURE[p.id]?.type ? ' package--type' : ''}" id="${p.id}" aria-labelledby="${p.id}-title">
     ${figure(p)}
     <div class="package__body">
       <h2 class="package__title" id="${p.id}-title">${nameWithNights(p, 'package')}</h2>

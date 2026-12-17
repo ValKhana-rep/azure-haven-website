@@ -4,6 +4,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script>document.documentElement.setAttribute('data-js', '')</script>
     <title>Request a reservation — Azure Haven</title>
     <meta name="description" content="Request a stay, a holiday package, a spa treatment, a table or an experience at Azure Haven, Negril. For your details we ask only a name, an email and a phone number.">
     <meta name="robots" content="noindex, nofollow">
@@ -69,7 +70,7 @@
     <a class="skip-link" href="#main">Skip to main content</a>
     <header class="site-header" data-site-header>
       <div class="site-header__inner">
-        <a class="site-header__brand" href="index.html">
+        <a class="site-header__brand" href="index.html" aria-label="Azure Haven">
           <svg class="site-header__mark" viewBox="0 0 22 30" width="22" height="30" aria-hidden="true" focusable="false"><path d="M11 29C4 18 2 9 11 1c9 8 7 17 0 28Z" fill="#A2245E"/><circle cx="11" cy="28" r="2" fill="#003F5C"/></svg>
           <span class="site-header__name">Azure Haven</span>
         </a>
@@ -481,12 +482,12 @@
     <aside class="reserve-estimate" aria-labelledby="reserve-estimate-title" data-reserve-estimate hidden>
       <h2 class="reserve-estimate__title" id="reserve-estimate-title">Estimate</h2>
       <dl class="reserve-estimate__lines" data-reserve-estimate-lines></dl>
-      <p class="reserve-estimate__total">Estimate: <strong data-testid="total" data-reserve-total></strong></p>
+      <p class="reserve-estimate__total"><span class="reserve-estimate__total-label">Estimated total</span> <strong class="reserve-estimate__figure" data-testid="total" data-reserve-total></strong></p>
       <ul class="reserve-estimate__notes" data-reserve-estimate-notes></ul>
       <ul class="reserve-estimate__excludes">
         <li>Taxes and service charges: not stated by the Haven, so none are included.</li>
         <li data-show-for="stay package">Extra-guest charges: not stated.</li>
-        <li data-show-for="stay package">Airport transfer: no price is published.</li>
+        <li data-show-for="stay package" data-reserve-exclude="transfer">Airport transfer: no price is published.</li>
         <li data-show-for="stay package">Early arrival or late departure: not priced.</li>
       </ul>
       <p class="reserve-estimate__disclaimer">This is not a quote or a charge. Nothing is charged.</p>

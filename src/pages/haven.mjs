@@ -1,19 +1,10 @@
-import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { html, raw, img, href, reserveHref } from '../lib/helpers.mjs'
+import { html, img, href, reserveHref } from '../lib/helpers.mjs'
+import { routeMap, spot } from '../lib/chart.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-// The Jamaica map is read at build time and inlined, so it works from file:// and with JS off.
-const readMap = () => {
-  try {
-    return fs.readFileSync(path.join(ROOT, 'site/assets/img/jamaica-map.svg'), 'utf8').replace(/^<\?xml[^>]*>\s*/, '').trim()
-  } catch {
-    return ''
-  }
-}
-
-const statValue = (data, label) => data.stats.find((s) => s.label === label)
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+const word = (n) => WORDS[n] ?? String(n)
+const firstSentence = (s) => (s.match(/^[^.]*\./) || [s])[0]
+const lastSentence = (s) => (s.match(/[^.]*\.\s*$/) || [s])[0].trim()
 
 export default {
   slug: 'haven',
@@ -21,16 +12,32 @@ export default {
   description:
     'A family house on a stretch of Negril coast too rocky for the crowds, now thirty-one suites, a spa built into the old cistern and a kitchen that buys from whichever boat comes in first.',
   body: (data) => {
-    const { haven, brand, contact, policies, quoteFromKingston: kingston, hours } = data
-    const suites = statValue(data, 'Suites and villas')
-    const coast = statValue(data, 'Of quiet coast')
-    const drive = statValue(data, 'From Montego Bay')
-    const rooms = data.stats.find((s) => /treatment rooms/.test(s.label))
-    const transfer = data.faq.items.find((q) => q.id === 'airport-transfers')
-    const children = data.faq.items.find((q) => q.id === 'children')
+    const { haven, contact, policies, quoteFromKingston: kingston, hours, stats } = data
+    const stat = (re) => stats.find((s) => re.test(s.label))
+    const suites = stat(/^Suites/)
+    const drive = stat(/Montego Bay/)
+    const byId = (list, id) => list.find((x) => x.id === id)
+    const transfer = byId(data.faq.items, 'airport-transfers')
+    const children = byId(data.faq.items, 'children')
     const frontDesk = hours.find((h) => h.place === 'Front desk')
-    const bathHouse = hours.find((h) => h.place.startsWith('The Bath House'))
-    const map = readMap()
+    const smallest = [...data.stays].sort((a, b) => a.guests - b.guests)[0]
+    const largest = [...data.stays].sort((a, b) => b.guests - a.guests)[0]
+    const seaGrape = byId(data.stays, 'sea-grape-suite')
+    const mangoWalk = byId(data.stays, 'mango-walk-villa')
+    const firefly = byId(data.outlets, 'firefly-beach-kitchen')
+    const catamaran = byId(data.experiences, 'sunrise-catamaran')
+    const blueHole = byId(data.experiences, 'blue-hole-and-falls')
+    const driveWords = drive.value.replace('min', 'minutes')
+    const reservation = policies.reservation
+
+    // Places on the coast, in the order a guest meets them through the day. Each line is the item's own words.
+    const shore = [
+      { name: catamaran.name, when: catamaran.duration, line: catamaran.description, to: href('experiences', catamaran.id) },
+      { name: seaGrape.name, when: `Sleeps ${seaGrape.guests}`, line: firstSentence(seaGrape.description), to: href('stay', seaGrape.id) },
+      { name: mangoWalk.name, when: `Sleeps ${mangoWalk.guests}`, line: lastSentence(mangoWalk.description), to: href('stay', mangoWalk.id) },
+      { name: firefly.name, when: firefly.meal, line: firefly.description, to: href('dining', `outlet-${firefly.id}`) },
+      { name: blueHole.name, when: blueHole.duration, line: blueHole.description, to: href('experiences', blueHole.id) },
+    ]
 
     return html`
 <section class="page-head haven-intro" aria-labelledby="haven-title">
@@ -41,7 +48,7 @@ export default {
   <figure class="haven-intro__figure">
     ${img('photo-06', {
       alt: 'The infinity pool at Azure Haven, with palms and the deep blue sea beyond.',
-      sizes: '(min-width: 60rem) 50vw, 100vw',
+      sizes: '(max-width: 40rem) 190vw, (max-width: 64rem) 150vw, 100vw',
       cls: 'haven-intro__img',
       eager: true,
     })}
@@ -49,47 +56,42 @@ export default {
 </section>
 
 <section class="haven-family" aria-labelledby="haven-family-title">
-  <h2 id="haven-family-title">The house today</h2>
-  <p>There are ${suites.value === '31' ? 'thirty-one' : suites.value} suites and villas, from the ${data.stays[0].name} for one guest to ${[...data.stays].sort((a, b) => b.guests - a.guests)[0].name} for ${['zero','one','two','three','four','five','six','seven','eight','nine','ten'][Math.max(...data.stays.map((x) => x.guests))] ?? Math.max(...data.stays.map((x) => x.guests))}.</p>
-  <p>The Bath House has six treatment rooms behind louvered shutters and an outdoor soaking pool.</p>
-  <p>The kitchen is plant-forward and alcohol-free: fruit picked that morning, fish landed at first light.</p>
-  <p>Children are welcome. ${children.answer.replace(/^Very\.\s*/, '')}</p>
-  <ul class="haven-family__links">
-    <li><a href="${href('stay')}">See the suites and villas</a></li>
-    <li><a href="${href('spa')}">Visit the Bath House</a></li>
-    <li><a href="${href('dining')}">See the three kitchens</a></li>
-  </ul>
-</section>
-
-<section class="haven-facts" aria-labelledby="haven-facts-title">
-  <h2 id="haven-facts-title">In figures</h2>
-  <dl class="facts haven-facts__list">
-    <div class="haven-facts__item">
-      <dt>${suites.label}</dt>
-      <dd>${suites.value}</dd>
-    </div>
-    <div class="haven-facts__item">
-      <dt>${coast.label}</dt>
-      <dd>${coast.value}</dd>
-    </div>
-    <div class="haven-facts__item">
-      <dt>${drive.label}</dt>
-      <dd>${drive.value}</dd>
-    </div>
-    ${rooms ? html`<div class="haven-facts__item">
-      <dt>${rooms.label}</dt>
-      <dd>${rooms.value}</dd>
-    </div>` : ''}
-  </dl>
+  <div class="haven-family__text">
+    <h2 class="haven-family__title" id="haven-family-title">The house today</h2>
+    <p><strong class="haven-family__runin">The rooms.</strong> From ${smallest.name} for ${word(smallest.guests)} guest to ${largest.name} for ${word(largest.guests)}: ${suites.value} suites and villas in all.</p>
+    <p><strong class="haven-family__runin">The Bath House.</strong> ${firstSentence(data.spa.body)}</p>
+    <p><strong class="haven-family__runin">The kitchens.</strong> ${data.dining.body}</p>
+    <p><strong class="haven-family__runin">Children.</strong> Welcome. ${children.answer.replace(/^Very\.\s*/, '')}</p>
+    <ul class="haven-family__links">
+      <li><a href="${href('stay')}">The suites and villas</a></li>
+      <li><a href="${href('spa')}">The Bath House</a></li>
+      <li><a href="${href('dining')}">The three kitchens</a></li>
+    </ul>
+  </div>
+  <div class="haven-facts" role="group" aria-labelledby="haven-facts-title">
+    <h2 class="haven-facts__title" id="haven-facts-title">In figures</h2>
+    <dl class="haven-facts__list">
+      ${stats.map((s) => html`<div class="haven-facts__item">
+        <dt class="haven-facts__label">${s.label}</dt>
+        <dd class="haven-facts__value">${s.value}</dd>
+      </div>`)}
+    </dl>
+  </div>
 </section>
 
 <section class="haven-coast" aria-labelledby="haven-coast-title">
-  <h2 id="haven-coast-title">The coast</h2>
-  <p>The house keeps ${coast.value} of quiet coast. ${data.stays[1].name} is oceanfront, ${data.stays[2].name} is steps from the family beach, and ${data.outlets[2].name} serves lunch in the sand.</p>
-  <p>The ${data.experiences[1].name} (${data.experiences[1].duration.toLowerCase()}) leaves at first light for the reef. ${data.experiences[0].name} is a guided morning at the falls (${data.experiences[0].duration.toLowerCase()}).</p>
-  <p class="haven-coast__links">
-    <a href="${href('experiences')}">See the experiences</a>
-  </p>
+  <div class="haven-coast__head">
+    ${spot('almond-tree', { cls: 'haven-coast__art' })}
+    <h2 class="haven-coast__title" id="haven-coast-title">The coast</h2>
+    <p class="haven-coast__intro">${stat(/coast/).value} of it, too rocky for the crowds. What sits on it, from first light on:</p>
+  </div>
+  <ol class="haven-coast__list">
+    ${shore.map((p) => html`<li class="haven-coast__place">
+      <h3 class="haven-coast__name"><a href="${p.to}">${p.name}</a></h3>
+      <p class="haven-coast__when">${p.when}</p>
+      <p class="haven-coast__line">${p.line}</p>
+    </li>`)}
+  </ol>
 </section>
 
 <section class="haven-quote" aria-labelledby="haven-quote-title">
@@ -103,12 +105,12 @@ export default {
 </section>
 
 <section class="haven-getting-here" aria-labelledby="haven-getting-title">
-  <h2 id="haven-getting-title">Getting here</h2>
   <div class="haven-getting-here__grid">
     <div class="haven-getting-here__text">
-      <p>${transfer.answer.replace(/^Yes\.\s*/, '').replace('when you book', 'to your reservation request').replace('the concierge', 'the front desk')}</p>
+      <h2 class="haven-getting-here__title" id="haven-getting-title">Getting here</h2>
+      <p class="haven-getting-here__lede">${transfer.answer.replace(/^Yes\.\s*/, '').replace('when you book', 'to your reservation request').replace('the concierge', 'the front desk')}</p>
       <dl class="facts haven-getting-here__details">
-        <div>
+        <div class="haven-getting-here__address">
           <dt>Address</dt>
           <dd>${contact.address}</dd>
         </div>
@@ -122,26 +124,21 @@ export default {
         </div>
         <div>
           <dt>${frontDesk.place}</dt>
-          <dd>${frontDesk.display}. <a href="${contact.phoneHref}">${contact.phone}</a></dd>
-        </div>
-        <div>
-          <dt>${bathHouse.place}</dt>
-          <dd>${bathHouse.display}</dd>
+          <dd>${frontDesk.display}</dd>
         </div>
       </dl>
-      <p>We have not published step-by-step directions. <a href="${href('contact')}">Ask the front desk for directions</a>.</p>
+      <p class="haven-getting-here__ask">No step-by-step directions are published. Call <a href="${contact.phoneHref}">${contact.phone}</a> or <a href="${href('contact')}">ask the front desk</a>.</p>
     </div>
-    <figure class="haven-getting-here__map">
-      ${raw(map)}
-      <figcaption>Negril, at the western tip of Jamaica, and Montego Bay (MBJ) on the north-west coast: about ${drive.value.replace('min', 'minutes')} apart by road.</figcaption>
-    </figure>
+    <div class="haven-getting-here__map">
+      ${routeMap({ caption: `Negril, at the western tip of Jamaica, and Montego Bay (MBJ) on the north-west coast: about ${driveWords} apart by road.` })}
+    </div>
   </div>
 </section>
 
 <section class="closing haven-reserve" aria-labelledby="haven-reserve-title">
-  <h2 id="haven-reserve-title">Tell us when you would like to come</h2>
-  <p>We ask for a name, an email and a phone number, and nothing more. The request is saved in this browser; nothing is sent to the hotel until you write to us.</p>
-  <p><a class="button button--primary haven-reserve__cta" href="${reserveHref()}">Request a reservation</a></p>
+  <h2 id="haven-reserve-title">${reservation.heading}</h2>
+  <p>${reservation.body} The request is saved in this browser; nothing is sent to the hotel.</p>
+  <p class="haven-reserve__action"><a class="button button--primary haven-reserve__cta" href="${reserveHref()}">Request a reservation</a></p>
   <p class="haven-reserve__note">${policies.cancellation}</p>
 </section>
 `

@@ -36,7 +36,7 @@ const current = (slug, pageSlug) => (slug === pageSlug ? raw(' aria-current="pag
 function header(page, data) {
   return html`<header class="site-header" data-site-header>
       <div class="site-header__inner">
-        <a class="site-header__brand" href="index.html"${current('index', page.slug)}>
+        <a class="site-header__brand" href="index.html" aria-label="${esc(data.brand.name)}"${current('index', page.slug)}>
           <svg class="site-header__mark" viewBox="0 0 22 30" width="22" height="30" aria-hidden="true" focusable="false"><path d="M11 29C4 18 2 9 11 1c9 8 7 17 0 28Z" fill="#A2245E"/><circle cx="11" cy="28" r="2" fill="#003F5C"/></svg>
           <span class="site-header__name">${data.brand.name}</span>
         </a>
@@ -124,6 +124,7 @@ export function layout(page, body, data, { icons = '', css = true, publicData = 
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script>document.documentElement.setAttribute('data-js', '')</script>
     ${head.html}
     <link rel="icon" href="assets/img/favicon.ico" sizes="any">
     <link rel="icon" href="assets/img/favicon-32.png" type="image/png" sizes="32x32">

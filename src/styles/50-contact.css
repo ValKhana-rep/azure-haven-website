@@ -1,0 +1,147 @@
+/* 50-contact.css: Contact (owner: contact page designer). The night end of the day.
+   Order of the eye: a person, now (phone and email set large on the night band, the desk open 24 hours
+   on the arc); then the message form in one quiet panel; then Blue Mahoe House in two big numbers;
+   then where we are and when things are open. Scoped to [data-page="contact"]; tokens only. */
+@layer pages {
+  [data-page="contact"] {
+    /* every local grid starts as one shrinkable column, so long words and selects never widen the page */
+    & :is(.contact-form, .contact-events, .contact-find) { grid-template-columns: minmax(0, 1fr); }
+    /* addresses and numbers may break at zoomed text sizes rather than push the page sideways */
+    & .site-main a { white-space: normal; overflow-wrap: anywhere; }
+    & .contact-hours :is(th, td) { overflow-wrap: anywhere; }
+    & :is(.contact-intro__text, .contact-form__intro, .contact-events__text, .contact-find__where) { min-inline-size: 0; }
+
+    /* ---------------------------------------------------------------- head (night tone from 00-tokens) */
+    & .contact-intro .page-head__hour-name { font-weight: 400; font-family: var(--serif); font-size: var(--step-1); margin-inline-end: 0.4em; }
+    /* the hour sits at the right end of the arc: hang its label from the right, above the dot, at every width */
+    & .contact-intro .page-head__hour {
+      inset-inline-start: auto;
+      inset-inline-end: var(--inset);
+      inset-block-end: calc(var(--hour-y) * var(--arc-h) * 0.925 + var(--arc-h) * 0.05 + var(--s6));
+      translate: none;
+      white-space: normal;
+      text-align: end;
+      max-inline-size: calc(100% - 2 * var(--gutter));
+      padding-inline: 0;
+    }
+    & .contact-intro__text > * + * { margin-block-start: var(--s5); }
+    & .contact-intro__ways { margin: var(--s7) 0 0; display: grid; gap: var(--s4); }
+    & .contact-intro__way {
+      display: grid;
+      grid-template-columns: 4rem minmax(0, 1fr);
+      align-items: baseline;
+      column-gap: var(--s4);
+      padding-block-start: var(--s4);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .contact-intro__label { color: var(--fg-2); font-size: var(--step--1); font-weight: 500; }
+    & .contact-intro__ways dd { margin: 0; min-inline-size: 0; }
+    & .contact-intro__route-link {
+      display: inline-block;
+      font: 300 var(--step-3) / 1.15 var(--serif);
+      font-variant-numeric: lining-nums;
+      color: var(--fg);
+      overflow-wrap: anywhere;
+      text-decoration-thickness: var(--hair);
+      text-underline-offset: 0.18em;
+      text-decoration-color: var(--rule-strong);
+      transition: text-decoration-color var(--quick) var(--ease-out);
+    }
+    & .contact-intro__route-link:hover { text-decoration-color: var(--accent); }
+    & .contact-intro__route { color: var(--fg-2); max-inline-size: 34em; }
+    & .contact-intro__aside { display: grid; place-items: center; }
+    & .contact-intro__compass { --ink: var(--night-ink-2); inline-size: min(100%, 15rem); max-block-size: 18rem; opacity: 0.9; }
+    @media (width < 60rem) {
+      & .contact-intro__aside { display: none; }
+    }
+    @media (width < 40rem) {
+      /* the hour dot sits at the right edge: hang the label from the right gutter */
+      & .contact-intro .page-head__hour { inset-block-end: calc(var(--arc-h) + var(--s3)); }
+      & .contact-intro:has(.page-head__hour) { padding-block-end: calc(var(--arc-h) + var(--s8) + var(--s6)); }
+      & .contact-intro__way { grid-template-columns: minmax(0, 1fr); row-gap: var(--s1); }
+    }
+
+    /* ---------------------------------------------------------------- the form: words 5, panel 7 */
+    & .contact-form { display: grid; gap: var(--s6); }
+    & .contact-form__intro > * + * { margin-block-start: var(--s4); }
+    & .contact-form__title { max-inline-size: none; }
+    & .contact-form__how { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 24em; }
+    & .contact-form__fallback { color: var(--fg-2); max-inline-size: 28em; }
+    & .contact-form__form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s5) var(--s5);
+      padding: clamp(1.25rem, 0.75rem + 2.5vw, 3rem);
+      background: var(--tint);
+      border: var(--hair) solid var(--rule);
+      margin-inline: calc(var(--gutter) * -1);
+      border-inline: 0;
+    }
+    & .contact-form__form > .field { margin: 0; max-inline-size: none; }
+    & .contact-form__field > :is(input, select, textarea) { inline-size: 100%; max-inline-size: none; }
+    & .contact-form__field > textarea { min-block-size: 10rem; }
+    & .contact-form__send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); margin-block-start: var(--s2); }
+    & .contact-form__note { margin: 0; color: var(--fg-2); font-size: var(--step--1); max-inline-size: 30em; flex: 1 1 16rem; }
+    & .contact-form__status { margin: 0; font-weight: 500; }
+    & .contact-form__status:empty { display: none; }
+    @media (width >= 40rem) {
+      & .contact-form__form { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 0; border-inline: var(--hair) solid var(--rule); }
+      & .contact-form__field--topic, & .contact-form__field--message, & .contact-form__send, & .contact-form__status { grid-column: 1 / -1; }
+      & .contact-form__field--topic > select { max-inline-size: 24rem; }
+    }
+    @media (width >= 60rem) {
+      & .contact-form { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: start; }
+      & .contact-form__intro { padding-block-start: var(--s5); grid-column: 1; grid-row: 1; }
+      & .contact-form__form { grid-column: 2; grid-row: 1 / span 2; }
+      /* the other way in closes the left column level with the panel's foot */
+      & .contact-form__fallback { grid-column: 1; grid-row: 2; align-self: end; padding-block-start: var(--s4); border-block-start: var(--hair) solid var(--rule); }
+    }
+
+    /* ---------------------------------------------------------------- events: words 7, two numbers 5 */
+    & .contact-events {
+      margin-block: 0;
+      padding-block: var(--section-y);
+      border-block: var(--hair) solid var(--rule-strong);
+      display: grid;
+      gap: var(--s7);
+    }
+    & .contact-events__text > * + * { margin-block-start: var(--s4); }
+    & .contact-events__text > h2 + p { margin-block-start: var(--s5); font: 300 var(--step-1) / 1.5 var(--serif); }
+    & .contact-events__title { max-inline-size: 18ch; font-size: var(--step-4); }
+    & .contact-events__text p { max-inline-size: 34em; }
+    & .contact-events__facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--s5); }
+    & .contact-events__fact {
+      display: flex;
+      flex-direction: column-reverse;
+      justify-content: flex-end;
+      gap: var(--s2);
+      padding-block-start: var(--s4);
+      border-block-start: var(--hair) solid var(--rule-strong);
+    }
+    & .contact-events__fact dd { margin: 0; font: 300 clamp(2.5rem, 1.6rem + 3.6vw, 5rem) / 1.15 var(--serif); letter-spacing: -0.02em; }
+    & .contact-events__fact dt { color: var(--fg-2); font-size: var(--step--1); font-weight: 500; }
+    @media (width >= 60rem) {
+      & .contact-events { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: center; }
+      & .contact-events__facts { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
+    }
+
+    /* ---------------------------------------------------------------- find us: where 7, hours 5 */
+    & .contact-find { display: grid; gap: var(--s7); }
+    & .contact-find__where > * + * { margin-block-start: var(--s4); }
+    & .contact-find__address { margin-block-start: var(--s5); font: 300 var(--step-3) / 1.2 var(--serif); font-style: normal; max-inline-size: 16em; }
+    & .contact-find__where p { max-inline-size: 34em; }
+    & .contact-find__where > .contact-find__times { margin-block-start: var(--s6); grid-template-columns: repeat(2, minmax(0, 1fr)); max-inline-size: 30rem; }
+    & .contact-find__early { color: var(--fg-2); }
+    & .contact-find__subtitle { font-size: var(--step-2); }
+    & .contact-hours { inline-size: 100%; margin-block-start: var(--s4); border-collapse: collapse; border-block-end: var(--hair) solid var(--rule); }
+    & .contact-hours thead th { padding-block: 0 var(--s2); color: var(--fg-2); font: 500 var(--step--1) / 1.35 var(--sans); text-align: start; }
+    & .contact-hours tbody :is(th, td) { padding-block: var(--s4); border-block-start: var(--hair) solid var(--rule); vertical-align: baseline; text-align: start; }
+    & .contact-hours tbody tr:first-child > * { border-block-start-color: var(--rule-strong); }
+    & .contact-hours tbody th { padding-inline-end: var(--s4); font-weight: 500; inline-size: 45%; }
+    & .contact-hours td { font: 400 var(--step-0) / 1.4 var(--serif); font-variant-numeric: tabular-nums lining-nums; }
+    @media (width >= 60rem) {
+      & .contact-find { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: start; }
+      & .contact-find__hours { padding-block-start: calc(var(--step-4) * 1.1 + var(--s5)); }
+    }
+  }
+}

@@ -164,7 +164,7 @@ const heroText = (data) => html`
       <p class="hero__body">${data.hero.body}</p>
       <p class="hero__actions">
         <a class="button button--primary" href="${reserveHref()}">Request a reservation</a>
-        ${data.hero.ctas.map((c) => html`<a class="button button--secondary" href="${pageLink(c.href)}">${c.label}</a>`)}
+        ${data.hero.ctas.map((c) => html`<a class="link hero__link" href="${pageLink(c.href)}">${c.label}</a>`)}
       </p>
       <ul class="hero__facts">
         <li>${data.policies.cancellation}</li>

@@ -202,6 +202,7 @@
   /* ---- type ---- */
   :where(h1, h2, h3, h4) {
     margin: 0;
+    overflow-wrap: break-word; /* a single long word at 200% text wraps instead of scrolling the page */
     font-family: var(--serif);
     font-weight: 300;
     line-height: 1.08;
@@ -244,7 +245,9 @@
     transition: text-decoration-color var(--quick) ease, color var(--quick) ease;
   }
   :where(a):hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
-  :where(a[href^="tel:"], a[href^="mailto:"]) { white-space: nowrap; }
+  :where(a[href^="tel:"]) { white-space: nowrap; }
+  /* an email address has no spaces; let it break only when it would otherwise run off a narrow or zoomed screen */
+  :where(a[href^="mailto:"]) { overflow-wrap: anywhere; }
 
   /* ---- focus: one ring everywhere, magenta, offset so it never sits on the text ---- */
   :focus-visible {
@@ -563,7 +566,8 @@
   :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div > :where([class$="actions"], [class$="action"]) { margin-block-start: var(--s5); }
   @media (width < 40rem) {
     :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) {
-      grid-template-columns: [full-start] var(--s3) [content-start] minmax(0, 1fr) [content-end] var(--s3) [full-end];
+      grid-template-columns: [full-start] var(--gutter) [content-start] minmax(0, 1fr) [content-end] var(--gutter) [full-end];
+      column-gap: 0; /* the page-head column gap squeezed the title box (to 102px of text at 200%); the box edge now sits on the page gutter */
       grid-template-rows: auto var(--s8) auto;
     }
     :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) {
@@ -837,7 +841,8 @@
     justify-items: center;
     gap: var(--s4);
     text-align: center;
-    background: var(--art-contours) center bottom / 100% auto no-repeat;
+    /* the contours stay in the bottom padding, never behind the text (DESIGN 5) */
+    background: var(--art-contours) center bottom / 100% calc(var(--section-y) + 2.5rem) no-repeat;
     border-block-start: var(--hair) solid var(--rule);
   }
   .closing > :where(h2) { max-inline-size: 20ch; font-size: var(--step-4); }
@@ -1165,6 +1170,15 @@
     white-space: nowrap;
   }
   .site-header__mark { inline-size: 1.125rem; block-size: 1.5rem; flex: none; }
+  /* Large text on a phone (150-200%): the room left beside Menu and Ask Wren is too small for the name, which
+     ran under both. The mark stays; the link keeps the name as its aria-label (src/layout.mjs). A rem threshold in a
+     container query follows the text size, so at 100% text this never applies (12rem = 192px; the narrowest
+     phone leaves about 208px). */
+  .site-header__inner { container: site-header / inline-size; }
+  @container site-header (width < 12rem) {
+    .site-header__brand { flex: none; }
+    .site-header__name { display: none; }
+  }
   .site-header__name {
     font: 400 1.5rem / 1 var(--serif);
     letter-spacing: -0.005em;
@@ -1385,7 +1399,9 @@
   .site-footer__address p { max-inline-size: none; }
   .site-footer__address p + p { margin-block-start: var(--s1); }
   .site-footer__address a { display: inline-block; padding-block: 0.15rem; }
-  .site-footer__hours { margin-block-start: var(--s5); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2) var(--s4); }
+  /* a long address breaks at 200% text instead of pushing the page sideways */
+  .site-footer__address a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
+  .site-footer__hours { margin-block-start: var(--s5); display: grid; grid-template-columns: fit-content(55%) minmax(0, 1fr); gap: var(--s2) var(--s4); }
   .site-footer__hours-row {
     display: grid;
     grid-column: 1 / -1;
@@ -1875,6 +1891,238 @@
 
 } /* @layer components */
 
+/* ---- src/styles/50-404.css ---- */
+/* 50-404.css: Page not found (owner: faq/policies/404 page designer). Night.
+   A patch of empty chart: depth contours and a compass, nothing else charted. The title stands
+   in that open water; the way back (two actions and a short index) sits in the right column.
+   The art never runs behind body text: on wide screens it holds the left 7 columns, on phones it
+   fades out above the lede. */
+@layer pages {
+  .not-found.not-found {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+    gap: var(--s6);
+    min-block-size: clamp(30rem, 72svh, 46rem);
+    padding-block: var(--s9) var(--s8);
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .not-found.not-found::before { content: none; }
+
+  .not-found__chart {
+    --ink: var(--fg-2);
+    position: absolute;
+    inset: 0 0 auto 0;
+    block-size: calc(var(--s9) + 6rem);
+    z-index: -1;
+    pointer-events: none;
+    mask-image: linear-gradient(to bottom, black 40%, transparent);
+  }
+  .not-found__contours path { opacity: .55; }
+  .not-found__compass {
+    position: absolute;
+    inset-block-start: var(--s6);
+    inset-inline-end: var(--gutter);
+    inline-size: clamp(4.5rem, 3rem + 5vw, 7.5rem);
+  }
+
+  .not-found__head { position: relative; }
+  .not-found__head > h1 { max-inline-size: 11ch; }
+  .not-found__mark {
+    margin-block-start: var(--s4);
+    font: italic 300 var(--step-1) / 1.4 var(--serif);
+    color: var(--fg-2);
+  }
+
+  .not-found__body > * + * { margin-block-start: var(--s5); }
+  .not-found__lead.not-found__lead { margin-block-start: 0; }
+  .not-found__actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
+
+  .not-found__links > ul {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s5);
+  }
+  .not-found__links li { margin: 0; border-block-start: var(--hair) solid var(--rule); }
+  .not-found__links a {
+    display: block;
+    padding-block: var(--s3);
+    font-weight: 500;
+    text-decoration-color: transparent;
+  }
+  .not-found__links a:hover { text-decoration-color: var(--accent); }
+  .not-found__desk { font-size: var(--step--1); color: var(--fg-2); max-inline-size: 30em; }
+
+  @media (width >= 60rem) {
+    .not-found.not-found {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-items: end;
+      padding-block: var(--s9);
+    }
+    .not-found__chart {
+      inset: 0 auto 0 0;
+      inline-size: 60%;
+      block-size: auto;
+      mask-image: linear-gradient(to right, black 70%, transparent);
+    }
+    .not-found__compass { inset-block-start: var(--s8); inset-inline: var(--inset) auto; }
+    .not-found__head { padding-block-end: var(--s2); }
+  }
+}
+
+/* ---- src/styles/50-contact.css ---- */
+/* 50-contact.css: Contact (owner: contact page designer). The night end of the day.
+   Order of the eye: a person, now (phone and email set large on the night band, the desk open 24 hours
+   on the arc); then the message form in one quiet panel; then Blue Mahoe House in two big numbers;
+   then where we are and when things are open. Scoped to [data-page="contact"]; tokens only. */
+@layer pages {
+  [data-page="contact"] {
+    /* every local grid starts as one shrinkable column, so long words and selects never widen the page */
+    & :is(.contact-form, .contact-events, .contact-find) { grid-template-columns: minmax(0, 1fr); }
+    /* addresses and numbers may break at zoomed text sizes rather than push the page sideways */
+    & .site-main a { white-space: normal; overflow-wrap: anywhere; }
+    & .contact-hours :is(th, td) { overflow-wrap: anywhere; }
+    & :is(.contact-intro__text, .contact-form__intro, .contact-events__text, .contact-find__where) { min-inline-size: 0; }
+
+    /* ---------------------------------------------------------------- head (night tone from 00-tokens) */
+    & .contact-intro .page-head__hour-name { font-weight: 400; font-family: var(--serif); font-size: var(--step-1); margin-inline-end: 0.4em; }
+    /* the hour sits at the right end of the arc: hang its label from the right, above the dot, at every width */
+    & .contact-intro .page-head__hour {
+      inset-inline-start: auto;
+      inset-inline-end: var(--inset);
+      inset-block-end: calc(var(--hour-y) * var(--arc-h) * 0.925 + var(--arc-h) * 0.05 + var(--s6));
+      translate: none;
+      white-space: normal;
+      text-align: end;
+      max-inline-size: calc(100% - 2 * var(--gutter));
+      padding-inline: 0;
+    }
+    & .contact-intro__text > * + * { margin-block-start: var(--s5); }
+    & .contact-intro__ways { margin: var(--s7) 0 0; display: grid; gap: var(--s4); }
+    & .contact-intro__way {
+      display: grid;
+      grid-template-columns: 4rem minmax(0, 1fr);
+      align-items: baseline;
+      column-gap: var(--s4);
+      padding-block-start: var(--s4);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .contact-intro__label { color: var(--fg-2); font-size: var(--step--1); font-weight: 500; }
+    & .contact-intro__ways dd { margin: 0; min-inline-size: 0; }
+    & .contact-intro__route-link {
+      display: inline-block;
+      font: 300 var(--step-3) / 1.15 var(--serif);
+      font-variant-numeric: lining-nums;
+      color: var(--fg);
+      overflow-wrap: anywhere;
+      text-decoration-thickness: var(--hair);
+      text-underline-offset: 0.18em;
+      text-decoration-color: var(--rule-strong);
+      transition: text-decoration-color var(--quick) var(--ease-out);
+    }
+    & .contact-intro__route-link:hover { text-decoration-color: var(--accent); }
+    & .contact-intro__route { color: var(--fg-2); max-inline-size: 34em; }
+    & .contact-intro__aside { display: grid; place-items: center; }
+    & .contact-intro__compass { --ink: var(--night-ink-2); inline-size: min(100%, 15rem); max-block-size: 18rem; opacity: 0.9; }
+    @media (width < 60rem) {
+      & .contact-intro__aside { display: none; }
+    }
+    @media (width < 40rem) {
+      /* the hour dot sits at the right edge: hang the label from the right gutter */
+      & .contact-intro .page-head__hour { inset-block-end: calc(var(--arc-h) + var(--s3)); }
+      & .contact-intro:has(.page-head__hour) { padding-block-end: calc(var(--arc-h) + var(--s8) + var(--s6)); }
+      & .contact-intro__way { grid-template-columns: minmax(0, 1fr); row-gap: var(--s1); }
+    }
+
+    /* ---------------------------------------------------------------- the form: words 5, panel 7 */
+    & .contact-form { display: grid; gap: var(--s6); }
+    & .contact-form__intro > * + * { margin-block-start: var(--s4); }
+    & .contact-form__title { max-inline-size: none; }
+    & .contact-form__how { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 24em; }
+    & .contact-form__fallback { color: var(--fg-2); max-inline-size: 28em; }
+    & .contact-form__form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s5) var(--s5);
+      padding: clamp(1.25rem, 0.75rem + 2.5vw, 3rem);
+      background: var(--tint);
+      border: var(--hair) solid var(--rule);
+      margin-inline: calc(var(--gutter) * -1);
+      border-inline: 0;
+    }
+    & .contact-form__form > .field { margin: 0; max-inline-size: none; }
+    & .contact-form__field > :is(input, select, textarea) { inline-size: 100%; max-inline-size: none; }
+    & .contact-form__field > textarea { min-block-size: 10rem; }
+    & .contact-form__send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); margin-block-start: var(--s2); }
+    & .contact-form__note { margin: 0; color: var(--fg-2); font-size: var(--step--1); max-inline-size: 30em; flex: 1 1 16rem; }
+    & .contact-form__status { margin: 0; font-weight: 500; }
+    & .contact-form__status:empty { display: none; }
+    @media (width >= 40rem) {
+      & .contact-form__form { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 0; border-inline: var(--hair) solid var(--rule); }
+      & .contact-form__field--topic, & .contact-form__field--message, & .contact-form__send, & .contact-form__status { grid-column: 1 / -1; }
+      & .contact-form__field--topic > select { max-inline-size: 24rem; }
+    }
+    @media (width >= 60rem) {
+      & .contact-form { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: start; }
+      & .contact-form__intro { padding-block-start: var(--s5); grid-column: 1; grid-row: 1; }
+      & .contact-form__form { grid-column: 2; grid-row: 1 / span 2; }
+      /* the other way in closes the left column level with the panel's foot */
+      & .contact-form__fallback { grid-column: 1; grid-row: 2; align-self: end; padding-block-start: var(--s4); border-block-start: var(--hair) solid var(--rule); }
+    }
+
+    /* ---------------------------------------------------------------- events: words 7, two numbers 5 */
+    & .contact-events {
+      margin-block: 0;
+      padding-block: var(--section-y);
+      border-block: var(--hair) solid var(--rule-strong);
+      display: grid;
+      gap: var(--s7);
+    }
+    & .contact-events__text > * + * { margin-block-start: var(--s4); }
+    & .contact-events__text > h2 + p { margin-block-start: var(--s5); font: 300 var(--step-1) / 1.5 var(--serif); }
+    & .contact-events__title { max-inline-size: 18ch; font-size: var(--step-4); }
+    & .contact-events__text p { max-inline-size: 34em; }
+    & .contact-events__facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--s5); }
+    & .contact-events__fact {
+      display: flex;
+      flex-direction: column-reverse;
+      justify-content: flex-end;
+      gap: var(--s2);
+      padding-block-start: var(--s4);
+      border-block-start: var(--hair) solid var(--rule-strong);
+    }
+    & .contact-events__fact dd { margin: 0; font: 300 clamp(2.5rem, 1.6rem + 3.6vw, 5rem) / 1.15 var(--serif); letter-spacing: -0.02em; }
+    & .contact-events__fact dt { color: var(--fg-2); font-size: var(--step--1); font-weight: 500; }
+    @media (width >= 60rem) {
+      & .contact-events { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: center; }
+      & .contact-events__facts { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
+    }
+
+    /* ---------------------------------------------------------------- find us: where 7, hours 5 */
+    & .contact-find { display: grid; gap: var(--s7); }
+    & .contact-find__where > * + * { margin-block-start: var(--s4); }
+    & .contact-find__address { margin-block-start: var(--s5); font: 300 var(--step-3) / 1.2 var(--serif); font-style: normal; max-inline-size: 16em; }
+    & .contact-find__where p { max-inline-size: 34em; }
+    & .contact-find__where > .contact-find__times { margin-block-start: var(--s6); grid-template-columns: repeat(2, minmax(0, 1fr)); max-inline-size: 30rem; }
+    & .contact-find__early { color: var(--fg-2); }
+    & .contact-find__subtitle { font-size: var(--step-2); }
+    & .contact-hours { inline-size: 100%; margin-block-start: var(--s4); border-collapse: collapse; border-block-end: var(--hair) solid var(--rule); }
+    & .contact-hours thead th { padding-block: 0 var(--s2); color: var(--fg-2); font: 500 var(--step--1) / 1.35 var(--sans); text-align: start; }
+    & .contact-hours tbody :is(th, td) { padding-block: var(--s4); border-block-start: var(--hair) solid var(--rule); vertical-align: baseline; text-align: start; }
+    & .contact-hours tbody tr:first-child > * { border-block-start-color: var(--rule-strong); }
+    & .contact-hours tbody th { padding-inline-end: var(--s4); font-weight: 500; inline-size: 45%; }
+    & .contact-hours td { font: 400 var(--step-0) / 1.4 var(--serif); font-variant-numeric: tabular-nums lining-nums; }
+    @media (width >= 60rem) {
+      & .contact-find { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: start; }
+      & .contact-find__hours { padding-block-start: calc(var(--step-4) * 1.1 + var(--s5)); }
+    }
+  }
+}
+
 /* ---- src/styles/50-dining.css ---- */
 /* Dining: three kitchens across the day. Sorrel & Sea Moss in morning light, Firefly on the bright sand
    at noon, The Cascade in a night band. Each band abuts the next so the page itself turns from morning
@@ -1882,6 +2130,12 @@
 @layer pages {
   [data-page="dining"] {
 
+    @media (width < 40rem) {
+      /* the 6 pm dot sits right of centre: hang the label from the right gutter so it never squeezes */
+      & .page-head__hour { white-space: normal; inset-inline-start: auto; inset-inline-end: var(--gutter); translate: none; max-inline-size: calc(100% - var(--gutter) * 2); text-align: end; }
+      /* room for a label that wraps to a second line (text zoom) above the arc */
+      & .page-head:has(> .page-head__hour) { padding-block-end: calc(var(--arc-h) + var(--s8) + var(--s7)); }
+    }
     /* ---- head: title and promise left, the sorrel drawing right */
     & .dining-intro__art { display: grid; place-items: center; }
     & .dining-intro__art > svg { --spot: 100%; max-inline-size: 19rem; max-block-size: 19rem; color: var(--fg); }
@@ -2007,13 +2261,20 @@
 
 /* ---- src/styles/50-experiences.css ---- */
 /* Experiences: three outings, each drawn as its shape in time.
-   Catamaran: the reef photo large, the boat drawn on an out-and-back course line.
-   Cooking class: a shoal band with a clock line, stops placed by their real hours (--at from the data).
-   Blue Hole & Falls: the falls drawing, a half day in two parts.
+   Catamaran: photo-05 large (the page's lead), the boat drawn on an out-and-back course line.
+   Cooking class: a shoal band with the verandah photo and a clock line, stops placed by their real hours.
+   Blue Hole & Falls: photo-08 in a tall crop, a half day in two parts.
    Scoped to [data-page="experiences"]; tokens only. */
 @layer pages {
   [data-page="experiences"] {
 
+    @media (width < 40rem) {
+      & .page-head__hour { white-space: normal; max-inline-size: calc(100% - var(--gutter)); }
+      /* the arc climbs steeply on a phone: set the label clear of its crest, not across it */
+      & .page-head > .page-head__hour { inset-block-end: calc(var(--arc-h) + var(--s3)); }
+      /* room for a label that wraps to a second line (text zoom) above the arc */
+      & .page-head:has(> .page-head__hour) { padding-block-end: calc(var(--arc-h) + var(--s8) + var(--s7)); }
+    }
     /* ---- head: the hour label is not a clock time, so it is a span styled like the shared <time> */
     & .page-head__hour-name { font-weight: 400; font-family: var(--serif); font-size: var(--step-1); margin-inline-end: 0.4em; }
 
@@ -2040,9 +2301,10 @@
     & .experience--sunrise-catamaran { padding-block: var(--section-y); }
     @media (width < 56rem) {
       & .experience--sunrise-catamaran { padding-block-start: 0; }
-      & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 4 / 5; max-block-size: 34rem; }
+      & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 1; }
     }
-    & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 4 / 5; --crop: 55% 50%; }
+    & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 1; }
+    & .experience--sunrise-catamaran > .experience__media > img { --crop: 50% 40%; }
     & .experience__course { margin-block-start: var(--s7); }
     & .experience__boat { --spot: 6.5rem; color: var(--fg); margin-block-end: calc(var(--s2) * -1); }
     & .experience__shape--sail {
@@ -2064,6 +2326,25 @@
       background: var(--bg);
     }
     & .experience__shape--sail > .experience__stage:nth-child(2)::before { background: var(--rule-strong); }
+    /* narrow (phones, or enlarged text): the same course drawn down a vertical rule, like the class.
+       An em container query, so 200% text falls back to the rule instead of overflowing the columns. */
+    & .experience__course { container-type: inline-size; }
+    @container (width < 26em) {
+      & .experience__shape--sail {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--s5);
+        margin-inline-start: var(--s2);
+        padding-inline-start: var(--s5);
+        border-block-start: 0;
+        border-inline-start: var(--hair) solid var(--rule-strong);
+      }
+      & .experience__shape--sail > .experience__stage { padding-block-start: 0; }
+      & .experience__shape--sail > .experience__stage::before {
+        inset-block-start: 0.45rem;
+        inset-inline-start: calc(var(--s5) * -1 - var(--s2) - 0.5px);
+      }
+      & .experience__boat { margin-block-end: var(--s2); }
+    }
     @media (width >= 56rem) {
       & .experience--sunrise-catamaran {
         grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
@@ -2081,10 +2362,13 @@
       border-block: var(--hair) solid var(--rule);
     }
     & .experience--yard-cooking-class .experience__intro > * + * { margin-block-start: var(--s4); }
+    /* the verandah table: square file, cropped a little wide; edge to edge on phones */
+    & .experience__photo { margin-block: var(--s6) 0; margin-inline: calc(var(--gutter) * -1); aspect-ratio: 3 / 2; overflow: hidden; }
+    & .experience__photo > img { inline-size: 100%; block-size: 100%; object-fit: cover; object-position: 50% 55%; }
     & .experience__shape--day { margin-block-start: var(--s8); }
     & .experience__at {
       display: block;
-      font: 300 var(--step-5) / 1 var(--serif);
+      font: 300 var(--step-5) / 1.15 var(--serif);
       font-variant-numeric: lining-nums tabular-nums;
       letter-spacing: -0.02em;
     }
@@ -2110,21 +2394,28 @@
       border: var(--hair) solid var(--rule-strong);
       background: var(--shoal-2);
     }
-    & .experience__shape--day .experience__verb { margin-block-start: var(--s2); }
+    & .experience__shape--day .experience__verb { margin-block-start: var(--s3); }
 
     @media (width >= 56rem) {
       & .experience--yard-cooking-class .experience__body {
         display: grid;
         grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-        grid-template-areas: "intro close" "shape shape";
+        grid-template-areas: "intro photo" "close photo" "shape shape";
+        grid-template-rows: auto 1fr auto;
         column-gap: clamp(2.5rem, 6vw, 6rem);
-        align-items: end;
+        align-items: start;
       }
+      & .experience--yard-cooking-class .experience__body > :not(.experience__shape) { margin-block-start: 0; }
       & .experience--yard-cooking-class .experience__intro { grid-area: intro; }
-      & .experience--yard-cooking-class .experience__close { grid-area: close; margin-block-start: 0; justify-self: end; }
+      & .experience--yard-cooking-class .experience__photo { grid-area: photo; margin-inline: 0; aspect-ratio: 5 / 4; }
+      & .experience--yard-cooking-class .experience__close { grid-area: close; align-self: end; margin-block-start: var(--s6); }
       & .experience--yard-cooking-class .experience__shape--day { grid-area: shape; }
 
-      /* the clock line: a rule across the band; each stop sits at (hour - first) / (last - first) */
+    }
+
+    /* the clock line: a rule across the band; each stop sits at (hour - first) / (last - first).
+       An em container query, so enlarged text falls back to the vertical rule instead of colliding. */
+    @container (width >= 56em) {
       & .experience__shape--day {
         position: relative;
         display: block;
@@ -2138,13 +2429,12 @@
         position: absolute;
         inset-block-start: 0;
         inset-inline-start: calc(var(--at) * 100%);
-        translate: calc(var(--at) * -100%) 0;
         padding-block-start: var(--s5);
         text-align: start;
         inline-size: max-content;
         max-inline-size: 18rem;
       }
-      & .experience__shape--day > .experience__stage:last-child { text-align: end; }
+      & .experience__shape--day > .experience__stage:last-child { text-align: end; translate: -100% 0; }
       & .experience__shape--day > .experience__stage::before {
         inset-block-start: calc(var(--s2) * -1 - 0.5px);
         inset-inline-start: 0;
@@ -2152,17 +2442,9 @@
       & .experience__shape--day > .experience__stage:last-child::before { inset-inline-start: auto; inset-inline-end: 0; }
     }
 
-    /* ---- 3. the falls: drawing at right, a half day in two parts */
+    /* ---- 3. the falls: photo-08 at right, a half day in two parts */
     & .experience--blue-hole-and-falls { padding-block: var(--section-y); }
-    & .experience__media--art {
-      display: grid;
-      place-items: center;
-      aspect-ratio: auto;
-      overflow: visible;
-      margin-inline: 0;
-      padding-block: var(--s5);
-    }
-    & .experience__falls { --spot: 100%; max-inline-size: 22rem; color: var(--fg); }
+    & .experience--blue-hole-and-falls > .experience__media > img { --crop: 50% 50%; }
     & .experience__shape--half {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -2175,10 +2457,7 @@
       & .experience--blue-hole-and-falls { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(2.5rem, 6vw, 6rem); align-items: center; }
       & .experience--blue-hole-and-falls > .experience__media { grid-column: 2; grid-row: 1; }
       & .experience--blue-hole-and-falls > .experience__body { grid-column: 1; grid-row: 1; }
-      & .experience__falls { max-inline-size: 26rem; }
-    }
-    @media (width < 56rem) {
-      & .experience__falls { max-inline-size: 14rem; }
+      & .experience--blue-hole-and-falls > .experience__media { aspect-ratio: 4 / 5; }
     }
 
     /* ---- before you request */
@@ -2191,6 +2470,280 @@
   }
 }
 
+/* ---- src/styles/50-faq.css ---- */
+/* 50-faq.css: Guest FAQ (owner: faq/policies/404 page designer). Late morning, type-led.
+   An answer in seconds: the head names 11 am check-out on the arc, the quick facts are set as a
+   tide table (large figures, ruled), and every group is a 4/8 split: the group's name on the
+   left, its questions ruled on the right, so the eye runs straight down the question column. */
+@layer pages {
+  /* ---------------------------------------------------------------- head: text left, cocoa and coffee right */
+  .faq-intro__aside { color: var(--fg); }
+  .faq-intro__aside > svg { inline-size: 100%; }
+  @media (width >= 60rem) {
+    .faq-intro.faq-intro { align-items: end; }
+    .faq-intro__aside { justify-self: center; inline-size: min(100%, 15rem); padding-block-end: var(--s4); }
+  }
+  @media (width < 60rem) {
+    /* narrow: the engraving stands on the arc at the right, in the band's foot, so it costs the
+       questions no height; the hour label keeps the left */
+    .faq-intro__aside {
+      position: absolute;
+      inset-inline-end: var(--gutter);
+      inset-block-end: calc(var(--arc-h) * 0.55);
+      inline-size: clamp(4.5rem, 18vw, 7rem);
+      margin: 0;
+    }
+  }
+  .faq-intro__jump { margin-block-start: var(--s6); }
+  /* the shared opener rule (20-components, ":first-child > div > .page-head__hour") also catches a
+     page-head__text with an aside and puts the label at the band's left edge; put it back on the dot */
+  .faq-intro > .faq-intro__text > .page-head__hour {
+    inset-inline-start: calc(var(--hour-x) * 100%);
+    inset-block-end: calc(var(--hour-y) * var(--arc-h) * 0.925 + var(--arc-h) * 0.05 + 0.875rem);
+  }
+
+  /* ---------------------------------------------------------------- the 4/8 split shared by every block below the head */
+  [data-page="faq"] :is(.faq-facts, .faq-group) { margin-block: var(--s9) 0; }
+  [data-page="faq"] .faq-facts { margin-block-start: var(--s8); }
+  [data-page="faq"] .faq-group + .faq-group { margin-block-start: var(--s8); }
+  [data-page="faq"] .faq-help { margin-block-start: var(--s9); }
+  .faq-facts__title, .faq-group__title { font-size: var(--step-3); margin: 0 0 var(--s5); }
+  [data-page="faq"] :is(.faq-facts__list, .faq-group__items) { margin-block-start: 0; }
+
+  @media (width >= 60rem) {
+    [data-page="faq"] :is(.faq-facts, .faq-group) {
+      display: grid;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-items: start;
+    }
+    .faq-facts__title, .faq-group__title {
+      margin: 0;
+      padding-block-start: var(--s3);
+      border-block-start: var(--hair) solid var(--rule-strong);
+    }
+  }
+
+  /* ---------------------------------------------------------------- quick facts: a tide table */
+  .faq-facts__list.faq-facts__list {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    max-inline-size: none;
+    gap: 0 var(--s5);
+  }
+  .faq-facts__row { grid-column: span 2; }
+  .faq-facts__row:nth-child(4), .faq-facts__row:nth-child(5) { grid-column: span 3; }
+  .faq-facts__row--wide.faq-facts__row--wide { grid-column: 1 / -1; }
+  .faq-facts__list > .faq-facts__row:first-child,
+  .faq-facts__list > .faq-facts__row:nth-child(2),
+  .faq-facts__list > .faq-facts__row:nth-child(3) { border-block-start-color: var(--rule-strong); }
+  .faq-facts__row:not(.faq-facts__row--wide) dd {
+    font-size: var(--step-2);
+    font-weight: 300;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  .faq-facts__row--wide dd { max-inline-size: 31em; }
+  .faq-facts__row--wide dd a { margin-inline-start: 0.25em; font: 500 var(--step--1) / 1.6 var(--sans); }
+  /* phones: a timetable, label left and time right, one ruled line each; cancellation stays a sentence */
+  @media (width < 40rem) {
+    .faq-facts__list.faq-facts__list { grid-template-columns: minmax(0, 1fr); }
+    .faq-facts__row.faq-facts__row { grid-column: 1; }
+    .faq-facts__row:not(.faq-facts__row--wide) {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--s4);
+    }
+    .faq-facts__row:not(.faq-facts__row--wide) dd { margin: 0; font-size: var(--step-1); font-weight: 400; }
+    .faq-facts__list > .faq-facts__row:nth-child(n + 2) { border-block-start-color: var(--rule); }
+  }
+
+  /* ---------------------------------------------------------------- the questions */
+  .faq-group__items > .faq__item { max-inline-size: none; }
+  .faq-group__items > .faq__item:first-child { border-block-start-color: var(--rule-strong); }
+  .faq-group__items > .faq__item:last-child { border-block-end: var(--hair) solid var(--rule); }
+  .faq__question { padding-block: var(--s4); }
+  .faq__item[open] > .faq__question { color: var(--fg); }
+  .faq__answer { padding-block-end: var(--s6); }
+  .faq__answer > p:first-child { font-size: var(--step-0); line-height: 1.6; }
+  .faq__next { font-weight: 500; font-size: var(--step--1); }
+
+  /* ---------------------------------------------------------------- not answered here */
+  .faq-help > p { max-inline-size: 34em; }
+  .faq-help__links { margin-block-start: var(--s3); }
+}
+
+/* ---- src/styles/50-haven.css ---- */
+/* 50-haven.css: The Haven (owner: haven page designer). Noon, the brightest page.
+   Order of the eye: the pool full bleed under the title box; the house in prose beside its four true
+   numbers set as a ledger; the coast as a numbered list of places, like the reference list on a chart;
+   one quote on a shoal band; the route chart. Scoped to [data-page="haven"]; tokens only. */
+@layer pages {
+  [data-page="haven"] {
+    & :is(.haven-family, .haven-coast, .haven-getting-here__grid) { grid-template-columns: minmax(0, 1fr); }
+    & :is(.haven-family > div, .haven-coast > *, .haven-getting-here__grid > div) { min-inline-size: 0; }
+
+    /* ---------------------------------------------------------------- opener */
+    & .haven-intro__img { --crop: 50% 62%; }
+    & .haven-intro__text { inline-size: min(100%, 44rem); }
+    & .haven-intro .haven-intro__lead { margin-block-start: var(--s5); max-inline-size: 34em; font-size: var(--step-1); }
+    @media (width < 40rem) { & .haven-intro .haven-intro__lead { font-size: var(--step-0); line-height: 1.55; } }
+
+    /* ---------------------------------------------------------------- the house: prose 7, figures 5 */
+    & .haven-family { display: grid; gap: var(--s8); }
+    & .haven-family__title { max-inline-size: 14ch; }
+    & .haven-family__text > * + * { margin-block-start: var(--s4); }
+    & .haven-family__text > h2 + p { margin-block-start: var(--s6); }
+    & .haven-family__text p { max-inline-size: 34em; }
+    & .haven-family__runin {
+      font: 400 var(--step-1) / 1 var(--serif);
+      margin-inline-end: 0.25em;
+    }
+    & .haven-family__links {
+      list-style: none;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s2) var(--s6);
+    }
+    & .haven-family__text > .haven-family__links { margin-block-start: var(--s6); }
+    & .haven-family__links > li { margin: 0; }
+    & .haven-family__links a { display: inline-block; padding-block: var(--s2); font-weight: 500; text-decoration-color: var(--accent); }
+
+    & .haven-facts__title { font-size: var(--step-2); max-inline-size: none; }
+    & .haven-facts__list {
+      margin: var(--s5) 0 0;
+      display: grid;
+      grid-template-columns: fit-content(60%) minmax(0, 1fr);
+      column-gap: var(--s5);
+      border-block-end: var(--hair) solid var(--rule);
+    }
+    & .haven-facts__item {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      grid-template-areas: "value label";
+      align-items: baseline;
+      padding-block: var(--s4) var(--s5);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .haven-facts__item:first-child { border-block-start-color: var(--rule-strong); }
+    & .haven-facts__value {
+      grid-area: value;
+      margin: 0;
+      font: 300 clamp(2.75rem, 2rem + 2.4vw, 4.25rem) / 1 var(--serif);
+      font-variant-numeric: lining-nums;
+      letter-spacing: -0.02em;
+    }
+    & .haven-facts__label { grid-area: label; color: var(--fg-2); font-size: var(--step--1); line-height: 1.4; max-inline-size: 16em; }
+    @media (width < 26rem) { & .haven-facts__value { font-size: 2.5rem; } & .haven-facts__list { column-gap: var(--s4); } }
+    /* at 200% text the figure and its label no longer fit side by side: stack them (container rem follows the root size) */
+    & .haven-facts { container-type: inline-size; }
+    @container (width < 14rem) {
+      & .haven-facts__list { grid-template-columns: minmax(0, 1fr); }
+      & .haven-facts__item { grid-template-areas: "value" "label"; row-gap: var(--s2); }
+    }
+    @media (width >= 60rem) {
+      & .haven-family { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(3rem, 7vw, 8rem); align-items: start; }
+      & .haven-facts { padding-block-start: var(--s3); }
+    }
+
+    /* ---------------------------------------------------------------- the coast: head 5, places 7 */
+    & .haven-coast {
+      margin-block: 0;
+      padding-block: var(--section-y);
+      background: var(--tint);
+      border-block: var(--hair) solid var(--rule);
+      display: grid;
+      gap: var(--s7);
+    }
+    & .haven-coast__head > * + * { margin-block-start: var(--s4); }
+    & .haven-coast__art { --spot: clamp(6rem, 4rem + 6vw, 10rem); color: var(--fg); margin-block-end: var(--s5); }
+    & .haven-coast__intro { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 22em; }
+    & .haven-coast__list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      counter-reset: place;
+      display: block;
+      border-block-end: var(--hair) solid var(--rule);
+    }
+    & .haven-coast__place {
+      counter-increment: place;
+      display: grid;
+      grid-template-columns: 2.25rem minmax(0, 1fr);
+      grid-template-areas: "num name" "num when" "num line";
+      gap: 0 var(--s4);
+      block-size: auto;
+      padding-block: var(--s5);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .haven-coast__place:first-child { border-block-start-color: var(--rule-strong); }
+    & .haven-coast__place::before {
+      content: counter(place);
+      grid-area: num;
+      align-self: start;
+      display: grid;
+      place-items: center;
+      inline-size: 2rem;
+      block-size: 2rem;
+      margin-block-start: 0.1rem;
+      border: var(--hair) solid var(--rule-strong);
+      border-radius: 50%;
+      font: 400 var(--step--1) / 1 var(--serif);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    & .haven-coast__name { grid-area: name; margin: 0; font-size: var(--step-2); }
+    & .haven-coast__name a { color: inherit; text-decoration-thickness: var(--hair); text-underline-offset: 0.2em; text-decoration-color: var(--rule); }
+    & .haven-coast__name a:hover { text-decoration-color: var(--accent); }
+    & .haven-coast__when { grid-area: when; margin: var(--s1) 0 0; color: var(--fg-2); font-size: var(--step--1); font-weight: 500; }
+    & .haven-coast__line { grid-area: line; margin: var(--s3) 0 0; max-inline-size: 34em; }
+    @media (width >= 48rem) {
+      & .haven-coast__place {
+        grid-template-columns: 2.25rem minmax(0, 5fr) minmax(0, 6fr);
+        grid-template-areas: "num name line" "num when line" "num . line";
+        grid-template-rows: auto auto 1fr;
+        column-gap: var(--s5);
+        align-items: baseline;
+      }
+      & .haven-coast__line { margin: 0; align-self: start; padding-block-start: 0.35rem; }
+    }
+    @media (width >= 64rem) {
+      & .haven-coast { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: start; }
+    }
+
+    /* ---------------------------------------------------------------- the quote: alone, set large */
+    & .haven-quote { margin-block: var(--section-y); }
+    & .haven-quote__heading { font: 500 var(--step--1) / 1.4 var(--sans); color: var(--fg-2); letter-spacing: 0; margin-block-end: var(--s5); }
+    & .haven-quote__figure { max-inline-size: 52rem; margin-inline: auto; }
+    & .haven-quote__text p { font: 300 var(--step-3) / 1.3 var(--serif); text-wrap: balance; }
+    & .haven-quote__cite { margin-block-start: var(--s5); font-size: var(--step--1); color: var(--fg-2); }
+
+    /* ---------------------------------------------------------------- getting here: text 5, chart 7 */
+    & .haven-getting-here { padding-block-start: var(--section-y); border-block-start: var(--hair) solid var(--rule); margin-block-start: 0; }
+    & .haven-getting-here__grid { display: grid; gap: var(--s7); }
+    & .haven-getting-here__text > * + * { margin-block-start: var(--s4); }
+    & .haven-getting-here__lede { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 26em; }
+    & .haven-getting-here__text > .haven-getting-here__details { margin-block-start: var(--s6); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    & .haven-getting-here__address { grid-column: 1 / -1; }
+    & .haven-getting-here__ask { color: var(--fg-2); }
+    & .haven-getting-here__text > .haven-getting-here__ask { margin-block-start: var(--s5); }
+    /* the chart's labels never under 14px: on phones the plate runs nearly edge to edge and the type is set
+       larger in the chart's own units (600 wide), so 25 units >= 14px from a 340px plate up */
+    @media (width < 40rem) {
+      & .haven-getting-here__map { margin-inline: calc(var(--gutter) * -1 + 0.375rem); }
+      & .haven-getting-here__map .chart__label { font-size: 25px; }
+      & .haven-getting-here__map .chart__water { font-size: 26px; }
+      & .haven-getting-here__map .routemap__caption { padding-inline: calc(var(--gutter) - 0.375rem); }
+    }
+    & .haven-getting-here__map .compass__n { font-size: 30px; }
+    @media (width < 40rem) { & .haven-getting-here__map .compass__n { font-size: 46px; } }
+    @media (width >= 64rem) {
+      & .haven-getting-here__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: center; }
+    }
+
+    /* ---------------------------------------------------------------- closing */
+    & .haven-reserve > p:not([class]) { max-inline-size: 34em; }
+    & .haven-reserve__note { color: var(--fg-2); font-size: var(--step--1); max-inline-size: 34em; }
+  }
+}
+
 /* ---- src/styles/50-index.css ---- */
 /* 50-index.css: the home page. Owner: index page designer. Inside @layer pages, scoped to .page--index.
    One bold moment (the day, full bleed); everything else calm, photographic and generous. */
@@ -2200,7 +2753,11 @@
   .page--index .hero__photo { --crop: 42% 62%; }
   .page--index .hero__place { font-size: var(--step--1); color: var(--fg-2); }
   .page--index .hero__body { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 30em; }
-  .page--index .hero__actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
+  .page--index .hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); }
+  /* one action, two quiet ways on: the secondaries read as links, not three equal pills */
+  .page--index .hero__link { min-block-size: 24px; display: inline-flex; align-items: center; }
+  /* the "now" label sits at the top of the plate so it never runs into the hour light near the curve's low ends */
+  .page--index .daychart__now-label { bottom: auto; top: var(--s2); }
   .page--index .hero__facts {
     list-style: none; padding: 0;
     padding-block-start: var(--s4);
@@ -2238,6 +2795,10 @@
   /* tablets: keep each fact on one line so the six columns read across */
   @container (width >= 40rem) {
     .page--index .stays__table tbody :is(.stays__sleeps, .stays__size) { white-space: nowrap; }
+    /* at large text the button label may wrap so the table never runs past the screen */
+    .page--index .stays__table tbody :is(.stays__price, .stays__action, .stays__action .button) { white-space: normal; }
+    .page--index .stays__table tbody .stays__action .button { text-align: center; }
+    .page--index .stays__table tbody .stays__price data { white-space: nowrap; }
   }
   /* phones: name and rate on one line, the three facts on the next, a modest button under them */
   @container (width < 40rem) {
@@ -2282,7 +2843,9 @@
     }
     .page--index .season > :not(.season__list) { grid-column: 1; }
     .page--index .season__intro, .page--index .season__more { margin-block-start: 0; }
-    .page--index .season__list { grid-column: 2; grid-row: 1 / span 4; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+    .page--index .season__list { grid-column: 2; grid-row: 1 / span 3; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+    /* the link follows the list in reading and tab order, so it sits under it */
+    .page--index .season > .season__more { grid-column: 2; grid-row: 4; }
   }
 
   /* ---------------------------------------------------------------- the Bath House and the table: splits */
@@ -2316,6 +2879,146 @@
 @layer pages {
   /* at 200% text the long button labels must wrap rather than push the page sideways */
   .page--index :is(.hero__actions, .closing__action) .button { white-space: normal; max-inline-size: 100%; text-align: center; }
+
+  /* forced colours: the day tabs keep a visible edge; the open hour gets a heavier one */
+  @media (forced-colors: active) {
+    .page--index .daychart__tab { border: 1px solid ButtonText; }
+    .page--index .daychart__tab[aria-selected="true"] { border-width: 3px; }
+  }
+}
+
+/* ---- src/styles/50-my-stays.css ---- */
+/* 50-my-stays.css: the requests saved in this browser (owner: my-stays page designer). Scoped to [data-page="my-stays"].
+   A ledger, not a dashboard. Each request is a ruled entry: on wide screens the name and reference stand in
+   the left margin like a ledger's account line, the facts run in a label/value column to the right, the
+   actions sit under the name with the destructive one kept apart. Past and withdrawn entries go quieter.
+   Print rules live in the shared chrome. Tokens only. */
+@layer pages {
+  [data-page="my-stays"] {
+
+    /* the list arrives with the script: hold the footer below the first screen so nothing jumps */
+    & .my-stays { min-block-size: calc(100dvh - var(--header-h)); }
+    & .my-stays a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
+    & .my-stays__head { margin-block-end: var(--s7); }
+    & noscript > .my-stays__routes { margin-block-start: var(--s5); }
+    & .my-stays__currency { color: var(--fg-2); }
+
+    /* ------------------------------------------------------------ groups */
+    & .my-stays__group + .my-stays__group { margin-block-start: var(--s9); }
+    & .my-stays__subhead {
+      display: flex;
+      align-items: baseline;
+      gap: var(--s4);
+      max-inline-size: none;
+      font: 300 var(--step-3) / 1.2 var(--serif);
+    }
+    /* the ledger list: one entry per row, never a grid of tiles */
+    & .my-stays__list {
+      display: block;
+      margin-block-start: var(--s5);
+      counter-reset: none;
+    }
+    & .my-stays__list > li {
+      display: block;
+      padding: 0;
+      border: 0;
+    }
+    & .stay-record {
+      inline-size: 100%;
+      padding-block: var(--s5) var(--s6);
+      border-block-start: 1.5px solid var(--rule-strong);
+    }
+    & .my-stays__list > li + li .stay-record { border-block-start-width: var(--hair); border-block-start-color: var(--rule); }
+    & .stay-record__title { margin: 0; font-size: var(--step-3); }
+    & .stay-record__kind { max-inline-size: 30em; margin: 0; font-size: var(--step-0); }
+
+    /* facts: label column and value column, one ruled pair per line */
+    & .stay-record__facts {
+      display: block;
+      max-inline-size: 44rem;
+      margin: 0;
+    }
+    & .stay-record__facts > div {
+      display: grid;
+      grid-template-columns: minmax(7rem, 2fr) minmax(0, 5fr);
+      gap: var(--s1) var(--s4);
+      padding-block: var(--s2) var(--s3);
+    }
+    & .stay-record__facts dt { padding-block-start: 0.2em; }
+    & .stay-record__facts dd { margin: 0; font-size: var(--step-0); line-height: 1.45; overflow-wrap: anywhere; }
+    @media (width < 30rem) {
+      & .stay-record__facts > div { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    /* actions: Print first, Withdraw kept apart */
+    & .stay-record__actions { gap: var(--s3) var(--s7); translate: none; white-space: normal; }
+    @media (width < 40rem) {
+      & .stay-record__actions { flex-direction: column; align-items: stretch; gap: var(--s5); }
+    }
+
+    @media (width >= 60rem) {
+      & .stay-record {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        grid-template-rows: auto auto 1fr;
+        column-gap: clamp(2.5rem, 5vw, 6rem);
+        row-gap: var(--s3);
+        align-items: start;
+      }
+      & .stay-record > :not(.stay-record__facts) { grid-column: 1; }
+      & .stay-record > .stay-record__facts { grid-column: 2; grid-row: 1 / span 3; }
+      & .stay-record__actions { align-self: start; margin-block-start: var(--s5); }
+      & .stay-record__facts > div:first-child { border-block-start: 0; padding-block-start: 0.35em; }
+    }
+
+    /* past and withdrawn: quieter, never struck out of the record */
+    & .stay-record:is([data-state="past"], [data-state="withdrawn"]) :is(.stay-record__title, .stay-record__facts dd) { color: var(--fg-2); }
+    & .stay-record[data-state="withdrawn"] .stay-record__kind { color: var(--fg); font-weight: 600; }
+
+    & .my-stays__footnote {
+      margin-block-start: var(--s8);
+      padding-block-start: var(--s4);
+      border-block-start: var(--hair) solid var(--rule);
+      font-size: var(--step--1);
+      color: var(--fg-2);
+    }
+
+    /* ------------------------------------------------------------ empty: five routes as a plain ledger */
+    & .my-stays__empty > * + * { margin-block-start: var(--s4); }
+    & .my-stays__routes {
+      list-style: none;
+      padding: 0;
+      max-inline-size: 30rem;
+      margin-block-start: var(--s5);
+    }
+    & .my-stays__routes > li { margin: 0; padding: 0; border-block-start: var(--hair) solid var(--rule); }
+    & .my-stays__routes > li:last-child { border-block-end: var(--hair) solid var(--rule); }
+    & .my-stays__routes a {
+      display: flex;
+      align-items: center;
+      min-block-size: 3rem;
+      font: 400 var(--step-1) / 1.3 var(--serif);
+      text-decoration: none;
+    }
+    & .my-stays__routes a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.22em; }
+    & .my-stays__empty > p:last-child { margin-block-start: var(--s6); }
+    & .my-stays__cta { display: inline-flex; translate: none; padding-inline: var(--s7); max-inline-size: 100%; white-space: normal; }
+    @media (width >= 60rem) {
+      /* the sentence and the one action on the left, the five routes as the ledger on the right */
+      & .my-stays__empty:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        column-gap: clamp(2.5rem, 5vw, 6rem);
+        align-items: start;
+      }
+      & .my-stays__empty > * { grid-column: 1; margin-block-start: 0; }
+      & .my-stays__empty > * + * { margin-block-start: var(--s4); }
+      & .my-stays__empty > .my-stays__routes { grid-column: 2; grid-row: 1 / span 3; margin-block-start: 0; max-inline-size: none; }
+      & .my-stays__empty > p:last-child { margin-block-start: var(--s6); }
+    }
+
+    & .my-stays__unavailable:not([hidden]) { margin-block-start: var(--s5); }
+    & .my-stays__status:not(:empty) { margin-block-start: var(--s5); }
+  }
 }
 
 /* ---- src/styles/50-offers.css ---- */
@@ -2449,20 +3152,10 @@
   [data-page="offers"] .package--the-solstice-wellness-package .package__figure > img { --crop: 50% 50%; }
   @media (width >= 56rem) {
     [data-page="offers"] .package__figure { aspect-ratio: 5 / 4; }
-  }
-
-  /* Twelve Days of Haven: no photograph suits it, so the engraved cocoa pod and coffee beans sit on a
-     shallow-water plate inside the chart's double neatline. */
-  [data-page="offers"] .package__figure--drawing {
-    display: grid;
-    place-items: center;
-    background: var(--tint) var(--art-contours) no-repeat center bottom / 100% 26%;
-    border: var(--neatline);
-    color: var(--fg);
-  }
-  [data-page="offers"] .package__figure--drawing > .spot { --spot: min(54%, 20rem); margin-block-end: 12%; }
-  @media (width < 56rem) {
-    [data-page="offers"] .package__figure--drawing { margin-inline: 0; aspect-ratio: 4 / 3; }
+    /* Twelve Days between them is type-led, so the second photograph takes the other side by hand */
+    [data-page="offers"] .package--the-solstice-wellness-package { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+    [data-page="offers"] .package--the-solstice-wellness-package > .package__figure { grid-column: 2; grid-row: 1; }
+    [data-page="offers"] .package--the-solstice-wellness-package > .package__body { grid-column: 1; grid-row: 1; }
   }
 
   /* Festive Family Escape: its photograph is the page's lead, so here it is type-led, set on the
@@ -2473,20 +3166,27 @@
     background: var(--hour-low);
     border-block: var(--hair) solid var(--rule-strong);
   }
-  [data-page="offers"] .package--lead .package__title { font-size: var(--step-4); }
-  [data-page="offers"] .package--lead .package__description { font-size: var(--step-2); max-inline-size: 22em; }
+  /* type-led entries (Twelve Days, and Festive on its band): title in the 5, text in the 7 */
+  [data-page="offers"] .package--type .package__title { font-size: var(--step-4); }
+  [data-page="offers"] .package--type:not(.package--lead) { padding-block-start: var(--s8); border-block-start: var(--hair) solid var(--rule); }
+  [data-page="offers"] .package--type:not(.package--lead) + .package {
+    margin-block-start: var(--s8);
+    padding-block-start: var(--s8);
+    border-block-start: var(--hair) solid var(--rule);
+  }
+  [data-page="offers"] .package--type .package__description { font-size: var(--step-2); max-inline-size: 22em; }
   @media (width >= 56rem) {
-    [data-page="offers"] .package--lead .package__body {
+    [data-page="offers"] .package--type .package__body {
       display: grid;
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
       column-gap: clamp(2.5rem, 5vw, 6rem);
       align-items: start;
     }
-    [data-page="offers"] .package--lead .package__body > * { grid-column: 2; margin-block-start: 0; }
-    [data-page="offers"] .package--lead .package__body > .package__title { grid-column: 1; grid-row: 1 / span 2; }
-    [data-page="offers"] .package--lead .package__body > .package__badge { grid-column: 1; grid-row: 3; align-self: start; margin-block-start: var(--s5); }
-    [data-page="offers"] .package--lead .package__body > .package__facts { margin-block-start: var(--s6); }
-    [data-page="offers"] .package--lead .package__body > .package__deal { margin-block-start: var(--s5); }
+    [data-page="offers"] .package--type .package__body > * { grid-column: 2; margin-block-start: 0; }
+    [data-page="offers"] .package--type .package__body > .package__title { grid-column: 1; grid-row: 1 / span 2; }
+    [data-page="offers"] .package--type .package__body > .package__badge { grid-column: 1; grid-row: 3; align-self: start; margin-block-start: var(--s5); }
+    [data-page="offers"] .package--type .package__body > .package__facts { margin-block-start: var(--s6); }
+    [data-page="offers"] .package--type .package__body > .package__deal { margin-block-start: var(--s5); }
   }
 
   /* ---------------------------------------------------------------- terms: the quiet last word */
@@ -2504,30 +3204,533 @@
   }
 }
 
-/* ---- src/styles/50-spa.css ---- */
-/* 50-spa.css: The Bath House (owner: spa page designer). The dark, quiet page.
-   Every section carries data-tone="night" in markup, so roles (--bg --fg --fg-2 --accent --rule)
-   are already re-mapped; this file only composes. Sections abut (padding, not margins) so the
-   night runs unbroken from the opener to the footer. */
+/* ---- src/styles/50-policies.css ---- */
+/* 50-policies.css: Policies (owner: faq/policies/404 page designer). Plain noon, no art.
+   The most restrained page: a ruled register. Each policy is a 4/8 split, its name on the left
+   under a strong rule, the text on the right in one reading column. The cancellation rule is the
+   one sentence set large. "Not yet published" sits in the shallows, as a notice. */
 @layer pages {
-  [data-page="spa"] .site-main { background: var(--night); }
-  [data-page="spa"] .site-main > [data-tone="night"]:not(.spa-intro) {
+  [data-page="policies"] .policy { margin-block: var(--s9) 0; }
+  [data-page="policies"] .policies-head + .policy { margin-block-start: var(--s8); }
+  [data-page="policies"] .site-main > .policy:last-child { margin-block-end: 0; }
+
+  .policy > h2 { font-size: var(--step-3); margin: 0 0 var(--s5); max-inline-size: 16ch; }
+  .policy > :not(h2) { max-inline-size: var(--measure); }
+  .policy > * + :not(h2) { margin-block-start: var(--s4); }
+  .policy > h3 {
+    margin-block-start: var(--s7);
+    font-size: var(--step-2);
+  }
+  .policy > h3 + * { margin-block-start: var(--s3); }
+
+  @media (width >= 60rem) {
+    .policy {
+      display: grid;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-content: start;
+    }
+    .policy > * { grid-column: 2; }
+    .policy > h2 {
+      grid-column: 1;
+      grid-row: 1 / span 40;
+      align-self: start;
+      margin: 0;
+      padding-block-start: var(--s3);
+      border-block-start: var(--hair) solid var(--rule-strong);
+    }
+    .policy > h2 + * { margin-block-start: 0; }
+    /* the right column also opens on a rule, so both columns start on one line */
+    .policy > h2 + * { padding-block-start: var(--s3); border-block-start: var(--hair) solid var(--rule-strong); }
+  }
+
+  /* the one sentence the page exists for */
+  .policy__rule {
+    font: 300 var(--step-2) / 1.4 var(--serif);
+    text-wrap: pretty;
+  }
+
+  .policy__facts.policy__facts { max-inline-size: 40rem; }
+  @media (width >= 60rem) { .policy > .policy__facts:first-of-type { border: 0; padding-block-start: 0; } }
+
+  .policy a[href^="mailto:"] { overflow-wrap: anywhere; white-space: normal; }
+  .policy__list { padding-inline-start: 1.1em; }
+  .policy__list > li { padding-inline-start: var(--s2); }
+  .policy__list > li + li { margin-block-start: var(--s3); }
+  .policy__list > li::marker { content: "\2013"; color: var(--fg-2); }
+
+  /* not yet published: a notice in the shallows, full bleed */
+  [data-page="policies"] .policy--open {
+    margin-block-start: var(--s9);
+    padding-block: var(--s8) var(--section-y);
+    background: var(--shoal-2);
+    border-block-start: var(--hair) solid var(--rule-strong);
+  }
+  [data-page="policies"] .policy--open > h2 { border-block-start: 0; }
+  @media (width >= 60rem) {
+    [data-page="policies"] .policy--open > h2 + * { border-block-start: 0; padding-block-start: var(--s3); }
+    .policy--open .policy__list { columns: 2; column-gap: var(--s7); }
+    .policy--open .policy__list > li { break-inside: avoid; }
+  }
+}
+
+/* ---- src/styles/50-reserve.css ---- */
+/* 50-reserve.css: the reservation request flow (owner: reserve page designer). Scoped to [data-page="reserve"].
+   A task page on plain paper. One step on screen at a time; the estimate is a hotel folio framed like a
+   chart's title block (double neatline), beside the form and in view on wide screens, compact and placed
+   just above Continue on phones. The one bold move: the saved reference, set large inside that same frame.
+   No hex, no new sizes, no new breakpoints: tokens only. Step changes are instant (no motion). */
+@layer pages {
+  [data-page="reserve"] {
+
+    /* ------------------------------------------------------------ intro */
+    /* the form arrives with the script: hold the footer below the first screen so nothing jumps */
+    & .reserve { min-block-size: calc(100dvh - var(--header-h)); }
+    /* a long address may break at 200% text rather than push the page sideways */
+    & .reserve a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
+    /* Continue is a submit, and a submit marks every empty required field :user-invalid, including the
+       fields on the steps not shown yet. So step 2 opened with Name, Email and Phone already red. Only the
+       script's aria-invalid (set per step, always with a message) may colour a field as an error here. */
+    & :is(.field__input, .field > :is(input, select, textarea)):user-invalid:not([aria-invalid="true"], :hover, :focus-visible) {
+      border-color: var(--field-border);
+      box-shadow: none;
+    }
+    & .reserve__intro { margin-block-end: var(--s5); }
+    /* at 200% text on a phone "reservation" is wider than the screen: hyphenate it rather than cut a letter off */
+    & .reserve__title { hyphens: auto; }
+    & .reserve__currency { color: var(--fg-2); }
+
+    /* the chart's note on datum: small, permanent, a short rule in front */
+    & .reserve__honesty-line {
+      display: flex;
+      gap: var(--s3);
+      align-items: baseline;
+      max-inline-size: none;
+      font-size: var(--step--1);
+      color: var(--fg-2);
+    }
+    & .reserve__honesty-line::before {
+      content: "";
+      flex: none;
+      inline-size: 1.5rem;
+      block-size: var(--hair);
+      translate: 0 -0.3em;
+      background: var(--rule-strong);
+    }
+
+    /* ------------------------------------------------------------ layout */
+    & .reserve__flow:not([hidden]) {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    & .reserve__flow > .reserve__storage-banner:not([hidden]) { margin-block-start: var(--s4); }
+
+    /* phones and tablets: the form opens up so the estimate can sit between the fields and Continue */
+    @media (width < 64rem) {
+      & .reserve-form:not([hidden]) { display: contents; }
+      & .reserve-errors, & .reserve-notice { order: 1; }
+      & .reserve-step { order: 2; }
+      & .reserve-estimate { order: 3; }
+      & .reserve-nav { order: 4; }
+      & .reserve-saved { order: 5; }
+    }
+
+    /* wide: form column and a narrower estimate column that stays in view */
+    @media (width >= 64rem) {
+      & .reserve__flow:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(19rem, 4fr);
+        column-gap: clamp(3rem, 6vw, 7rem);
+        align-items: start;
+      }
+      & .reserve__flow > :not(.reserve-estimate) { grid-column: 1; }
+      & .reserve-estimate {
+        grid-column: 2;
+        grid-row: 1 / span 6;
+        position: sticky;
+        inset-block-start: calc(var(--header-h) + var(--s5));
+      }
+      /* nothing on the right (the chooser, the confirmation): the left column takes the page */
+      & .reserve__flow:has(> .reserve-estimate[hidden]) > * { grid-column: 1 / -1; }
+      & .reserve-form, & .reserve-direct { max-inline-size: 44rem; }
+      & .reserve__flow:has(> .reserve-estimate[hidden]) :is(.reserve-form, .reserve-nav) { max-inline-size: none; }
+    }
+
+    & .reserve-errors:not([hidden]), & .reserve-notice:not([hidden]) { margin-block-end: var(--s6); max-inline-size: 44rem; }
+    & .reserve-errors:not([hidden]) { border-inline-start-width: 4px; }
+
+    /* ------------------------------------------------------------ progress: three soundings on a route */
+    & .reserve-progress {
+      gap: 0;
+      margin-block: var(--s6) var(--s7);
+      max-inline-size: 34rem;
+    }
+    & .reserve-progress > li {
+      position: relative;
+      display: grid;
+      justify-items: start;
+      gap: var(--s2);
+      padding: 0;
+      border: 0;
+      font-size: var(--step--1);
+      color: var(--fg-2);
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+    & .reserve-progress > li::before {
+      content: counter(ah-step);
+      display: grid;
+      place-items: center;
+      inline-size: 2rem;
+      block-size: 2rem;
+      border: 1.5px solid var(--rule);
+      border-radius: 50%;
+      background: var(--bg);
+      font: 400 var(--step--1) / 1 var(--serif);
+      font-variant-numeric: lining-nums;
+      color: var(--fg-2);
+    }
+    /* the leg to the next point */
+    & .reserve-progress > li:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      inset-block-start: calc(1rem - 0.5px);
+      inset-inline: calc(2rem + var(--s2)) var(--s2);
+      block-size: var(--hair);
+      background: var(--rule);
+    }
+    & .reserve-progress > li[aria-current] { color: var(--fg); font-weight: 600; border: 0; }
+    & .reserve-progress > li[aria-current]::before { border-color: var(--fg); background: var(--fg); color: var(--bg); font-weight: 400; }
+    /* passed: a firm outline and a drawn leg */
+    & .reserve-progress > li:has(~ li[aria-current]) { color: var(--fg); }
+    & .reserve-progress > li:has(~ li[aria-current])::before { border-color: var(--fg); color: var(--fg); }
+    & .reserve-progress > li:has(~ li[aria-current])::after { background: var(--fg); block-size: 1.5px; }
+
+    /* ------------------------------------------------------------ steps */
+    & .reserve-step > * + * { margin-block-start: var(--s5); }
+    & .reserve-step__title { max-inline-size: 22ch; text-wrap: balance; }
+    & .reserve-step__title [data-reserve-item-name] { display: block; }
+    & .reserve-step--choose .reserve-step__title { max-inline-size: none; }
+
+    /* the listed price, then Change */
+    & .reserve-step__price {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--s2) var(--s5);
+      margin-block-start: var(--s3);
+      font: 400 var(--step-1) / 1.3 var(--serif);
+    }
+    & .reserve-step__change { font-family: var(--sans); font-size: var(--step--1); }
+
+    /* what the Haven says about this item: a quiet note hung from a rule */
+    & .reserve-step__facts:has(> :not([hidden])) {
+      max-inline-size: 38rem;
+      padding-inline-start: var(--s4);
+      border-inline-start: 2px solid var(--rule);
+      color: var(--fg-2);
+    }
+    & .reserve-step__facts > p { font-size: var(--step--1); }
+    & .reserve-step__facts > p + p { margin-block-start: var(--s2); }
+    & .reserve-step__checkout:not(:empty) { font-size: var(--step--1); color: var(--fg-2); }
+
+    /* fields: dates side by side where there is room */
+    & .reserve-step--request { container-type: inline-size; }
+    & .field { max-inline-size: 30rem; }
+    & .field--transfer, & .field--staying, & .field--ack, & .field--notes { max-inline-size: 38rem; }
+    & .field__readback { font-family: var(--serif); font-style: italic; font-size: var(--step-0); color: var(--fg); }
+    & .field__help { max-inline-size: 36em; }
+    & .field--staying .choice { max-inline-size: 30rem; }
+    & .field--staying .choice__label { font-size: var(--step-0); }
+
+    /* ------------------------------------------------------------ chooser */
+    & .reserve-kinds, & .reserve-items { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+    & .reserve-step--choose > .reserve-kinds { margin-block-start: var(--s6); }
+    & .reserve-step--choose > .reserve-items:not([hidden]) { margin-block-start: var(--s7); }
+    & .reserve-kinds__legend, & .reserve-items__legend { font: 400 var(--step-2) / 1.2 var(--serif); margin-block-end: var(--s4); }
+    & .reserve-step--choose .choice { max-inline-size: none; padding-block: var(--s4); }
+    & .reserve-items .choice__label { font-size: var(--step-1); }
+    & .reserve-items .choice__detail { margin-block-start: var(--s1); }
+    @media (width >= 64rem) {
+      /* one ruled strip of five kinds across the page, then the chosen kind's list in two columns:
+         an index, not a row of tiles */
+      /* five across at normal text size; at 200% text the strip folds to two or three rather than spill */
+      & .reserve-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); padding-inline-start: 1px; }
+      & .reserve-kinds > .field__error { grid-column: 1 / -1; margin-block-end: var(--s3); }
+      & .reserve-kinds .choice { margin: 0 0 -1px -1px; padding-block: var(--s4) var(--s5); align-items: start; }
+      & .reserve-kinds .choice__input { align-self: start; margin-block-start: 0.35rem; }
+      & .reserve-items:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-start: var(--s7); }
+      & .reserve-items .choice { margin: 0 0 -1px; align-content: start; }
+      & .reserve-items .choice:nth-of-type(even) { margin-inline-start: -1px; }
+      }
+
+    /* ------------------------------------------------------------ actions */
+    & .reserve-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s3);
+      margin-block-start: var(--s7);
+      padding-block-start: var(--s5);
+      border-block-start: var(--hair) solid var(--rule);
+      translate: none;
+      max-inline-size: 44rem;
+      white-space: normal;
+    }
+    & .reserve-nav > :is(.reserve-nav__next, .reserve-nav__submit) { margin-inline-start: auto; min-inline-size: 11rem; }
+    @media (width < 40rem) {
+      & .reserve-nav { margin-block-start: var(--s5); }
+      & .reserve-nav > button:not([hidden]) { flex: 1 1 auto; min-inline-size: 0; }
+      & .reserve-nav > .reserve-nav__back { flex: 0 1 auto; }
+    }
+
+    /* ------------------------------------------------------------ estimate: the folio */
+    & .reserve-estimate {
+      padding: var(--s5) var(--s5) var(--s4);
+      border: var(--neatline);
+      background: var(--bg);
+    }
+    & .reserve-estimate__title { font: 400 var(--step-2) / 1.2 var(--serif); max-inline-size: none; }
+    & .reserve-estimate__lines:not(:empty) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--s2) var(--s4);
+      margin-block-start: var(--s4);
+      padding-block-start: var(--s3);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .reserve-estimate__lines dt { font-size: var(--step--1); color: var(--fg-2); }
+    & .reserve-estimate__lines dd {
+      margin: 0;
+      align-self: end;
+      font: 400 var(--step-0) / 1.4 var(--serif);
+      font-variant-numeric: lining-nums tabular-nums;
+      text-align: end;
+    }
+    & .reserve-estimate__total {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--s1) var(--s4);
+      max-inline-size: none;
+      margin-block-start: var(--s3);
+      padding-block-start: var(--s3);
+      border-block-start: 1.5px solid var(--rule-strong);
+    }
+    & .reserve-estimate__total-label { font: 500 var(--step--1) / 1.3 var(--sans); }
+    & .reserve-estimate__figure {
+      font: 400 var(--step-3) / 1.1 var(--serif);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    /* before the dates are in, the figure slot holds a sentence: set it as one */
+    & .reserve-estimate:has(.reserve-estimate__lines:empty) .reserve-estimate__total-label { display: none; }
+    & .reserve-estimate:has(.reserve-estimate__lines:empty) .reserve-estimate__figure {
+      font: 400 var(--step-0) / 1.5 var(--sans);
+      color: var(--fg-2);
+    }
+    & :is(.reserve-estimate__notes, .reserve-estimate__excludes) {
+      list-style: none;
+      padding: 0;
+      font-size: var(--step--2);
+      line-height: 1.45;
+      color: var(--fg-2);
+    }
+    & .reserve-estimate__notes:not(:empty) { margin-block-start: var(--s4); color: var(--fg); }
+    & .reserve-estimate__excludes {
+      margin-block-start: var(--s4);
+      padding-block-start: var(--s3);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & :is(.reserve-estimate__notes, .reserve-estimate__excludes) > li + li { margin-block-start: var(--s2); }
+    & .reserve-estimate__disclaimer { margin-block-start: var(--s3); font-size: var(--step--2); font-weight: 600; }
+    @media (width < 64rem) {
+      /* compact: the heading and the figure share one line, the breakdown under it, the exclusions as one short paragraph */
+      & .reserve-estimate:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: baseline;
+        column-gap: var(--s4);
+        margin-block-start: var(--s7);
+        padding: var(--s4);
+        max-inline-size: 44rem;
+      }
+      & .reserve-estimate > * { grid-column: 1 / -1; }
+      & .reserve-estimate__title { grid-column: 1; grid-row: 1; font-size: var(--step-1); }
+      & .reserve-estimate__total { grid-column: 2; grid-row: 1; margin: 0; padding: 0; border: 0; }
+      & .reserve-estimate__total-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      & .reserve-estimate__figure { font-size: var(--step-2); }
+      & .reserve-estimate:has(.reserve-estimate__lines:empty) .reserve-estimate__total { grid-column: 1 / -1; grid-row: 2; margin-block-start: var(--s2); }
+      & .reserve-estimate__lines:not(:empty) { margin-block-start: var(--s3); }
+      & .reserve-estimate__excludes > li { display: inline; }
+      & .reserve-estimate__excludes > li + li { margin: 0; }
+      & .reserve-estimate__excludes > li + li::before { content: " "; }
+      & .reserve-estimate__notes:not(:empty) { margin-block-start: var(--s3); }
+      & .reserve-estimate__excludes { margin-block-start: var(--s3); }
+    }
+
+    /* ------------------------------------------------------------ review */
+    & .reserve-review { margin-block-start: var(--s6); max-inline-size: 44rem; }
+    & .reserve-summary__group {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      column-gap: var(--s4);
+      padding-block: var(--s4) var(--s5);
+      border-block-start: 1.5px solid var(--rule-strong);
+    }
+    & .reserve-summary__group + .reserve-summary__group { margin-block-start: var(--s4); }
+    & .reserve-summary__title { grid-column: 1; grid-row: 1; margin: 0; font: 400 var(--step-2) / 1.2 var(--serif); }
+    & .reserve-summary__edit { grid-column: 2; grid-row: 1; margin: 0; min-inline-size: 2.75rem; min-block-size: 2.75rem; }
+    & .reserve-summary__list { grid-column: 1 / -1; margin-block-start: var(--s3); }
+    & .reserve-summary__row {
+      display: grid;
+      grid-template-columns: minmax(7rem, 2fr) minmax(0, 5fr);
+      gap: var(--s1) var(--s4);
+      padding-block: var(--s2);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .reserve-summary__row dt { font-size: var(--step--1); color: var(--fg-2); padding-block-start: 0.15em; }
+    & .reserve-summary__row dd { margin: 0; font: 400 var(--step-0) / 1.45 var(--serif); overflow-wrap: anywhere; }
+    @media (width < 30rem) {
+      & .reserve-summary__row { grid-template-columns: minmax(0, 1fr); }
+    }
+    & .reserve-policy { margin-block-start: var(--s6); max-inline-size: 38rem; }
+    & .reserve-policy__title { font: 400 var(--step-2) / 1.2 var(--serif); }
+    & .reserve-policy > p:not([hidden]) { margin-block-start: var(--s2); }
+    /* the tick box is the second place the page slows the guest down: a bordered note */
+    & .field--ack {
+      margin-block-start: var(--s6);
+      padding: var(--s4) var(--s5);
+      border: var(--hair) solid var(--rule-strong);
+      border-inline-start-width: 4px;
+      background: var(--tint);
+    }
+    & .field--ack:has(.field__error:not([hidden], :empty)) { border-color: var(--error); }
+
+    /* ------------------------------------------------------------ step 2 note */
+    & .reserve-step--details .reserve-honesty { max-inline-size: 38rem; margin-block-end: var(--s6); }
+
+    /* ------------------------------------------------------------ confirmation */
+    & .reserve-saved:not([hidden]) {
+      display: grid;
+      gap: var(--s5);
+      margin-block-start: var(--s6);
+    }
+    & .reserve-saved > * { margin: 0; }
+    & .reserve-saved__title { font: 300 var(--step-4) / 1.1 var(--serif); max-inline-size: none; }
+    /* the reference: the chart's title block, the page's one bold moment */
+    & .reserve-saved__ref:not([hidden]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: var(--s2) var(--s5);
+      padding: var(--s5) var(--s6);
+      border: var(--neatline);
+      max-inline-size: 40rem;
+    }
+    & .reserve-saved__ref-label { grid-column: 1; font: 500 var(--step--1) / 1.3 var(--sans); color: var(--fg-2); }
+    & .reserve-saved__ref-value {
+      grid-column: 1;
+      font: 400 var(--step-4) / 1 var(--serif);
+      font-variant-numeric: lining-nums tabular-nums;
+      letter-spacing: 0.02em;
+      overflow-wrap: anywhere;
+    }
+    & .reserve-saved__ref-value strong { font-weight: 400; }
+    & .reserve-saved__ref > .button { grid-column: 2; grid-row: 1 / span 2; }
+    @media (width < 40rem) {
+      & .reserve-saved__ref:not([hidden]) { grid-template-columns: minmax(0, 1fr); padding: var(--s4) var(--s5); }
+      & .reserve-saved__ref > .button { grid-column: 1; grid-row: auto; justify-self: start; }
+    }
+    & .reserve-saved > .reserve-honesty { max-inline-size: 40rem; }
+    & .reserve-saved__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s3);
+      translate: none;
+      white-space: normal;
+      max-inline-size: none;
+    }
+    & .reserve-saved__summary { max-inline-size: 40rem; }
+    & .reserve-saved__summary .reserve-summary__group { margin-block-start: var(--s4); }
+    & .reserve-saved__estimate {
+      padding-block-start: var(--s3);
+      border-block-start: 1.5px solid var(--rule-strong);
+      font: 400 var(--step-1) / 1.4 var(--serif);
+      max-inline-size: none;
+    }
+    & .reserve-saved__policy { font-size: var(--step--1); color: var(--fg-2); max-inline-size: 40rem; }
+    & .reserve-saved__links { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s6); }
+    & .reserve-saved__links a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+    & .reserve-saved__copy-fallback:not([hidden]) { display: grid; gap: var(--s2); max-inline-size: 40rem; }
+    @media (width >= 64rem) {
+      /* wide: the reference and the way to send it on the left, the folio of what was asked on the right */
+      & .reserve-saved:not([hidden]) {
+        grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+        column-gap: clamp(3rem, 6vw, 7rem);
+        align-items: start;
+      }
+      & .reserve-saved > * { grid-column: 1; }
+      & .reserve-saved > .reserve-saved__summary { grid-column: 2; grid-row: 1 / span 6; }
+    }
+
+    /* ------------------------------------------------------------ JS off, and the way out */
+    & .reserve-offline { max-inline-size: 46rem; }
+    & .reserve-offline__items { padding-inline-start: 1.1em; }
+    & .reserve-offline__items > li + li { margin-block-start: var(--s2); }
+    & .reserve-direct:not([hidden]) {
+      margin-block-start: var(--s8);
+      padding: var(--s5) 0 0;
+      border: 0;
+      border-block-start: var(--hair) solid var(--rule);
+      background: none;
+      max-inline-size: 44rem;
+    }
+    & .reserve-direct__title { font-size: var(--step-1); }
+    /* the transfer was asked for: the folio's own note says so, so the general line steps aside */
+    & .reserve:has(#reserve-transfer:checked) [data-reserve-exclude="transfer"] { display: none; }
+  }
+}
+
+/* ---- src/styles/50-spa.css ---- */
+/* 50-spa.css: The Bath House (owner: spa page designer). The morning page: the opener sits on the
+   8 am sky (--hour-top/--hour-low from the page's hour), the menu on paper, the visit on a shoal band.
+   Sections abut (padding, not margins), divided by hairlines. */
+@layer pages {
+  [data-page="spa"] .site-main > section:not(.spa-intro) {
     margin-block: 0;
     padding-block: var(--section-y);
   }
-  [data-page="spa"] .site-main > [data-tone="night"] + [data-tone="night"] { border-block-start: var(--hair) solid var(--rule); }
+  [data-page="spa"] .site-main > section + section:not(.spa-visit) { border-block-start: var(--hair) solid var(--rule); }
+  [data-page="spa"] .spa-intro.spa-intro { background: linear-gradient(to bottom, var(--hour-top), var(--hour-low)); }
+  [data-page="spa"] .spa-visit { background: var(--shoal-2); border-block-start: var(--hair) solid var(--rule-strong); }
 
   /* ---------------------------------------------------------------- opener
      The shared opener runs the photograph full bleed. The treatment crop is portrait, so on wide
-     screens it takes the right 7 columns at full height and the title box sits on the night to its
+     screens it takes the right 7 columns at full height and the title box sits on the morning sky to its
      left, its neatline crossing onto the photograph. */
   .spa-intro.spa-intro { margin-block: 0; }
   .spa-intro__figure > img { --crop: 66% 38%; }
   .spa-intro__facts { color: var(--fg-2); font-size: var(--step--1); }
-  .spa-intro .page-head__hour { white-space: normal; }
+  /* the hour label keeps to one line unless the box is very narrow in text terms (zoomed text) */
+  .spa-intro .spa-intro__text { container-type: inline-size; }
+  @container (inline-size < 14rem) {
+    .spa-intro .page-head__hour { position: static; translate: none; white-space: normal; padding-inline: 0; margin-block-start: var(--s5); }
+  }
   .spa-intro .spa-intro__text { padding-block-end: calc(var(--arc-h) + var(--s4) + 2.75em); }
   .spa-intro__action .button { white-space: normal; max-inline-size: 100%; }
+  /* phones: the arc climbs steeply, so the label sits clear of its crest instead of across it */
+  @media (width < 40rem) {
+    .spa-intro .spa-intro__text > .page-head__hour { inset-block-end: calc(var(--s3) + var(--arc-h) + var(--s2)); }
+  }
 
+  /* tablets: the photograph keeps a square of its own above the title box, which overlaps only its foot */
+  @media (40rem <= width < 60rem) {
+    .spa-intro.spa-intro { grid-template-rows: auto var(--s8) auto; }
+    .spa-intro.spa-intro > .spa-intro__figure { grid-row: 1 / 3; block-size: min(100vw, 80svh); aspect-ratio: auto; max-block-size: none; }
+    .spa-intro.spa-intro > .spa-intro__text { grid-row: 2 / 4; }
+  }
   @media (width >= 60rem) {
     .spa-intro.spa-intro {
       grid-template-columns: [full-start] var(--inset) [content-start] minmax(0, 5fr) [split] minmax(0, 7fr) [content-end] var(--inset) [full-end];
@@ -2585,6 +3788,7 @@
   .treatment__amount { font: 300 var(--step-2) / 1.2 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
   .treatment__unit { display: block; font-size: var(--step--2); color: var(--fg-2); }
   .treatment__minutes { grid-column: 1 / -1; margin: 0; color: var(--fg-2); }
+  .treatment__minutes > .duration { font: 400 var(--step-0) / 1.2 var(--serif); color: var(--fg-2); }
   .treatment__minutes .duration__line { stroke: var(--accent); }
   .treatment__minutes .duration__rule { width: calc(var(--min) * 2.4px); }
   .treatment__what { grid-column: 1 / -1; margin: 0; color: var(--fg-2); max-inline-size: 34em; }
@@ -2613,7 +3817,7 @@
     .spa-menu__item.spa-menu__item { padding-block: var(--s6); }
     .treatment__name.treatment__name { grid-column: 1; grid-row: 1; }
     .treatment__minutes { grid-column: 1; grid-row: 2; }
-    .treatment__what { grid-column: 1; grid-row: 3; }
+    .treatment__what { grid-column: 1 / 3; grid-row: 3; }
     .treatment__price { grid-column: 2; grid-row: 1 / span 2; }
     .treatment__reserve.treatment__reserve { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
     .treatment__minutes .duration__rule { width: calc(var(--min) * 3.2px); }
@@ -2629,7 +3833,7 @@
   }
 
   /* ---------------------------------------------------------------- the cistern and the pool
-     The quiet passage: the soaking pool drawn large in night ink, a few lines beside it. */
+     The quiet passage: the soaking pool drawn large, a few lines beside it. */
   .spa-place.spa-place {
     display: grid;
     gap: var(--s6);
@@ -2744,11 +3948,18 @@
   @media (width < 60rem) {
     [data-page="stay"] .stay-list > .stay { display: block; }
     [data-page="stay"] .stay__media { margin-inline: calc(var(--gutter) * -1); aspect-ratio: 3 / 2; }
-    [data-page="stay"] .stay--driftwood-studio > .stay__media { aspect-ratio: 4 / 5; max-block-size: 36rem; }
+    [data-page="stay"] .stay--driftwood-studio > .stay__media { aspect-ratio: 4 / 5; }
     [data-page="stay"] .stay__body { margin-block-start: var(--s6); }
+  }
+  @media (width < 40rem) {
     [data-page="stay"] .stay__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     [data-page="stay"] .stay__fact--price { grid-column: 1 / -1; }
     [data-page="stay"] .stay__action .button { inline-size: 100%; }
+  }
+  /* tablet: tall and square crops would fill the screen; give them a landscape frame */
+  @media (40rem <= width < 60rem) {
+    [data-page="stay"] .stay--driftwood-studio > .stay__media { aspect-ratio: 4 / 3; --crop: 50% 60%; }
+    [data-page="stay"] .stay--blue-mahoe-house > .stay__media.stay__media { aspect-ratio: 3 / 2; }
   }
 
   @media (width >= 60rem) {

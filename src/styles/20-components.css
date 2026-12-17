@@ -274,7 +274,8 @@
   :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div > :where([class$="actions"], [class$="action"]) { margin-block-start: var(--s5); }
   @media (width < 40rem) {
     :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) {
-      grid-template-columns: [full-start] var(--s3) [content-start] minmax(0, 1fr) [content-end] var(--s3) [full-end];
+      grid-template-columns: [full-start] var(--gutter) [content-start] minmax(0, 1fr) [content-end] var(--gutter) [full-end];
+      column-gap: 0; /* the page-head column gap squeezed the title box (to 102px of text at 200%); the box edge now sits on the page gutter */
       grid-template-rows: auto var(--s8) auto;
     }
     :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) {
@@ -548,7 +549,8 @@
     justify-items: center;
     gap: var(--s4);
     text-align: center;
-    background: var(--art-contours) center bottom / 100% auto no-repeat;
+    /* the contours stay in the bottom padding, never behind the text (DESIGN 5) */
+    background: var(--art-contours) center bottom / 100% calc(var(--section-y) + 2.5rem) no-repeat;
     border-block-start: var(--hair) solid var(--rule);
   }
   .closing > :where(h2) { max-inline-size: 20ch; font-size: var(--step-4); }
