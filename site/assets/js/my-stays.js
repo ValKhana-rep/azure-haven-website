@@ -213,12 +213,14 @@
       if (c.tagName === 'SCRIPT' || c.contains(art)) return
       hide(c)
     })
-    // Inside the ancestors of the record, hide everything that is not on the path.
+    // Inside the ancestors of the record, hide everything that is not on the path. The page head stays: it carries
+    // the front desk's phone and email, the lines a guest needs on paper. So does the cancellation footnote.
+    var keep = function (c) { return c.tagName === 'SCRIPT' || c.classList.contains('my-stays__head') || c.classList.contains('my-stays__footnote') }
     var node = art
     while (node && node !== document.body) {
       var p = node.parentNode
       if (!p || p === document.body) break
-      Array.prototype.forEach.call(p.children, function (c) { if (c !== node && c.tagName !== 'SCRIPT') hide(c) })
+      Array.prototype.forEach.call(p.children, function (c) { if (c !== node && !keep(c)) hide(c) })
       node = p
     }
     Array.prototype.forEach.call(art.querySelectorAll('.stay-record__actions'), hide)
