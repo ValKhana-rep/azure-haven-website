@@ -127,4 +127,18 @@
   :where(.site-main :is(section, article, div)) > :where(*) + :where(h3) { margin-block-start: var(--s6); }
   :where(.site-main :is(section, article, div)) > :where(h3) + :where(*) { margin-block-start: var(--s2); }
   :where(.site-main :is(section, article, div)) > :where(p, ul, ol, dl, table, div, form) + :where(p, ul, ol, dl, div, form, table) { margin-block-start: var(--s4); }
+
+  /* Reduced motion: no transitions or animations anywhere. Durations go to 1ms rather than none, so transitionend and
+     animationend still fire for scripts. Presses stop moving (no scale). Focus rings are static, so they stay visible. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 1ms !important;
+      animation-delay: 0s !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      transition-delay: 0s !important;
+      scroll-behavior: auto !important;
+    }
+    .button:active, :where(dialog form button):active { transform: none !important; }
+  }
 }
