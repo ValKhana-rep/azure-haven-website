@@ -200,3 +200,16 @@
   [data-page="stay"] .stay-close { margin-block-start: var(--section-y); }
   [data-page="stay"] .stay-close__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s6); }
 }
+
+/* paper: the Blue Mahoe band drops its dark ground (printers do not print it), so its ink turns black too */
+@layer pages {
+  @media print {
+    [data-page="stay"] .stay--blue-mahoe-house {
+      --bg: #fff; --fg: #000; --fg-2: #222; --rule: #999; --rule-strong: #000;
+      --accent: #000; --ink: #000; --paper: #fff;
+      color-scheme: light;
+      background: none;
+      color: #000;
+    }
+  }
+}

@@ -23,8 +23,14 @@
       border-color: var(--fg);
     }
     & .reserve__intro { margin-block-end: var(--s5); }
-    /* on a phone the title steps down a size so "reservation" stays whole at 200% text; hyphens: auto is only a fallback */
-    & .reserve__title { hyphens: auto; font-size: min(var(--step-5), 11.5vw); }
+    /* on a phone the title steps down a size so "reservation" stays whole at 200% text. The title is its own container,
+       so its em is the word's em: "reservation" is about 4.6em wide in the serif, and it may hyphenate only when the
+       title is narrower than that (200% text in a narrow column). Wider than that it never breaks, so no "reser-"
+       at 1440 when the word would fit whole on the next line. break-word is the last resort for a wider fallback face. */
+    & .reserve__title { hyphens: manual; overflow-wrap: break-word; container: reserve-title / inline-size; font-size: min(var(--step-5), 11.5vw); }
+    @container reserve-title (width < 4.75em) {
+      & .reserve__title-word { hyphens: auto; }
+    }
     & .reserve__currency { color: var(--fg-2); }
 
     /* the chart's note on datum: small, permanent, a short rule in front */

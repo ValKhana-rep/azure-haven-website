@@ -517,22 +517,35 @@
   }
 }
 
-/* ================================================================ print: one request on paper,
-   black on white, the reference large at the top (My stays prints one record at a time). */
+/* ================================================================ print: black on white, no chrome.
+   The record layout for My stays lives with the page (50-my-stays.css, its own @media print). */
 @media print {
   @layer chrome {
     :root { --bg: #fff; --fg: #000; --fg-2: #222; --rule: #999; --rule-strong: #000; --accent: #000; }
+    /* night-toned bands print on paper too: printers drop the dark ground, which would leave pale ink on white */
+    [data-tone="night"] { --bg: #fff; --fg: #000; --fg-2: #222; --rule: #999; --rule-strong: #000; --accent: #000; --ink: #000; --paper: #fff; color-scheme: light; background: none !important; color: #000 !important; }
     html, body { background: #fff !important; color: #000 !important; padding: 0 !important; }
-    .site-header, .site-footer, .skip-link, .reserve-bar, .wren, .wren__launcher, .concierge,
-    .my-stays__routes, .stay-record__actions, .my-stays__dialog, .my-stays__status { display: none !important; }
+    .site-header, .site-footer, .skip-link, .reserve-bar, .wren, .wren__launcher, .concierge { display: none !important; }
     .site-main > * { padding-inline: 0 !important; margin-block: 0 0 1.5rem !important; }
     .page-head { background: none !important; border: 0 !important; padding: 0 0 1rem !important; }
     a { color: #000; text-decoration: none; }
-    .stay-record { border-block-start: 2px solid #000; break-inside: avoid; }
-    .stay-record__kind { order: -1; font: 400 20pt / 1.2 var(--serif); color: #000; }
-    .stay-record__title { font-size: 16pt; }
-    .stay-record__facts dd { font-size: 12pt; }
-    .my-stays__currency, .my-stays__footnote { font-size: 9pt; }
+    /* actions on paper: an action <button> does nothing there, so it goes; a link set as a button stays as a thin
+       black outline with black text. Printers drop backgrounds, so a filled pill printed as white text on
+       white (or a solid black slab where backgrounds print). !important because page layers size buttons. */
+    button.button, .site-nav__toggle { display: none !important; }
+    .button, :where(.my-stays__cta) {
+      --btn-bg: transparent !important;
+      --btn-fg: #000 !important;
+      --btn-border: #000 !important;
+      background: none !important;
+      color: #000 !important;
+      border: 1px solid #000 !important;
+      box-shadow: none !important;
+      min-block-size: 0 !important;
+      padding: 0.2em 0.9em !important;
+      transition: none !important;
+      print-color-adjust: economy;
+    }
   }
 }
 
