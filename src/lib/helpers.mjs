@@ -59,6 +59,6 @@ const imageMeta = (file) => {
   return hit && hit.width ? hit : null
 }
 
-/** Icons are <symbol>s in site/assets/img/icons.svg, inlined once per page by the layout. */
+/** Icons are <symbol>s in site/assets/img/icons.svg. The layout inlines the sprite only on pages whose markup uses one. */
 export const icon = (id) =>
   raw(`<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-${esc(id)}"></use></svg>`)

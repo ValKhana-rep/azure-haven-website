@@ -357,7 +357,9 @@ for (const f of pageFiles) {
     const body = String(bodyOut ?? '')
     if (!body.trim()) throw new Error('body returned nothing')
 
-    const doc = layoutMod.layout(page, body, data, { icons, css: hasCss, source: where })
+    // The sprite is inlined only on pages that reference one, so a page with no icons carries no sprite bytes.
+    const usesSprite = /<use\s[^>]*href="#/.test(body)
+    const doc = layoutMod.layout(page, body, data, { icons: usesSprite ? icons : '', css: hasCss, source: where })
     built.push({ slug: page.slug, where, page, doc, body })
   } catch (e) {
     fail(where, e.stack ? e.stack.split('\n').slice(0, 4).join('\n           ') : String(e))
