@@ -1,4 +1,5 @@
 import { html, href, reserveHref } from '../lib/helpers.mjs'
+import { spot } from '../lib/chart.mjs'
 
 // Answers come from data.faq.items. Two wording fixes are applied on the way through, because the
 // reservation request is the one booking route and Wren is not the concierge (COPY.md section 11).
@@ -59,14 +60,18 @@ export default {
 
     return html`
 <section class="page-head faq-intro" aria-labelledby="faq-title">
+ <div class="page-head__text faq-intro__text">
   <h1 class="page-head__title faq-intro__title" id="faq-title">${data.faq.lead.heading}</h1>
-  <p class="page-head__lede faq-intro__lede">Before you arrive, the practical answers. Anything else, ask Wren at the bottom of every page, or the front desk, ${p.frontDesk.toLowerCase()}.</p>
+  <p class="page-head__lede faq-intro__lede">Before you arrive, the practical answers. Anything else, ask Wren at the top of every page, or the front desk, ${p.frontDesk.toLowerCase()}.</p>
   <nav class="toc faq-intro__jump" aria-label="Question groups">
     <ul class="toc__list faq-intro__jump-list">
       <li><a href="#quick-facts">Quick facts</a></li>
       ${GROUPS.map((g) => html`<li><a href="#${g.id}">${g.title}</a></li>`)}
     </ul>
   </nav>
+  <p class="page-head__hour"><time datetime="11:00">11 am</time> Check-out</p>
+ </div>
+ <div class="page-head__aside faq-intro__aside">${spot('cocoa-coffee')}</div>
 </section>
 
 <section class="faq-facts" id="quick-facts" aria-labelledby="faq-facts-title">
@@ -77,7 +82,7 @@ export default {
     <div class="faq-facts__row"><dt>Front desk</dt><dd>${p.frontDesk}</dd></div>
     <div class="faq-facts__row"><dt>${bathHouse.place}</dt><dd>${bathHouse.display}</dd></div>
     <div class="faq-facts__row"><dt>${cascade.place}</dt><dd>${cascade.display}</dd></div>
-    <div class="faq-facts__row"><dt>Cancellation</dt><dd>${p.cancellation} <a href="${href('policies')}">Read the full policy</a></dd></div>
+    <div class="faq-facts__row faq-facts__row--wide"><dt>Cancellation</dt><dd>${p.cancellation} <a href="${href('policies')}">Read the full policy</a></dd></div>
   </dl>
 </section>
 

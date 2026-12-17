@@ -12,12 +12,12 @@ const IMAGES = {
   },
   'firefly-beach-kitchen': {
     name: 'photo-05-wide',
-    sizes: '(min-width: 82.5rem) 82.5rem, 100vw',
+    sizes: '(min-width: 82.5rem) 82.5rem, (min-width: 56rem) 100vw, 160vw',
     alt: 'White sand, a palm and a thatch umbrella above a turquoise bay, with a small white sailboat pulled up on the beach.',
   },
   'the-cascade': {
     name: 'cascade-plate',
-    sizes: '(min-width: 56rem) 58vw, 100vw',
+    sizes: '(min-width: 56rem) 58vw, 115vw',
     alt: 'Seared fish on fresh greens with a dark sauce, plated close up, with a hand at the edge of the frame.',
   },
 }
@@ -68,8 +68,7 @@ export default {
     <h2 id="glance-title">Three kitchens, one day</h2>
     <p class="price-note">${data.priceNotice} Each rating belongs to its own kitchen.</p>
   </div>
-  <table class="compare dining-glance__table">
-    <caption class="visually-hidden">The three kitchens compared, in the order of the day</caption>
+  <table class="compare dining-glance__table" aria-labelledby="glance-title">
     <thead>
       <tr><th scope="col">Kitchen</th><th scope="col">Serves</th><th scope="col">Hours</th><th scope="col">Prices</th><th scope="col">Rating</th></tr>
     </thead>
