@@ -272,6 +272,7 @@ const checks = []
 const check = (name, ok) => checks.push([name, !!ok])
 
 check('at least 40 query cases', total >= 40)
+check('a first-night price question is not the cancellation answer', ['What does the first night cost?', 'How much is the first night?'].every((q) => { const r = wren.search(q); return !(r.type === 'answer' && r.entry.id === 'cancellation-policy') }))
 check('moving furniture or a shuttle leaving is not a cancellation', ['Can you bring a chair forward?', 'Can you push the chair back?', 'When does the shuttle pull out?', 'Can I move to Jamaica?'].every((q) => { const r = wren.search(q); return !(r.type === 'answer' && r.entry.id === 'cancellation-policy') }))
 check('small talk is not an answer', wren.search('hello').type === 'hello' && wren.search('thank you').type === 'thanks')
 check('empty and too-long input are handled', wren.search('   ').type === 'empty' && wren.search('x'.repeat(501)).type === 'toolong')
