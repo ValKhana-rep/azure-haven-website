@@ -81,6 +81,8 @@ const cases = [
   ['are prices in U.S. dollars?', 'currency'],
   ['are your prices in dollars', 'currency'],
   ['are the prices in Jamaican money or US$', 'currency'],
+  ['Are the prices in Jamaican dollars?', 'currency'],
+  ['is that Jamaican currency', 'currency'],
   ['do you have a room under $500', 'stay'],
   ['is the Driftwood Studio $420 a night', 'driftwood-studio'],
   ['how much is the sound bath in USD', 'sunrise-sound-bath'],

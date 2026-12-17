@@ -73,6 +73,7 @@
     [/\bwhat to (wear|pack|bring)\b/g, ' pack '],
     [/\bnothing to do\b/g, ' activity '],
     [/\bu\.?s\.? dollars?\b/g, ' usd '],
+    [/\bjamaican (dollars?|money|currency)\b/g, ' jmd '],
     [/\bj\$/g, ' jmd '],
     [/(\bu\.?s\.?\s?)?\$/g, ' usd '],
     [/\bsun[\s-]?screen\b/g, ' sunscreen '],

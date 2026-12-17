@@ -1,6 +1,6 @@
 # Azure Haven: copy deck
 
-Status: line-edited for build, 2026-12-16. Sentence case throughout. Currency is US dollars (USD), decided by the owner on 2026-12-17. Numbers are exactly as on the original and never converted. Write prices as "US$1,240". Every page that shows a price carries the line: Prices are in US dollars (USD). Never print a bare "$" or "USD".
+Status: line-edited for build, 2026-12-16. Sentence case throughout. Currency is US dollars (USD), decided by the owner on 2026-12-17. Numbers are exactly as on the original and never converted. Write prices as "US$1,240". Every page that shows a price carries the line: Prices are in US dollars (USD). Never print a bare "$" price or "USD" before an amount; the notice above is the one place "USD" appears.
 
 Source marks. Lines that state a fact end with an HTML comment naming the source.
 
