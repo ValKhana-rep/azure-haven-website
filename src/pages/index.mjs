@@ -12,8 +12,14 @@ const PAGE_FOR_HASH = {
   '#faq': 'faq',
   '#contact': 'contact',
   '#reserve': 'reserve',
+  // The Cascade's own entry on the dining page (its id there is outlet-the-cascade).
+  '#outlet-the-cascade': 'dining.html#outlet-the-cascade',
 }
-const pageLink = (hash) => (PAGE_FOR_HASH[hash] ? href(PAGE_FOR_HASH[hash]) : hash)
+const pageLink = (hash) => {
+  const target = PAGE_FOR_HASH[hash]
+  if (!target) return hash
+  return target.includes('.html') ? target : href(target)
+}
 
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 const word = (n) => WORDS[n] ?? String(n)
@@ -31,7 +37,7 @@ const timeline = (data) => html`
 const stays = (data) => html`
   <section class="stays" id="stays" aria-labelledby="stays-heading">
     <h2 id="stays-heading" class="stays__heading">Rooms and suites for the way you travel</h2>
-    <p class="stays__intro">Couples, families, solo travellers and small teams: four shapes of quiet, all with the sea in earshot.</p>
+    <p class="stays__intro">Four stays for couples, families, solo travellers and small teams, all with the sea in earshot.</p>
     <table class="compare stays__table">
       <caption class="stays__caption">The ${word(data.stays.length)} stays compared, smallest to largest</caption>
       <thead>
@@ -153,7 +159,7 @@ const gettingHere = (data) => {
         <div><dt>Check-out</dt><dd>By ${data.policies.checkOut}</dd></div>
         <div><dt>Front desk</dt><dd>${c.frontDesk}, <a href="${c.phoneHref}">${c.phone}</a></dd></div>
       </dl>
-      <p class="arrive__more"><a class="link" href="${href('contact')}">Contact and directions</a></p>
+      <p class="arrive__more"><a class="link" href="${href('contact')}">Contact</a></p>
     </div>
   </section>`
 }
@@ -176,7 +182,7 @@ export default {
   scripts: ['day.js'],
   title: 'Azure Haven — Coastal Wellness Retreat, Jamaica',
   description:
-    "A boutique coastal hotel and wellness retreat in Negril, Jamaica. Holiday packages, oceanfront suites, the Bath House spa and dining on the water's edge.",
+    "A boutique coastal hotel and wellness retreat in Negril, Jamaica. Holiday packages, oceanfront suites, the Bath House spa and dining on the water’s edge.",
   body: (data) => html`
   <section class="hero" id="top" aria-labelledby="hero-heading">
     <figure class="hero__photo">${img('photo-01', { alt: 'Pastel sunrise over a turquoise shoreline.', eager: true, sizes: '(max-width: 40rem) 190vw, (max-width: 64rem) 150vw, 100vw' })}</figure>

@@ -436,6 +436,9 @@ function imgAltProblems(alt, src, hidden) {
 // a sentence is a cancellation *statement* when it mentions cancel- and talks terms; topic lists and
 // "nothing is cancelled" notices are not statements
 const POLICY_WORDS = /\b(free|fee|charge[sd]?|refund\w*|retain\w*|(?:\w+\s+)days|first night|arrival|flexible|anytime|any time|penalt\w*|deadline|notice|policy applies|no[- ]charge)\b/i
+// A scope note says where the rule does not reach (the shared sentence policies.cancellationScopeNote). It is not a
+// restatement of the rule, so it is not checked as one.
+const SCOPE_NOTE = /\bapplies to stays\b/i
 const CANCEL_PARTS = [
   [/\bfree\b/i, '"free"'],
   [/\b(seven|7)[\s-]*days?\b/i, '"seven days"'],
@@ -476,7 +479,7 @@ function checkPage(file) {
 
   // cancellation
   for (const l of a.cl) {
-    if (!l.text.split(/(?<=[.!?;])\s+/).some((sn) => /cancel/i.test(sn) && POLICY_WORDS.test(sn))) continue
+    if (!l.text.split(/(?<=[.!?;])\s+/).some((sn) => /cancel/i.test(sn) && POLICY_WORDS.test(sn) && !SCOPE_NOTE.test(sn))) continue
     // split into sentences only when the line holds more than one statement about cancelling
     const missing = CANCEL_PARTS.filter(([re]) => !re.test(l.text)).map(([, n]) => n)
     if (missing.length) add('cancellation', file, lineOf(l.pos), `incomplete cancellation statement (missing ${missing.join(', ')}): "${l.text.slice(0, 140)}"`)

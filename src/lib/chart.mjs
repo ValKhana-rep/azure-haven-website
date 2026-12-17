@@ -395,7 +395,7 @@ export function dayCurve(dayTimeline, { linkHref = (h) => h, headingLevel = 3, i
   </div>`)
   return html`<div class="daychart" id="${id}-chart" data-daychart data-tone="${toneFor(entries[0].sortMinutes)}">
   ${plate}
-  <p class="daychart__key" data-daychart-key hidden>The line follows the light through one day, from first light to night. It is a picture of the day, not a forecast.</p>
+  <p class="daychart__key" data-daychart-key hidden>The line runs through one day in order, from first light to night.</p>
   <ol class="daychart__list">
     ${entries.map((e, i) => {
       const dt = clock(e)

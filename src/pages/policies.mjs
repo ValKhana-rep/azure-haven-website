@@ -11,29 +11,29 @@ export default {
   slug: 'policies',
   title: 'Policies',
   description:
-    'Cancellation, check-in and check-out, transfers, children, what this website stores, and accessibility at Azure Haven. Only what is published.',
+    'Cancellation, check-in and check-out, transfers, children, what this website stores, and accessibility at Azure Haven.',
   body: (data) => {
     const p = data.policies
     const c = data.contact
-    const unpublished = [
-      'Taxes and service charge',
+    // Things we have not written down yet. Each is a question for the front desk, not a rule.
+    const notYetWritten = [
+      'Taxes and service charges',
       'Deposits and payment methods',
-      'Cancellation for treatments, tables and experiences',
       'Pets',
-      'Children: minimum ages and extra-bed terms',
+      'Minimum ages for children, and extra-bed terms',
       'ID and documents at check-in',
     ]
     return html`
 <header class="page-head policies-head">
-  <h1 class="page-head__title" id="policies-title">Policies, in full</h1>
-  <p class="page-head__lede">What the Haven has published, stated once. Anything not listed here, ask the front desk: ${c.frontDesk.toLowerCase()}.</p>
+  <h1 class="page-head__title" id="policies-title">Policies</h1>
+  <p class="page-head__lede">Our policies, stated once. For anything not on this page, ask the front desk. It is ${c.frontDesk.toLowerCase()}.</p>
   <nav class="toc policies-nav" aria-label="On this page">
     <ul class="toc__list policies-nav__list">
       <li><a href="#cancellation">Cancellation</a></li>
       <li><a href="#arrival">Arrival and departure</a></li>
       <li><a href="#privacy">Privacy on this website</a></li>
       <li><a href="#accessibility">Accessibility</a></li>
-      <li><a href="#ask-the-front-desk">Not yet published</a></li>
+      <li><a href="#ask-the-front-desk">Ask the front desk</a></li>
     </ul>
   </nav>
 </header>
@@ -41,7 +41,7 @@ export default {
 <section class="policy" id="cancellation" aria-labelledby="cancellation-title">
   <h2 id="cancellation-title">Cancellation</h2>
   <p class="policy__rule">${p.cancellation}</p>
-  <p>This is the published policy for stays and packages. The Haven has not said whether it also covers spa treatments, tables or experiences, so for those, ask the front desk before you rely on it.</p>
+  <p>${p.cancellationScopeNote}</p>
   <p><a href="${href('contact')}">Ask the front desk</a></p>
 </section>
 
@@ -67,26 +67,26 @@ export default {
   <p>${p.packagesPeriod} ${p.packagesRates} ${p.packagesInclude}</p>
 
   <h3>How to reserve</h3>
-  <p>There is one route: the reservation request, for stays, packages, treatments, tables and experiences alike. We ask for a name, an email and a phone number, and nothing more. This site has no booking system yet: a request is saved only in your browser and nothing is sent to the hotel, so follow it up by email or phone.</p>
+  <p>There is one route: the reservation request, for stays, packages, treatments, tables and experiences alike. We ask for a name, an email and a phone number, and nothing more. We do not have a booking system on this website yet. A request is saved only in your browser and nothing is sent to us, so follow it up by email or phone.</p>
   <p><a href="${reserveHref()}">Request a reservation</a></p>
 </section>
 
 <section class="policy" id="privacy" aria-labelledby="privacy-title">
   <h2 id="privacy-title">Privacy on this website</h2>
-  <p>The hotel has not published a privacy policy. What follows describes only how this website behaves.</p>
+  <p>We have not written a privacy policy for this website yet. We will share how we handle your details on request, so ask the front desk. Until then, this is how the website behaves.</p>
   <ul class="policy__list">
-    <li>A reservation request, and any draft you have not finished, is saved in this browser on this device. Nothing is sent to the hotel.</li>
+    <li>A reservation request, and any draft you have not finished, is saved in this browser on this device. Nothing is sent to us.</li>
     <li>The request asks for ${p.reservation.requestFields.map((f) => f.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}, and nothing more.</li>
-    <li>You can see, and withdraw, what is saved on <a href="${href('my-stays')}">My stays</a>. Clearing this browser's site data removes it as well.</li>
+    <li>You can see, withdraw and delete what is saved on <a href="${href('my-stays')}">My stays</a>. Clearing this browser’s site data removes it as well.</li>
     <li>The contact form opens your own email app with the message ready to send. It is not sent until you send it, from your account, to <a href="${c.emailHref}">${c.email}</a>.</li>
-    <li>Because nothing is stored on a server, a different browser or device will not show your requests.</li>
+    <li>Nothing is stored on a server, so a different browser or device will not show your requests.</li>
   </ul>
-  <p>Because nothing is sent, a saved request is not yet a booking. To reach the hotel, phone <a href="${c.phoneHref}">${c.phone}</a>, or email <a href="${c.emailHref}">${c.email}</a>.</p>
+  <p>A saved request is not yet a booking. To reach us, phone <a href="${c.phoneHref}">${c.phone}</a>, or email <a href="${c.emailHref}">${c.email}</a>.</p>
 </section>
 
 <section class="policy" id="accessibility" aria-labelledby="accessibility-title">
   <h2 id="accessibility-title">Accessibility</h2>
-  <p>The hotel has not published an accessibility statement for the property. For access needs at the Haven itself, such as step-free routes, bathrooms or mobility help, ask the front desk before you arrive.</p>
+  <p>We do not have a written accessibility statement for the property yet. For step-free routes, bathrooms or mobility help at the Haven, ask the front desk before you arrive.</p>
   <h3>This website</h3>
   <p>We aim for this website to meet WCAG 2.2 level AA. These are aims, to be confirmed by testing, not a claim of conformance. What we are working to do:</p>
   <ul class="policy__list">
@@ -100,12 +100,12 @@ export default {
 </section>
 
 <section class="policy policy--open" id="ask-the-front-desk" aria-labelledby="open-title">
-  <h2 id="open-title">Not yet published: ask the front desk</h2>
-  <p>The Haven has not published these. We would rather say so than guess.</p>
+  <h2 id="open-title">Ask the front desk</h2>
+  <p>These are not in our policies yet. Please ask the front desk before you rely on any of them:</p>
   <ul class="policy__list">
-    ${unpublished.map((u) => html`<li>${u}</li>`)}
+    ${notYetWritten.map((u) => html`<li>${u}</li>`)}
   </ul>
-  <p>${data.priceNotice} Whether a price includes taxes and fees is not published; it is the first question for the front desk.</p>
+  <p>${data.priceNotice} Ask whether a price includes taxes and fees.</p>
   <p>The front desk is ${c.frontDesk.toLowerCase()}: <a href="${c.phoneHref}">${c.phone}</a> or <a href="${c.emailHref}">${c.email}</a>.</p>
 </section>`
   },

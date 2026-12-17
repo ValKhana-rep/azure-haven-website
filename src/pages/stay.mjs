@@ -18,7 +18,7 @@ const guests = (n) => `${n} ${n === 1 ? 'guest' : 'guests'}`
 // Alt text describes what each photo actually shows (BRIEF photo table), not what we wish it showed.
 const PHOTO = {
   // the quiet one: a tall crop beside a narrow column of text
-  'driftwood-studio': { name: 'photo-11-portrait', alt: 'A classic room with a sofa and a writing desk by the window.', sizes: '(min-width: 60rem) 48vw, 100vw' },
+  'driftwood-studio': { name: 'photo-11-portrait', alt: 'A room with a sofa, a table lamp and a bed.', sizes: '(min-width: 60rem) 48vw, 100vw' },
   // the widest picture on the page, edge to edge
   'sea-grape-suite': { name: 'photo-10', alt: 'A white bed on a timber floor, with sun coming through open doors.', sizes: '100vw' },
   // runs off the right edge of a warm band
@@ -84,7 +84,7 @@ export default {
     return html`<header class="page-head stay-head">
   <div class="page-head__text">
   <h1 class="page-head__title">Rooms and suites for the way you travel</h1>
-  <p class="page-head__lede">Couples, families, solo travellers and small teams: four shapes of quiet, all with the sea in earshot.</p>
+  <p class="page-head__lede">Four stays for couples, families, solo travellers and small teams, all with the sea in earshot.</p>
   ${total ? html`<p class="page-head__note">${total.value === '31' ? 'Thirty-one' : total.value} ${total.label.toLowerCase()} across the Haven, in the four kinds below. Ask the front desk what is free for your dates.</p>` : ''}
   </div>
   <div class="page-head__aside stay-head__aside">${spot('sea-grape')}</div>
@@ -117,7 +117,7 @@ export default {
       </tbody>
     </table>
   </div>
-  <p class="price-note stay-compare__note">${data.priceNotice} Prices are per night, as published. Taxes and fees are not published; ask the front desk.</p>`
+  <p class="price-note stay-compare__note">${data.priceNotice} Prices are per night. Ask the front desk about taxes and fees.</p>`
   : html`<p class="empty">No stays are listed right now. Ask the front desk on <a href="${data.contact?.phoneHref}">${data.contact?.phone}</a>.</p>`}
 </section>
 
@@ -141,10 +141,10 @@ export default {
 
 <section class="closing stay-close" aria-labelledby="stay-close-h">
   <h2 class="stay-close__title" id="stay-close-h">Not sure which one?</h2>
-  <p class="stay-close__text">Tell us who is coming and when, on a reservation request. We ask for a name, an email and a phone number, and nothing more. The request is saved in this browser; nothing is sent to the hotel until you write to us.</p>
+  <p class="stay-close__text">Tell the front desk who is coming and when, and ask which suite or villa suits you.</p>
   <p class="stay-close__actions">
-    <a class="button button--primary" href="${reserveHref()}">Request a reservation</a>
-    <a class="link" href="${href('contact')}">Ask the front desk</a>
+    <a class="button button--primary" href="${href('contact')}#message">Message the front desk</a>
+    <a class="link" href="${reserveHref()}">Request a reservation</a>
   </p>
 </section>`
   },

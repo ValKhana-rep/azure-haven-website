@@ -83,7 +83,7 @@ export default {
     </div>
     <div class="contact-form__send">
       <button class="button button--primary contact-form__submit" type="submit">${c.formSubmitLabel}</button>
-      <p class="contact-form__note">All three fields are needed. Your email app opens; nothing leaves this page until you send it there.</p>
+      <p class="contact-form__note">Name, email and message are required. Your email app opens; nothing leaves this page until you send it there.</p>
     </div>
     <p class="contact-form__status" id="cf-status" role="status"></p>
   </form>
@@ -95,7 +95,7 @@ export default {
     <h2 class="contact-events__title" id="events-title">Weddings, boardroom days and events at ${house.name}</h2>
     <p>${house.description}</p>
     <p>Write to <a href="mailto:${c.eventsEmail}">${c.eventsEmail}</a>${eventsPack.replace(/^Write to\s*/, '').replace(/^and/, ' and')}</p>
-    <p>${house.name} is also a private residence to stay in, sleeping up to ${house.guests}, from ${price(house.price)} ${house.priceUnit}. Event prices are not published, so ask in your message. ${data.priceNotice}</p>
+    <p>${house.name} is also a private residence to stay in, sleeping up to ${house.guests}, from ${price(house.price)} ${house.priceUnit}. We do not publish event prices, so ask for one in your message. ${data.priceNotice}</p>
     <p><a href="${href('stay', 'blue-mahoe-house')}">See ${house.name}</a></p>
   </div>
   <dl class="contact-events__facts">
@@ -109,7 +109,7 @@ export default {
     <h2 class="contact-find__title" id="find-title">Find us</h2>
     <address class="contact-find__address">${c.address}</address>
     <p><a href="${mapHref(c.address)}">Open the address on a map</a> (your maps app or browser).</p>
-    <p>${toFrontDesk(transfers.answer.replace(/^Yes\. /, ''))} No step-by-step directions are published.</p>
+    <p>${toFrontDesk(transfers.answer.replace(/^Yes\. /, ''))} For step-by-step directions, ask the front desk when you call.</p>
     <dl class="facts contact-find__times">
       <div><dt>Check-in</dt><dd>From ${data.policies.checkIn}</dd></div>
       <div><dt>Check-out</dt><dd>By ${data.policies.checkOut}</dd></div>
@@ -122,7 +122,7 @@ export default {
       <thead><tr><th scope="col">Place</th><th scope="col">Hours</th></tr></thead>
       <tbody>
         ${data.hours.map((h) => html`<tr><th scope="row">${h.place}</th><td>${h.display}</td></tr>`)}
-        ${unpublished.map((o) => html`<tr><th scope="row">${o.name}</th><td>${o.meal}; hours not published, ask the front desk</td></tr>`)}
+        ${unpublished.map((o) => html`<tr><th scope="row">${o.name}</th><td>${o.meal}. Ask the front desk for the hours.</td></tr>`)}
       </tbody>
     </table>
   </div>

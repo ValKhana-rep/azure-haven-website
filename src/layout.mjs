@@ -82,7 +82,7 @@ function footer(page, data) {
             ${link('spa', 'The Bath House')}
             ${link('dining', 'Dining')}
             ${link('experiences', 'Experiences')}
-            ${link('contact', 'Contact and directions')}
+            ${link('contact', 'Contact')}
           </ul>
         </nav>
         <div class="site-footer__group site-footer__find">
