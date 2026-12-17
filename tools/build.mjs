@@ -198,7 +198,18 @@ out.push(`  built ${ok.length}: ${ok.map((b) => `${b.slug}.html`).join(', ') || 
 if (missing.length) out.push(`  MISSING ${missing.length}: ${missing.map((s) => `${rel(PAGES_DIR)}/${s}.mjs`).join(', ')}`)
 for (const e of errors) out.push(`  FAILED  ${e.where}\n           ${e.message}`)
 for (const w of warnings) out.push(`  warn    ${w.where}: ${w.message}`)
-out.push(errors.length ? `RESULT  ${errors.length} page(s) failed; the others were written.` : 'RESULT  ok')
+// --strict also fails on missing pages and on warnings; say so on the RESULT line, not just in the exit code.
+const strictReasons = STRICT
+  ? [missing.length && `${missing.length} missing page(s)`, warnings.length && `${warnings.length} warning(s)`].filter(Boolean)
+  : []
+if (errors.length) {
+  const strictNote = strictReasons.length ? ` --strict also failed: ${strictReasons.join(', ')}.` : ''
+  out.push(`RESULT  ${errors.length} page(s) failed; the others were written.${strictNote}`)
+} else if (strictReasons.length) {
+  out.push(`RESULT  FAILED in --strict mode: ${strictReasons.join(' and ')}. Pages were written; fix these, or run without --strict.`)
+} else {
+  out.push('RESULT  ok')
+}
 console.log(out.join('\n'))
 
-process.exitCode = errors.length || (STRICT && (missing.length || warnings.length)) ? 1 : 0
+process.exitCode = errors.length || strictReasons.length ? 1 : 0
