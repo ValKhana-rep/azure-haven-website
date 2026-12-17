@@ -2526,7 +2526,7 @@
        (contours and hatching finer). The tint and the hatch colours are tokens. */
     & .experience__media--scene { display: grid; place-items: center; margin: 0; aspect-ratio: auto; overflow: visible; }
     & .experience__scene, & .experience__falls { --spot: 100%; max-inline-size: 19rem; max-block-size: 19rem; color: var(--sea-blue); }
-    & .experience__media--scene .spot { stroke-width: 1.25px; }
+    & .experience__media--scene .spot { stroke-width: 1.5px; }
     & .experience__media--scene .spot * { vector-effect: non-scaling-stroke; }
     & .experience__media--scene .sc-tint { fill: var(--shoal); }
     & .experience__media--scene .sc-knock { fill: var(--paper); }
