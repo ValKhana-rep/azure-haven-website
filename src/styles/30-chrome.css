@@ -3,18 +3,24 @@
 @layer chrome {
 
   /* ================================================================ header */
+  /* Fixed, not sticky. A sticky header sits in the page's flow at the top of the document, so focusing its Menu or
+     Wren button from further down scrolled the page back to the top, even though the header was in view. A fixed
+     header is never scrolled to. The space it covers is body padding: chrome.js keeps --header-bottom equal to the
+     header's height (its ResizeObserver), so the content starts where it did with a sticky header. */
   .site-header {
-    position: sticky;
+    position: fixed;
     inset-block-start: 0;
+    inset-inline: 0;
     z-index: var(--z-header);
     /* solid, no backdrop-filter: a filter would trap the fixed menu panel inside the header */
     background: var(--paper);
     border-block-end: var(--hair) solid transparent;
     transition: border-color 200ms ease;
   }
-  /* JS off (data-js absent, including after the load fallback in layout.mjs): the header is static. At 200% text
-     the no-JS header is taller than a phone screen, and a sticky one would cover the whole page. */
+  /* JS off (data-js absent, including after the load fallback in layout.mjs): the header is static and in the flow.
+     At 200% text the no-JS header is taller than a phone screen, and a fixed one would cover the whole page. */
   html:not([data-js]) .site-header { position: static; }
+  html[data-js] body { padding-block-start: var(--header-bottom, var(--header-h)); }
   .site-header[data-scrolled="true"] { border-block-end-color: var(--rule); }
   .site-header__inner {
     display: flex;

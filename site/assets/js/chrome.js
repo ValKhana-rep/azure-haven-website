@@ -19,7 +19,8 @@
  * State attributes set on <html>: data-js (always), data-menu-open (while the menu is open),
  * data-scroll-locked (while the page is locked), and --ah-scrollbar (px width of the scrollbar gutter) plus
  * --reserve-bar-h (px height of the visible Reserve bar, 0 otherwise) so the skin can pad the footer.
- * --header-bottom (px bottom edge of the header, kept current by a ResizeObserver) is where the open menu panel starts.
+ * --header-bottom (px bottom edge of the header, kept current by a ResizeObserver) is where the open menu panel starts,
+ * and the page's top padding: the header is fixed (30-chrome.css), so the page starts below this much space.
  */
 (function () {
   'use strict';
@@ -113,36 +114,43 @@
     apply();
   }
 
-  /* ---------- scroll lock without layout shift ---------- */
-  var lock = { on: false, y: 0, prev: null };
+  /* ---------- scroll lock without layout shift or jump ---------- */
+  // CSS does the locking: html[data-scroll-locked] (10-base.css) is overflow hidden, scrollbar-gutter stable and
+  // overflow-anchor none. JS saves scrollY on lock and puts it back on unlock, because two things move it while
+  // the menu is open: the header shrinks (which moves the content below it), and focus() on a panel link scrolls
+  // the page (smooth under html:focus-within). restoreScroll() always uses behavior 'instant' for that reason.
+  var lock = { on: false, y: 0, paddingRight: null };
+  function pageY() {
+    return window.pageYOffset || root.scrollTop || 0;
+  }
   function lockScroll() {
     if (lock.on) return;
     var gutter = Math.max(0, window.innerWidth - root.clientWidth);
     lock.on = true;
-    lock.prev = {
-      overflow: root.style.overflow,
-      paddingRight: root.style.paddingRight,
-      gutter: root.style.scrollbarGutter
-    };
+    lock.y = pageY();
+    lock.paddingRight = root.style.paddingRight;
     root.style.setProperty('--ah-scrollbar', gutter + 'px');
-    root.setAttribute('data-scroll-locked', '');
-    // Keep the gutter where the scrollbar was so nothing moves. scrollbar-gutter where supported,
-    // padding-right otherwise (padding on <html> shifts fixed children less than a wider body would).
-    if (window.CSS && CSS.supports && CSS.supports('scrollbar-gutter', 'stable')) {
-      root.style.scrollbarGutter = 'stable';
-    } else if (gutter) {
+    // Browsers without scrollbar-gutter keep the scrollbar's width as padding instead.
+    if (gutter && !(window.CSS && CSS.supports && CSS.supports('scrollbar-gutter', 'stable'))) {
       root.style.paddingRight = gutter + 'px';
     }
-    root.style.overflow = 'hidden';
+    root.setAttribute('data-scroll-locked', '');
   }
-  function unlockScroll() {
+  function restoreScroll() {
+    if (Math.abs(pageY() - lock.y) >= 0.5) window.scrollTo({ top: lock.y, behavior: 'instant' });
+  }
+  function unlockScroll(restore) {
     if (!lock.on) return;
     lock.on = false;
-    root.style.overflow = lock.prev.overflow;
-    root.style.paddingRight = lock.prev.paddingRight;
-    root.style.scrollbarGutter = lock.prev.gutter;
+    root.style.paddingRight = lock.paddingRight;
     root.removeAttribute('data-scroll-locked');
     root.style.removeProperty('--ah-scrollbar');
+    // Unlocking turns scroll anchoring back on, and its next layout can move the page. Flush that layout now and put
+    // the position back after it.
+    if (restore) {
+      void root.offsetHeight;
+      restoreScroll();
+    }
   }
 
   /* ---------- mobile menu ---------- */
@@ -209,20 +217,33 @@
       lockScroll();
       root.setAttribute('data-menu-open', '');
       syncHeaderBottom();
+      // The header shrinks as the menu opens (and scroll anchoring would move the page with it): put the page back.
+      restoreScroll();
+      // The panel is fixed, so focusing its first link scrolls only the panel (to show the link in full), not the page.
       var first = focusables(panel)[0];
       if (first) first.focus();
       if (menuApi.onChange) menuApi.onChange(true);
     }
 
-    function closeMenu(returnFocus) {
+    // restore: put the page back where it was when the menu opened. false when the link leads to another page.
+    function closeMenu(returnFocus, restore) {
       if (!open) return;
       open = false;
       releaseBackground();
-      unlockScroll();
       root.removeAttribute('data-menu-open');
       render();
-      if (returnFocus) toggle.focus();
+      // The header grows back here, and the body padding follows --header-bottom. Sync it now (the ResizeObserver
+      // would catch up a frame later, after the position was restored), so the restore sees the final layout.
+      syncHeaderBottom();
+      unlockScroll(restore !== false);
+      if (returnFocus) toggle.focus({ preventScroll: true });
       if (menuApi.onChange) menuApi.onChange(false);
+    }
+
+    // True when a link leads to another page (or a different query), so the reader is leaving this page.
+    function leavesPage(a) {
+      var url = new URL(a.href, location.href);
+      return url.origin !== location.origin || url.pathname !== location.pathname || url.search !== location.search;
     }
 
     menuApi.isOpen = function () { return open; };
@@ -263,8 +284,9 @@
       if (!(t instanceof Element)) return;
       if (!header.contains(t)) {
         closeMenu(false);
-      } else if (t.closest('a[href]') && panel.contains(t)) {
-        closeMenu(false);
+      } else {
+        var link = t.closest('a[href]');
+        if (link && panel.contains(t)) closeMenu(false, !leavesPage(link));
       }
     });
 
@@ -277,7 +299,7 @@
 
     // Back/forward cache can restore the page with the menu open.
     window.addEventListener('pageshow', function (e) {
-      if (e.persisted && open) closeMenu(false);
+      if (e.persisted && open) closeMenu(false, false);
     });
 
     render();

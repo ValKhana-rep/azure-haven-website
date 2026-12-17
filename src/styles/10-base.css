@@ -13,7 +13,9 @@
   @media (prefers-reduced-motion: no-preference) {
     html:focus-within { scroll-behavior: smooth; }
   }
-  html[data-scroll-locked] { overflow: hidden; }
+  /* Menu open: the page stays put underneath. The gutter keeps the scrollbar's width so nothing moves sideways, and
+     overflow-anchor stops the browser moving the page while the header shrinks (chrome.js restores scrollY itself). */
+  html[data-scroll-locked] { overflow: hidden; scrollbar-gutter: stable; overflow-anchor: none; }
 
   body {
     margin: 0;
