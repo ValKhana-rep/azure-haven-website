@@ -55,9 +55,10 @@
     'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), ' +
     'textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
+  // Only elements a person can reach: not hidden, not inert, rendered, and not visibility:hidden (which keeps its box).
   function focusables(scope) {
     return Array.prototype.filter.call(scope.querySelectorAll(FOCUSABLE), function (el) {
-      return !el.closest('[hidden], [inert]') && el.getClientRects().length > 0;
+      return !el.closest('[hidden], [inert]') && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
     });
   }
   AH.focusables = focusables;
@@ -145,6 +146,7 @@
 
   /* ---------- mobile menu ---------- */
   var menuApi = { isOpen: function () { return false; } };
+  AH.menu = menuApi;
 
   function initMenu() {
     var toggle = doc.querySelector('[data-menu-toggle]');
@@ -190,6 +192,8 @@
 
     function openMenu() {
       if (open || !mq.matches) return;
+      // Wren is a dialog, not a second menu: close it first, and let the menu take focus without Wren handing it back to its launcher.
+      if (AH.concierge && AH.concierge.close) AH.concierge.close({ restoreFocus: false });
       open = true;
       render();
       inertBackground();
@@ -267,6 +271,8 @@
     });
 
     render();
+    // Only now is the menu wired. Until this is set, the inline script in <head> treats the enhancement as unconfirmed.
+    root.setAttribute('data-menu-ready', '');
   }
 
   /* ---------- phone Reserve bar ---------- */

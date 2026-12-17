@@ -90,6 +90,8 @@
     function select(i, focus) {
       if (i < 0 || i >= hours.length || i === cur) { if (focus && buttons[i]) buttons[i].focus(); return }
       var first = cur < 0
+      // Earlier/Later moves into the newly open panel, and moving a node drops focus. Remember which control had it.
+      var stepFocus = step.contains(document.activeElement) ? document.activeElement.getAttribute('data-step') : null
       cur = i
       hours.forEach(function (li, k) {
         var on = k === i
@@ -108,7 +110,13 @@
       hours[i].querySelector('.daychart__text').appendChild(step)
       prev.disabled = i === 0
       next.disabled = i === hours.length - 1
-      if (focus) buttons[i].focus()
+      if (stepFocus !== null) {
+        // Keep focus on the same control; if it is now disabled (first or last hour), use the other one, else the hour's tab.
+        var same = stepFocus === '-1' ? prev : next, other = stepFocus === '-1' ? next : prev
+        if (!same.disabled) same.focus()
+        else if (!other.disabled) other.focus()
+        else buttons[i].focus()
+      } else if (focus) buttons[i].focus()
     }
     function onKey(e) {
       var n = null

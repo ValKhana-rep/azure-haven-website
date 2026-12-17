@@ -125,7 +125,16 @@ export function layout(page, body, data, { icons = '', css = true, publicData = 
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <script>document.documentElement.setAttribute('data-js', '')</script>
+    <meta name="text-scale" content="scale">
+    <script>
+      // The early marker stops the no-JS to JS layout jump. chrome.js sets data-menu-ready once the menu is wired;
+      // if that has not happened by the load event (script blocked, failed or threw), the marker goes and the plain nav returns.
+      (function () {
+        var r = document.documentElement;
+        r.setAttribute('data-js', '');
+        window.addEventListener('load', function () { if (!r.hasAttribute('data-menu-ready')) r.removeAttribute('data-js'); });
+      })();
+    </script>
     ${head.html}
     <link rel="icon" href="assets/img/favicon.ico" sizes="any">
     <link rel="icon" href="assets/img/favicon-32.png" type="image/png" sizes="32x32">

@@ -7,6 +7,10 @@
     position: sticky;
     inset-block-start: 0;
     z-index: var(--z-header);
+    /* JS off (data-js absent, including after the load fallback in layout.mjs): the header is static. At 200% text
+       the no-JS header is taller than a phone screen, and a sticky one would cover the whole page. */
+  }
+  html:not([data-js]) .site-header { position: static; }
     /* solid, no backdrop-filter: a filter would trap the fixed menu panel inside the header */
     background: var(--paper);
     border-block-end: var(--hair) solid transparent;
@@ -112,7 +116,11 @@
     html[data-js] .site-nav__toggle[aria-expanded="true"]::before {
       background: linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat;
     }
-    html[data-js] .site-nav__list {
+    /* the panel is hidden unless it is explicitly open. If chrome.js never confirms the menu, the layout.mjs fallback
+       removes data-js and the plain nav comes back; until then a hidden panel never covers the page. */
+    html[data-js] .site-nav__list { display: none; }
+    html[data-js] .site-nav__list[data-state="open"] {
+      display: flex;
       position: fixed;
       inset: var(--header-h) 0 0;
       z-index: var(--z-menu);
@@ -337,7 +345,9 @@
     border: 1.5px solid currentColor;
   }
   .wren__launcher:hover { background: var(--shoal-2); }
-  html[data-menu-open] .wren__launcher { visibility: hidden; }
+  /* while the menu is open the launcher leaves the layout: visibility:hidden kept its box, so it still took header
+     room (the Menu button overlapped the wordmark at 360 with a scrollbar gutter) and it stayed in the tab order. */
+  html[data-menu-open] .wren__launcher { display: none; }
   .wren__launcher[aria-expanded="true"] { background: var(--sea-blue); color: var(--paper); }
   .wren {
     --bg: var(--paper);
