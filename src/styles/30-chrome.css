@@ -482,7 +482,8 @@
     font-weight: 500;
     text-align: start;
   }
-  .wren__chip:hover { background: var(--shoal-2); }
+  .wren__chip:hover:not(:disabled) { background: var(--shoal-2); }
+  .wren__chip:disabled { opacity: 0.45; cursor: default; }
   .wren__form {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

@@ -64,7 +64,7 @@
   [data-page="stay"] .stay__detail > * + * { margin-block-start: var(--s4); }
   [data-page="stay"] .stay__detail > .stay__action { margin-block-start: var(--s6); }
   [data-page="stay"] .stay__for { font: 500 var(--step--1) / 1.35 var(--sans); color: var(--fg-2); }
-  [data-page="stay"] .stay__name { font-size: var(--step-3); font-weight: 300; }
+  [data-page="stay"] .stay__name { font-size: min(var(--step-3), var(--fit-h2-bleed)); font-weight: 300; }
   [data-page="stay"] .stay__description { max-inline-size: 32em; }
   [data-page="stay"] .stay__facts { grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; gap: 0 var(--s6); }
   [data-page="stay"] .stay__fact--price dd { font-size: var(--step-2); }
@@ -121,7 +121,7 @@
       margin-block-start: var(--s7);
     }
     [data-page="stay"] .stay--sea-grape-suite > .stay__body > * + * { margin-block-start: 0; }
-    [data-page="stay"] .stay--sea-grape-suite .stay__name { font-size: var(--step-4); }
+    [data-page="stay"] .stay--sea-grape-suite .stay__name { font-size: min(var(--step-4), var(--fit-h2-bleed)); }
     [data-page="stay"] .stay--sea-grape-suite .stay__description { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 28em; }
 
     /* Mango Walk: a warm band at the page's hour; the photograph runs off the right edge. */
@@ -160,7 +160,7 @@
     padding-block: var(--s8);
   }
   [data-page="stay"] .stay--blue-mahoe-house a:not(.button) { color: var(--fg); }
-  [data-page="stay"] .stay--blue-mahoe-house .stay__name { font-size: var(--step-4); }
+  [data-page="stay"] .stay--blue-mahoe-house .stay__name { font-size: min(var(--step-4), var(--fit-h2-bleed)); }
   [data-page="stay"] .stay--blue-mahoe-house .stay__facts dd { font-size: var(--step-2); }
   [data-page="stay"] .stay--blue-mahoe-house .stay__fact--price dd { font-size: var(--step-3); }
   @media (width < 60rem) {

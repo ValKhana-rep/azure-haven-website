@@ -55,6 +55,9 @@ heading measures in `em`, not `ch`: `ch` is read from the fallback until the web
 | `--step-4` | 2.25-3.75 | h2; reserve and my-stays h1 |
 | page-head h1 | 2.5-4.75 | one per page, max 14-17ch |
 
+Display sizes (`--step-3` up, page-head and opener h1) stop at a share of their container (`--fit-h1`, `--fit-h2`), so the
+longest word stays whole at 360px and 200% text. Heading words are never hyphenated, except in containers under 6rem.
+
 Headings are Spectral 300, sentence case, balanced. No all-caps labels, no tracked eyebrows, no italic
 or coloured single word in a heading. Numbers use lining figures; times and prices tabular.
 
