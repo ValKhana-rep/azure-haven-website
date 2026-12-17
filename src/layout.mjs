@@ -25,6 +25,11 @@ export const NAV = [
   { slug: 'contact', label: 'Contact' },
 ]
 
+/** Links shown only in the open menu panel, after NAV. The wide header has no room for another link (measured at
+ *  100% text: the row already wraps at 1025-1110px, and one more link wraps it at 1180 and 1280px too), so on wide
+ *  screens these live in the footer only. */
+export const MENU_ONLY = [{ slug: 'my-stays', label: 'My stays' }]
+
 /** Section ids the policies page must provide for the footer links. The build warns if they are missing. */
 export const POLICY_ANCHORS = { cancellation: 'cancellation', accessibility: 'accessibility' }
 
@@ -55,6 +60,9 @@ function header(page, data) {
             ${NAV.map(
               (n) => html`<li class="site-nav__item"><a class="site-nav__link" href="${href(n.slug)}"${current(n.slug, page.slug)}>${n.label}</a></li>`,
             )}
+            ${MENU_ONLY.map(
+              (n) => html`<li class="site-nav__item site-nav__item--menu-only"><a class="site-nav__link" href="${href(n.slug)}"${current(n.slug, page.slug)}>${n.label}</a></li>`,
+            )}
             ${onReserve ? '' : html`<li class="site-nav__item site-nav__item--reserve"><a class="button button--primary" href="reserve.html">Request a reservation</a></li>`}
           </ul>
         </nav>
@@ -79,20 +87,23 @@ function footer(page, data) {
           <ul class="site-footer__list">
             ${link('offers', 'Holiday offers')}
             ${link('stay', 'Rooms and suites')}
+            ${link('haven', 'The Haven')}
             ${link('faq', 'Guest FAQ')}
           </ul>
         </nav>
-        <nav class="site-footer__group" aria-labelledby="footer-wellness">
-          <h2 class="site-footer__heading" id="footer-wellness">Wellness</h2>
+        <nav class="site-footer__group" aria-labelledby="footer-do">
+          <h2 class="site-footer__heading" id="footer-do">Spa, dining and experiences</h2>
           <ul class="site-footer__list">
             ${link('spa', 'The Bath House')}
             ${link('dining', 'Dining')}
             ${link('experiences', 'Experiences')}
-            ${link('contact', 'Contact and directions')}
           </ul>
         </nav>
         <div class="site-footer__group site-footer__find">
           <h2 class="site-footer__heading" id="footer-find">Find us</h2>
+          <ul class="site-footer__list">
+            ${link('contact', 'Contact and directions')}
+          </ul>
           <address class="site-footer__address">
             <p>${c.address}</p>
             <p><a href="${c.phoneHref}">${c.phone}</a></p>

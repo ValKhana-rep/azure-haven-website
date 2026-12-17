@@ -131,6 +131,9 @@ Header on phones (JS on): brand, Menu, Ask Wren; Reserve lives in the bar. When 
 button shows only its icon (its name stays). Opening the menu moves nothing: the brand and the Menu button stay where
 they were, Reserve and Wren step out (visibility) until it closes. On reserve.html the header Reserve is current-page
 text, not a link. JS off: brand and Reserve, nav wraps below as plain links.
+The menu panel adds My stays after Contact (`MENU_ONLY` in src/layout.mjs). It is not in the wide header row, which
+has no room for a ninth link at 1110-1440px; there it is in the footer. Footer groups: Stay (offers, rooms, The Haven,
+FAQ), Spa, dining and experiences, Find us (contact link, address, hours); My stays also in the utility row.
 
 ## 7. Motion
 
