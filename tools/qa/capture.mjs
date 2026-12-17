@@ -31,7 +31,7 @@ import { runFlow, choose } from './booking-driver.mjs'
 import {
   VIEWPORTS, WIDTHS, KEYBOARD_WIDTHS, REDUCED_WIDTHS, KEYBOARD_STOPS, SKIPPABLE,
   parseArgs, discoverPages, selectPages, aggregateWeight, imageReport, largestImage,
-  focusIndicatorDiff, summarizeFocusStops, textScalePlan, contactSheetHtml,
+  focusIndicatorDiff, summarizeFocusStops, textScalePlan, contactSheetHtml, classifyBodyLanding, indicatorPossible,
 } from './capture-core.mjs'
 
 process.env.DISABLE_TELEMETRY = '1'
@@ -148,7 +148,27 @@ function focusProbe() {
   const prev = window.__qaPrev || null
   const real = el && el !== document.body && el !== document.documentElement ? el : null
   window.__qaPrev = real
-  if (!real) return { body: true, prevGone: !!(prev && !prev.isConnected) }
+  // The tab order as the page stands now: elements a Tab press can land on, in document order.
+  const tabbables = []
+  const radioGroups = new Map()
+  for (const e of document.querySelectorAll('a[href], area[href], button, input, select, textarea, iframe, summary, [tabindex], [contenteditable]:not([contenteditable="false"])')) {
+    if (e.disabled || e.closest('[inert]')) continue
+    if (e.tagName === 'INPUT' && e.type === 'hidden') continue
+    const ti = e.getAttribute('tabindex')
+    if (ti !== null && parseInt(ti, 10) < 0) continue
+    if (e.checkVisibility ? !e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) : e.getClientRects().length === 0) continue
+    if (e.tagName === 'INPUT' && e.type === 'radio' && e.name) {
+      const key = `${e.form ? e.form.id || 'form' : 'doc'}|${e.name}`
+      if (!radioGroups.has(key)) radioGroups.set(key, [])
+      radioGroups.get(key).push(e)
+      continue
+    }
+    tabbables.push(e)
+  }
+  // One radio per named group is in the tab order: the checked one, else the first.
+  for (const group of radioGroups.values()) tabbables.push(group.find((r) => r.checked) || group[0])
+  tabbables.sort((a, b) => (a === b ? 0 : a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+  if (!real) return { body: true, prevGone: !!(prev && !prev.isConnected), tabbableCount: tabbables.length }
 
   const pick = (s) => ({ outlineStyle: s.outlineStyle, outlineWidth: s.outlineWidth, outlineColor: s.outlineColor, outlineOffset: s.outlineOffset, boxShadow: s.boxShadow })
   const roleOf = (e) => {
@@ -199,18 +219,29 @@ function focusProbe() {
   const lab = real.closest('label') || (real.labels && real.labels[0]) || null
   if (lab && lab !== real) targets.push({ target: 'label', node: lab })
   const focused = targets.map((t) => pick(getComputedStyle(t.node)))
+  // Opacity multiplies down the tree, so an ancestor at opacity 0 hides the indicator too.
+  let opacity = 1
+  for (let n = real; n && n.nodeType === 1; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity)
+  const vis = {
+    check: real.checkVisibility ? real.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : null,
+    opacity,
+    visibility: cs.visibility,
+  }
   real.blur()
   const unfocused = targets.map((t) => pick(getComputedStyle(t.node)))
   real.focus({ preventScroll: true })
   return {
     body: false,
     prevGone: false,
+    tabbableCount: tabbables.length,
+    pos: tabbables.indexOf(real),
     tag: real.tagName.toLowerCase(),
     role: roleOf(real),
     name: nameOf(real).slice(0, 120),
     box: { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) },
     hidden,
     offscreen,
+    vis,
     restored: document.activeElement === real,
     styles: targets.map((t, i) => ({ target: t.target, focused: focused[i], unfocused: unfocused[i] })),
   }
@@ -463,20 +494,37 @@ async function keyboardWalk(page, width, shot) {
   })
   const stops = []
   let endedBy = 'limit'
+  let reached = 0 // real (non-BODY) stops so far
+  let lastPos = -1 // where the last real stop sits in the tabbable list
   for (let i = 1; i <= KEYBOARD_STOPS; i++) {
     await page.keyboard.press('Tab')
     await waitScrollStill(page)
     const probe = await page.evaluate(focusProbe)
     if (probe.body) {
-      stops.push({ index: i, body: true, prevGone: probe.prevGone })
-      endedBy = probe.prevGone ? 'focus-lost' : 'end-of-page'
-      if (probe.prevGone) await shot(`kbd-${width}-${pad(i)}-body.png`)
+      const landing = classifyBodyLanding({ tabbableCount: probe.tabbableCount, reached, lastPos, prevGone: probe.prevGone })
+      stops.push({ index: i, body: true, prevGone: probe.prevGone, issue: landing.issue })
+      endedBy = landing.endedBy
+      if (landing.issue) await shot(`kbd-${width}-${pad(i)}-body.png`)
       break
     }
     const { styles, ...rest } = probe
-    const indicator = indicatorFromStyles(styles)
-    stops.push({ index: i, ...rest, indicator })
-    if (i % 10 === 0 || !indicator.visible) await shot(`kbd-${width}-${pad(i)}.png`)
+    // The probe blurs and re-focuses the element. A blur handler may run its own timers after the probe returns, so
+    // give those a moment and check focus is still on the element before the next Tab press.
+    await page.waitForTimeout(50)
+    const stillOn = await page.evaluate(() => document.activeElement === window.__qaPrev)
+    const restored = probe.restored && stillOn
+    if (!restored) {
+      // A blur handler moved focus away from the element the walk reached. It is recorded as an issue on this stop;
+      // focus goes back so the walk continues from that element rather than from wherever the handler left it.
+      await page.evaluate(() => { const p = window.__qaPrev; if (p && p.isConnected) p.focus({ preventScroll: true }) })
+    }
+    // An element can show no indicator at all when checkVisibility fails, an ancestor is at opacity 0, or it is hidden.
+    const canShow = indicatorPossible(probe.vis)
+    const indicator = canShow ? indicatorFromStyles(styles) : { visible: false, via: null, changed: [] }
+    stops.push({ index: i, ...rest, restored, hidden: probe.hidden || !canShow, canShow, indicator })
+    reached++
+    lastPos = probe.pos
+    if (i % 10 === 0 || !indicator.visible || !restored) await shot(`kbd-${width}-${pad(i)}.png`)
   }
   return { ...summarizeFocusStops(stops, endedBy), records: stops }
 }

@@ -156,25 +156,142 @@ export function hasDrawnOutline(s) {
     parseFloat(s.outlineWidth) > 0 && !isInvisibleColor(s.outlineColor)
 }
 
+const LENGTH_RE = /^[-+]?(\d+\.?\d*|\.\d+)(px|em|rem|pt|cm|mm|in|vh|vw|vmin|vmax|ch|ex|%)?$/i
+const COLOR_FN_RE = /^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i
+
+/** Splits on whitespace (or on commas when sep is ',') that sits outside parentheses. */
+function splitTopLevel(s, sep) {
+  const out = []
+  let depth = 0
+  let cur = ''
+  for (const ch of s) {
+    if (ch === '(') depth++
+    else if (ch === ')') depth--
+    if (depth === 0 && (sep === ',' ? ch === ',' : /\s/.test(ch))) {
+      if (cur.trim()) out.push(cur.trim())
+      cur = ''
+    } else cur += ch
+  }
+  if (cur.trim()) out.push(cur.trim())
+  return out
+}
+
+/** Alpha of a computed colour: 0 for transparent, the last channel of rgba()/hsla() or the slash form, 1 otherwise. */
+export function colorAlpha(c) {
+  if (!c) return 1
+  const lower = String(c).trim().toLowerCase()
+  if (lower === 'transparent') return 0
+  if (!COLOR_FN_RE.test(lower)) return 1
+  const slash = /\/\s*([\d.]+%?)\s*\)$/.exec(lower)
+  const parseA = (a) => (a.endsWith('%') ? parseFloat(a) / 100 : parseFloat(a))
+  if (slash) return parseA(slash[1])
+  const inner = lower.slice(lower.indexOf('(') + 1, -1)
+  const args = inner.split(',')
+  if (args.length === 4) return parseA(args[3].trim())
+  return 1
+}
+
+/**
+ * Parses a computed box-shadow list. 'none' gives []. Each shadow: { color, alpha, offsetX, offsetY, blur, spread, inset }.
+ * The colour may come first or last, as Chromium and older engines serialise it.
+ */
+export function parseBoxShadow(value) {
+  const v = String(value ?? '').trim()
+  if (!v || v === 'none') return []
+  return splitTopLevel(v, ',').map((part) => {
+    const tokens = splitTopLevel(part, ' ')
+    const lengths = []
+    const colorTokens = []
+    let inset = false
+    for (const t of tokens) {
+      if (/^inset$/i.test(t)) inset = true
+      else if (LENGTH_RE.test(t) || t === '0') lengths.push(parseFloat(t) || 0)
+      else colorTokens.push(t)
+    }
+    const color = colorTokens.length ? colorTokens.join(' ') : 'currentcolor'
+    return {
+      color,
+      alpha: colorAlpha(color),
+      offsetX: lengths[0] || 0,
+      offsetY: lengths[1] || 0,
+      blur: lengths[2] || 0,
+      spread: lengths[3] || 0,
+      inset,
+    }
+  })
+}
+
+/**
+ * true when a shadow can paint something: its colour is not see-through (alpha above 0) AND it has a blur, a
+ * positive spread, or an offset. A 0 0 0 0 transparent shadow, or an opaque one with no size, draws nothing.
+ */
+export function shadowDrawn(sh) {
+  return sh.alpha > 0 && (sh.blur > 0 || sh.spread > 0 || sh.offsetX !== 0 || sh.offsetY !== 0)
+}
+
+/** true when a computed box-shadow value paints at least one visible shadow. */
+export function boxShadowDrawn(value) {
+  return parseBoxShadow(value).some(shadowDrawn)
+}
+
 /**
  * Compares an element's computed outline and box-shadow when unfocused with the same when focused.
  * A focus indicator is visible when one of those properties changed on focus AND the focused state draws an outline
- * or a box-shadow. changed lists the properties that differ; drawn says whether the focused state paints anything.
+ * or a drawn box-shadow. changed lists the properties that differ; drawn says whether the focused state paints anything.
  */
 export function focusIndicatorDiff(unfocused, focused) {
   const changed = FOCUS_KEYS.filter((k) => ((unfocused && unfocused[k]) ?? '') !== ((focused && focused[k]) ?? ''))
-  const drawn = hasDrawnOutline(focused) || (!!focused && !!focused.boxShadow && focused.boxShadow !== 'none')
+  const drawn = hasDrawnOutline(focused) || boxShadowDrawn(focused && focused.boxShadow)
   return { visible: changed.length > 0 && drawn, changed, drawn }
 }
 
 /**
- * Reads one walk. stops: [{ index, body, prevGone, hidden, offscreen, name, tag, role, indicator:{visible} }] in
- * order; endedBy: 'limit' | 'end-of-page' | 'focus-lost'. Issues:
- *   focus-lost-to-body   focus went to BODY because the element that had it was removed from the page
- *   hidden-focus         focus landed on an element that is not rendered (or has no size, or is invisible)
+ * Can the focused element show any indicator at all? vis is what the page reported: check is the result of
+ * checkVisibility({ opacityProperty, visibilityProperty }) (null when the method is missing), opacity the product of
+ * the element's and its ancestors' opacity, visibility its computed visibility.
+ */
+export function indicatorPossible(vis = {}) {
+  if (vis.check === false) return false
+  if (Number.isFinite(vis.opacity) && vis.opacity <= 0) return false
+  if (vis.visibility === 'hidden' || vis.visibility === 'collapse') return false
+  return true
+}
+
+/**
+ * What a Tab that landed on BODY means. tabbableCount: tabbable elements in the page now. reached: real stops before
+ * this landing. lastPos: where the last real stop sits in that tabbable list (-1 when it is not in the list). prevGone:
+ * the element that had focus was removed from the page.
+ *   - the first Tab on BODY, with tabbable elements present, is focus lost (focus never entered the page)
+ *   - reaching BODY after the last tabbable element is the genuine end of the page
+ *   - reaching BODY anywhere earlier is focus lost (a blur handler or a removed widget moved focus)
+ * Returns { endedBy: 'end-of-page' | 'focus-lost', issue: null | { type, detail } }.
+ */
+export function classifyBodyLanding({ tabbableCount = 0, reached = 0, lastPos = -1, prevGone = false } = {}) {
+  if (prevGone) {
+    return { endedBy: 'focus-lost', issue: { type: 'focus-lost-to-body', detail: 'the focused element was removed and focus fell to BODY' } }
+  }
+  if (tabbableCount === 0) return { endedBy: 'end-of-page', issue: null }
+  if (reached === 0) {
+    return { endedBy: 'focus-lost', issue: { type: 'focus-not-entered', detail: `the first Tab landed on BODY although the page has ${tabbableCount} tabbable elements` } }
+  }
+  if (lastPos === tabbableCount - 1) return { endedBy: 'end-of-page', issue: null }
+  const where = lastPos < 0
+    ? 'the last stop is not in the tabbable list'
+    : `focus fell to BODY after tabbable element ${lastPos + 1} of ${tabbableCount}`
+  return { endedBy: 'focus-lost', issue: { type: 'focus-lost-to-body', detail: where } }
+}
+
+/**
+ * Reads one walk. stops: [{ index, body, issue, restored, hidden, offscreen, name, tag, role, indicator:{visible} }] in
+ * order, where a body stop carries the issue classifyBodyLanding gave it; endedBy: 'limit' | 'end-of-page' |
+ * 'focus-lost'. Issues:
+ *   focus-not-entered    the first Tab landed on BODY although the page has tabbable elements
+ *   focus-lost-to-body   focus went to BODY before the last tabbable element (or the element that had it was removed)
+ *   focus-not-restored   a blur handler moved focus away from the element the walk had just reached
+ *   hidden-focus         focus landed on an element that is not rendered, has no size, or cannot show any indicator
  *   offscreen-focus      focus landed on an element outside the viewport after the browser should have scrolled it in
- *   no-visible-focus    no outline or box-shadow appeared when the element took focus
- * A walk that ends with focus on BODY because it ran out of page is not an issue (endedBy 'end-of-page').
+ *   no-visible-focus     no outline or box-shadow appeared when the element took focus
+ * A walk that reaches BODY after the last tabbable element is the genuine end (endedBy 'end-of-page'), not an issue.
  */
 export function summarizeFocusStops(stops, endedBy) {
   const issues = []
@@ -182,12 +299,13 @@ export function summarizeFocusStops(stops, endedBy) {
   let count = 0
   for (const s of stops) {
     if (s.body) {
-      if (s.prevGone) issues.push({ type: 'focus-lost-to-body', stop: s.index, element: null, detail: 'the focused element was removed and focus fell to BODY' })
+      if (s.issue) issues.push({ type: s.issue.type, stop: s.index, element: null, detail: s.issue.detail })
       continue
     }
     count++
     const element = `${s.tag}${s.role && s.role !== s.tag ? `[${s.role}]` : ''} "${s.name}"`
-    if (s.hidden) issues.push({ type: 'hidden-focus', stop: s.index, element, detail: 'focus is on an element that is not rendered or is invisible' })
+    if (s.restored === false) issues.push({ type: 'focus-not-restored', stop: s.index, element, detail: 'a blur handler moved focus away; the walk put it back on this element' })
+    if (s.hidden) issues.push({ type: 'hidden-focus', stop: s.index, element, detail: 'focus is on an element that is not rendered, is invisible, or cannot show an indicator' })
     if (s.offscreen) issues.push({ type: 'offscreen-focus', stop: s.index, element, detail: 'focus is on an element outside the viewport' })
     if (!s.indicator || !s.indicator.visible) {
       noIndicator.push(s.index)
