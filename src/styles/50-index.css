@@ -92,6 +92,28 @@
   }
   /* the key carries the chart's side padding; the base measure on <p> would crush it at wide screens */
   .page--index .daychart__key { max-inline-size: none; }
+  /* phones: the hour is set at 3rem with line-height .95, so its glyph box overhangs the line box by about a tenth of
+     the size. A fixed 10px gap was swallowed at 200% text and the time touched the title under it; the gap scales now. */
+  @media (width <= 760px) {
+    .page--index .daychart[data-enhanced] .daychart__time { margin-block-end: 0.25em; }
+  }
+  /* The tabs sit at their hour along the line, one label wide each. When the text is large for the width (an em
+     query, so 200% text at tablet widths counts), neighbouring labels ran into each other ("First light" over "8 am");
+     they fall back to the phone grid, every hour visible in two rows of four. */
+  .page--index .day { container-type: inline-size; }
+  @container (width < 32em) {
+    /* at most four to a row (25%), fewer when a label would not fit (3.75em: "11 am" keeps its am, so it cannot wrap); two at 200% text on a phone */
+    .page--index .daychart__tabs {
+      height: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(3.75em, 25% - 3px)), 1fr));
+      gap: 0 4px; padding-block-start: 2px;
+    }
+    .page--index .daychart__tab {
+      position: static; transform: none; min-block-size: 48px; padding: var(--s2) 2px;
+      white-space: normal; text-align: center; font-size: var(--step--2);
+    }
+    .page--index .daychart__tab::before { display: none; }
+    .page--index .daychart__tab[aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--day-accent); }
+  }
   @media (width >= 60rem) {
     .page--index .day__head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
   }

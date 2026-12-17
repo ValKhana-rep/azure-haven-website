@@ -137,6 +137,8 @@
     }
     @media (width >= 64rem) {
       & .haven-coast { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: start; }
+      /* the trip out follows the places it leaves from; in the head's column it sat alone under a tall empty gap */
+      & .haven-coast__trip { grid-column: 2; }
     }
 
     /* ---------------------------------------------------------------- the quote: alone, set large */
