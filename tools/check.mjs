@@ -3,7 +3,8 @@
 //
 //   node tools/check.mjs                      CI parity: the blocking group below, then the audits (never blocking)
 //   node tools/check.mjs --quick              the blocking group without browser steps (booking e2e); audits skipped too
-//   node tools/check.mjs --only=tests,facts   run only these steps (ids: build, freshness, tests, facts, images, booking, a11y, layout)
+//   node tools/check.mjs --only=tests,facts   run only these steps (ids: build, freshness, tests, facts, images, booking, a11y, layout,
+//                                             and unit, concierge: the two test scopes that tests already covers, for a quick run)
 //   node tools/check.mjs --verbose            print each step's full output, not just its tail on failure
 //
 // Blocking (same as .github/workflows/ci.yml, plus the images check): build --strict, site/ matches a fresh build
@@ -92,10 +93,13 @@ function images() {
 // ---------------------------------------------------------------- steps
 // stage: 0 build (nothing runs without it); 1 in parallel; 2 browser e2e alone (timing-sensitive); 3 audits in parallel.
 // blocking: false means reported but never changes the exit code.
+// inDefault: false means the step runs only when named with --only (unit and concierge are inside the tests step).
 const steps = [
   { id: 'build', blocking: true, stage: 0, browser: false, run: () => run('tools/build.mjs', ['--strict']) },
   { id: 'freshness', blocking: true, stage: 1, browser: false, run: () => freshness() },
   { id: 'tests', blocking: true, stage: 1, browser: false, run: () => run('--test', ['tools/tests/*.test.mjs']) },
+  { id: 'unit', blocking: true, stage: 1, browser: false, inDefault: false, run: () => run('--test', ['tools/tests/booking-core.test.mjs']) },
+  { id: 'concierge', blocking: true, stage: 1, browser: false, inDefault: false, run: () => run('tools/tests/concierge.test.mjs', []) },
   { id: 'facts', blocking: true, stage: 1, browser: false, run: () => run('tools/qa/facts.mjs', []) },
   { id: 'images', blocking: true, stage: 1, browser: false, run: async () => images() },
   { id: 'booking', blocking: true, stage: 2, browser: true, run: () => run('tools/qa/booking.e2e.mjs', []) }, // alone: flaky when other browsers compete
@@ -122,6 +126,7 @@ if (parsed.only !== null) {
 
 const selected = steps.filter((s) => {
   if (parsed.only) return parsed.only.includes(s.id)
+  if (s.inDefault === false) return false
   return !(parsed.quick && s.browser) // --quick: no browser steps (booking e2e and both audits)
 })
 const results = []
