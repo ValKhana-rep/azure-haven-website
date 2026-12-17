@@ -155,6 +155,9 @@
 
   /* ---------------------------------------------------------------- the Bath House and the table: splits */
   .page--index .bath__photo { --crop: 50% 45%; }
+  /* the Bath House teaser is an engraved drawing of the pool, not a second photo of a treatment */
+  .page--index .bath__drawing { display: grid; place-items: center; min-block-size: 12rem; background: var(--shoal); color: var(--fg-2); }
+  .page--index .bath__spot { --spot: min(60%, 16rem); }
   .page--index .bath__name { font-size: var(--step--1); color: var(--fg-2); }
   .page--index .bath__heading, .page--index .kitchens__heading { font-size: var(--step-4); max-inline-size: 14ch; }
   .page--index .kitchens__photo { --crop: 50% 55%; }
