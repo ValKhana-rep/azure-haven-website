@@ -644,7 +644,7 @@
     // "I can't make it" is about cancelling only at the end of its clause, with a day, or for something booked. "Can't make it
     // before midnight" (a late check-in), "to the front desk" or "up the stairs" is about something else.
     // 'I won't be able to make my appointment': missing something already booked.
-    var CANT_MAKE_BOOKING = /\b((cant|cannot|can not|wont|will not)( be able to)?|unable to|not able to|not be able to|be unable to) make (my|our|the) (\w+ )?(reservations?|bookings?|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|breakfasts?|brunch|lunch|tables?|catamaran|excursions?|spa)\b/
+    var CANT_MAKE_BOOKING = /\b((cant|cannot|can not|wont|will not)( be able to)?|unable to|not able to|not be able to|be unable to) make (my|our|the) (\w+ ){0,3}?(reservations?|bookings?|stays?|weddings?|events?|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|breakfasts?|brunch|lunch|tables?|catamaran|excursions?|spa)\b/
     var CANT_MAKE_IT = /\b(cant|cannot|can not|wont|will not|unable to|not able to) make it(?=\s*([.,;:!?)]|$)| (and|but|so|or|because|since|due|do|does|will|what|can|is|are)\b| (today|tonight|tomorrow|after all|any ?more|this (?!far|way)\w+|next \w+)\b| on (the )?(\d|mon|tues?|wed|thur?s?|fri|sat|sun|jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)| (to|for) (dinner|breakfast|brunch|lunch|(my|our|the) (\w+ )?(reservations?|bookings?|stays?|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|breakfasts?|brunch(es)?|lunch(es)?|tables?|catamaran|excursions?|spa|weddings?|events?))\b)/
     // Cancelling, refunds and changes. Every such question gets the same answer (cancellationLines), whatever it names:
     // the words are never used to decide whether the stay rule applies, because the answer says so itself.
@@ -661,13 +661,13 @@
     }
     // "The Cascade for four people" names a table, not a room: the thing named is the answer. Stays keep the party answer, and
     // so does any question that also asks for a room.
-    var EVENT_RE = /\b(weddings?|receptions?|boardroom|meetings?|conferences?|(corporate|company|team|work|business) (retreat|offsite|day)|offsites?|functions?|events?|celebrations?|part(y|ies)(?! of))\b/
+    var EVENT_RE = /\b(weddings?|receptions?(?= (for|of) )|boardroom|meetings?|conferences?|(corporate|company|team|work|business) (retreat|offsite|day)|offsites?|functions?|events?|celebrations?|part(y|ies)(?! of))\b/
     // A room asked for in so many words ('a room for four attending a wedding'); 'house' is left out, since Blue Mahoe House hosts events.
     var ASKS_ROOM_RE = /\b(rooms?|suites?|villas?|stays?|accommodations?|lodging|sleeps?)\b/
     // Getting somewhere: 'a ride for four from our room to the airport' is not a room search.
-    var TRANSPORT_RE = /\b(transfers?|taxis?|airport|shuttles?|rides?|pick[- ]?ups?|drop[- ]?offs?|cabs?)\b/
+    var TRANSPORT_RE = /\b(transfers?|taxis?|airport|shuttles?|rides?|pick(ing|s|ed)?[- ]?ups?|drop[- ]?offs?|cabs?)\b/
     var ROOM_RE = /\b(rooms?|suites?|villas?|house|stays?|accommodations?|sleeps?|lodging)\b/
-    var NOT_ROOM_RE = /\b(massages?|treatments?|spa|bath ?house|rituals?|tables?|restaurants?|breakfast|brunch|lunch|dinner|supper|class(es)?|tours?|trips?|excursions?|catamaran|boat|experiences?|transfers?|taxis?|airport|shuttles?|rides?|pick[- ]?ups?)\b/
+    var NOT_ROOM_RE = /\b(massages?|treatments?|spa|bath ?house|rituals?|tables?|restaurants?|breakfast|brunch|lunch|dinner|supper|class(es)?|tours?|trips?|excursions?|catamaran|boat|experiences?|transfers?|taxis?|airport|shuttles?|rides?|pick(ing|s|ed)?[- ]?ups?)\b/
     function plainName(s) { return foldAccents(String(s).toLowerCase()).replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '') }
     var named = []
     ;['outlets', 'treatments', 'experiences', 'packages'].forEach(function (k) {
@@ -688,9 +688,13 @@
     var ADULTS_RE = new RegExp('\\b' + NUM + '\\s*(adults?|grown[- ]?ups?)\\b')
     // '2 school-age children' or 'one small child': a number may come before up to two describing words; 'a'/'an' only right before the noun.
     var KID = '(kids?|children|child|babies|baby|infants?|toddlers?|teens?|teenagers?)\\b'
-    var KIDS_RE = new RegExp('\\b(?:' + NUM + '\\s+(?:(?!(?:adults?|grown|and|with|plus|or|for|in|of)\\b)[a-z]+[\\s-]+){0,2}?|(a|an)\\s+)' + KID, 'g')
+    var KIDS_RE = new RegExp('\\b(?:' + NUM + '\\s+(?:(?!(?:adults?|grown|and|with|plus|or|for|in|of|years?|yrs?|months?|old)\\b)[a-z]+[\\s-]+){0,2}?|(a|an)\\s+(?:\\d{1,2}[\\s-]+(?:years?|yrs?|months?)[\\s-]+old\\s+)?)' + KID, 'g')
     var FAMILY_RE = new RegExp('\\bfamily of\\s*' + NUM + '\\b')
     function count(v) { return /^\d+$/.test(v) ? parseInt(v, 10) : v === 'a' || v === 'an' ? 1 : NUMBER_WORDS[v] }
+    /** The question without its headcount: '2 adults and 2 kids', 'a family of 4', '4 people'. */
+    function withoutParty(s) {
+      return s.replace(FAMILY_RE, ' ').replace(new RegExp(ADULTS_RE.source, 'g'), ' ').replace(KIDS_RE, ' ').replace(PARTY_PEOPLE, ' ')
+    }
     function partySize(lower) {
       // '2 adults and 2 kids' is 4 guests; 'a family of 4' is 4
       var ad = ADULTS_RE.exec(lower), fam = FAMILY_RE.exec(lower), kids = 0, km
@@ -727,7 +731,7 @@
     }
 
     // "Is this real?", "Is Azure Haven a real hotel?" (not "are you a real person", which is about Wren)
-    var REAL_RE = /\b(does|is|are) (the )?(azure haven|haven|this|it|that|you|your)( (hotel|resort|place|retreat|property|business|site|website))? (really |actually |truly )?(exist|exists|real)\b(?!\s+[a-z])|\b(demo|demonstration) (site|website|hotel|only|version)\b|\b(a|just a) (demo|demonstration)\b|\b(fictional|fictitious|scam|legit|legitimate)\b|\b(real|fake|genuine|exists?)\b.*\b(hotel|resort|website|site|business|property|company)\b|\b(is|does) (this|it|that|azure haven|the haven|the hotel|the resort|this (hotel|place|site|website|resort))( all| really| actually)?( an?)? (real|fake|genuine|exist)( (place|one))?\s*[?.!]*$/
+    var REAL_RE = /\b(does|is|are) (the )?(azure haven|haven|this|it|that|you|your)( (hotel|resort|place|retreat|property|business|site|website))? (really |actually |truly )?(exist|exists|real)\b(?!\s+(?!(?:in|at|anymore|any more)\b)[a-z])|\b(demo|demonstration) (site|website|hotel|only|version)\b|\b(a|just a) (demo|demonstration)\b|\b(fictional|fictitious|scam|legit|legitimate)\b|\b(real|fake|genuine|exists?)\b.*\b(hotel|resort|website|site|business|property|company)\b|\b(is|does) (this|it|that|azure haven|the haven|the hotel|the resort|this (hotel|place|site|website|resort))( all| really| actually)?( an?)? (real|fake|genuine|exist)( (place|one))?\s*[?.!]*$/
     var SMALLTALK = /^(hi|hello|hey|hiya|good (morning|afternoon|evening)|yo|greetings|howdy|wah gwaan|wagwan|irie)\b[\s!.,?]*(wren)?[\s!.?]*$/i
     var THANKS = /^(thanks?|thank you|thx|cheers|nice one|ta|appreciate it|great thanks|perfect|brilliant|cool)\b[^a-z]*(wren)?[\s!.]*$/i
 
@@ -753,11 +757,11 @@
       var party = partySize(lower0)
       // 'A wedding for 50 guests', 'a boardroom day for 15 people': an event headcount, not a room search.
       if (party && byId['events-and-weddings'] && EVENT_RE.test(lower0) && !ASKS_ROOM_RE.test(lower0)) return { type: 'answer', entry: byId['events-and-weddings'], score: 99, cov: 1, alts: [], tokens: [] }
-      if (party && TRANSPORT_RE.test(lower0)) { party = null; q = lower0.replace(PARTY_PEOPLE, ' ') }
+      if (party && TRANSPORT_RE.test(lower0)) { party = null; q = withoutParty(lower0) }
       if (party && !ROOM_RE.test(lower0.replace(/\bbath[\s-]?house\b/g, ' '))) {
         var thing = namedEntry(q)
         if (thing) return { type: 'answer', entry: thing, score: 99, cov: 1, alts: [], tokens: [] }
-        if (NOT_ROOM_RE.test(lower0)) { party = null; q = lower0.replace(PARTY_PEOPLE, ' ') } // the number is not what it is about
+        if (NOT_ROOM_RE.test(lower0)) { party = null; q = withoutParty(lower0) } // the number is not what it is about
       }
       if (party && !PACKAGE_RE.test(lower0) && !PRICE_RE.test(lower0)) return { type: 'answer', entry: partyAnswer(party, q), score: 99, cov: 1, alts: [], tokens: [] }
       var meal = MEAL_RE.exec(lower0)
