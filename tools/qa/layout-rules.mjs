@@ -40,7 +40,9 @@ export function insetRemainder(value, width, height) {
 
 /**
  * Whether an element is visually hidden but still read by screen readers: the usual sr-only / .visually-hidden
- * pattern (clip rect of 1px or less, or clip-path: inset(50%)), or an overflow-hidden box 1px wide or tall.
+ * pattern (clip rect of 1px or less, or clip-path: inset(50%)), or an overflow-clipped box that is 1px wide or tall.
+ * For the overflow case the clipped axis must be the one that is 1px: a 1px-tall box with only overflow-x hidden is
+ * a visible strip of text, not a hidden one. Both axes clipped counts either dimension.
  * `s` holds computed clip, clipPath, overflowX and overflowY; `box` holds the element's width and height in px.
  */
 export function isVisuallyHiddenStyle(s, box) {
@@ -48,8 +50,12 @@ export function isVisuallyHiddenStyle(s, box) {
   if (clip && (clip.right - clip.left <= 1 || clip.bottom - clip.top <= 1)) return true
   const rest = insetRemainder(s.clipPath, box.width, box.height)
   if (rest && (rest.width <= 1 || rest.height <= 1)) return true
-  const clipped = /hidden|clip/.test(s.overflowX ?? '') || /hidden|clip/.test(s.overflowY ?? '')
-  return clipped && (box.width <= 1 || box.height <= 1)
+  const clipX = /hidden|clip/.test(s.overflowX ?? '')
+  const clipY = /hidden|clip/.test(s.overflowY ?? '')
+  if (clipX && clipY) return box.width <= 1 || box.height <= 1
+  if (clipX) return box.width <= 1
+  if (clipY) return box.height <= 1
+  return false
 }
 
 /** Computed `position` value that pins an element to the viewport (fixed) or to its scroll container (sticky). */

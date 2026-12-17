@@ -17,9 +17,9 @@
 //   small-text  visible text under 14px
 //   long-line   body copy (main p, li, dd, blockquote, figcaption) with more than 80 characters on a line
 //   image       drawn larger than its file (upscaled), distorted ratio, or broken
-//   shift       cumulative layout shift above 0.1, counted once the enhanced layout is on screen (data-js set): fonts and
-//               images settled, then a full scroll and a quiet second, user-input shifts excluded. The detail names the
-//               elements that moved (entry.sources).
+//   shift       cumulative layout shift above 0.1, counted from two frames after data-js is set (before load, so late images
+//               and font swaps count), through a full scroll and a quiet second, user-input shifts excluded. The detail
+//               names the elements that moved (entry.sources).
 //   shift:js-switch  <main> sits in a different place with JavaScript than without it: the page jumps when its scripts run
 //               (phone header: nav wraps under the brand until chrome.js sets data-js). Reported every run, not left to paint timing.
 //   weight      first load at 390 above 1.5 MB (HTML + every request before any scrolling), external or failed requests
@@ -398,13 +398,14 @@ async function settle(page) {
 }
 
 // chrome.js sets data-js on <html> when it runs. Until then the page shows its no-JS layout, and whether that first
-// paint lands before the deferred script is a race. So the window starts once the enhanced layout is on screen. The
-// size of that jump is measured on its own, every run (state.mainTop here, compared in runNoJs), and reported there.
-// Returns the time the window starts, on the performance.now() clock that layout-shift entries use.
+// paint lands before the deferred script is a race. So the window starts two frames after data-js is set (recorded by
+// the init script as window.__dataJsAt). The size of the switch jump is measured on its own, every run (state.mainTop
+// here, compared in runNoJs), and reported there. Returns the window start on the performance.now() clock that
+// layout-shift entries use, or 0 when the page never sets data-js (a page without chrome.js: the window covers the load).
 async function enhancedFrom(page) {
-  const enhanced = await page.waitForFunction(() => document.documentElement.hasAttribute('data-js'), undefined, { timeout: 5000 }).then(() => true, () => false)
-  if (!enhanced) return 0 // a page without chrome.js has no enhancement jump: the window covers the whole load
-  return page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now())))))
+  const set = await page.waitForFunction(() => typeof window.__dataJsAt === 'number' && window.__dataJsAt >= 0, undefined, { timeout: 5000 }).then(() => true, () => false)
+  if (!set) return 0
+  return page.evaluate(() => window.__dataJsAt)
 }
 
 // Layout shifts since `since` (ms), user-input shifts excluded. Each shift keeps its source elements, so the report can
@@ -472,6 +473,17 @@ async function runStandard(browser, file, name, w, o, state) {
     // every layout-shift entry since navigation start, kept whole so its sources can be read later
     window.__shifts = []
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__shifts.push(e) }).observe({ type: 'layout-shift', buffered: true }) } catch {}
+    // When chrome.js sets data-js, the layout-shift window opens: two frames later, so the switch to the enhanced layout
+    // itself is not counted (it is measured on its own in runNoJs). Recorded here, not after load, so a shift that lands
+    // between data-js and load (late images, font swaps, load-time scripts changing <main>) is inside the window.
+    window.__dataJsAt = null
+    const markEnhanced = () => {
+      if (window.__dataJsAt !== null || !document.documentElement || !document.documentElement.hasAttribute('data-js')) return
+      window.__dataJsAt = -1 // pending: the two frames are still to come
+      requestAnimationFrame(() => requestAnimationFrame(() => { window.__dataJsAt = performance.now() }))
+    }
+    new MutationObserver(markEnhanced).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-js'] })
+    markEnhanced()
   })
   const page = await ctx.newPage()
   const track = { reqs: [], sizes: [], failed: [], errors: [] }

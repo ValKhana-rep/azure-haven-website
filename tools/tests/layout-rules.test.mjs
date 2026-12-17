@@ -57,6 +57,24 @@ test('an overflow-hidden box that is 1px tall or wide is hidden', () => {
   assert.equal(isVisuallyHiddenStyle({ ...plain, overflowX: 'hidden', overflowY: 'hidden' }, box(120, 1)), true)
 })
 
+test('a 1px-tall box with only overflow-x clipped is not visually hidden (the clipped axis is the wide one)', () => {
+  const xOnly = { ...plain, overflowX: 'hidden' }
+  assert.equal(isVisuallyHiddenStyle(xOnly, box(120, 1)), false)
+  // the same with only overflow-y clipped: the clipped axis is the 1px one, so it is hidden
+  assert.equal(isVisuallyHiddenStyle({ ...plain, overflowY: 'hidden' }, box(120, 1)), true)
+})
+
+test('a 1px-wide box with only overflow-x clipped is hidden, and only overflow-y clipped is not', () => {
+  assert.equal(isVisuallyHiddenStyle({ ...plain, overflowX: 'hidden' }, box(1, 24)), true)
+  assert.equal(isVisuallyHiddenStyle({ ...plain, overflowY: 'hidden' }, box(1, 24)), false)
+})
+
+test('a 1px-tall box with both axes clipped is visually hidden', () => {
+  const both = { ...plain, overflowX: 'hidden', overflowY: 'hidden' }
+  assert.equal(isVisuallyHiddenStyle(both, box(120, 1)), true)
+  assert.equal(isVisuallyHiddenStyle({ ...plain, overflowX: 'clip', overflowY: 'clip' }, box(120, 1)), true)
+})
+
 test('ordinary visible text is not visually hidden', () => {
   assert.equal(isVisuallyHiddenStyle(plain, box(300, 22)), false)
   // a clip-path that leaves the element mostly visible
