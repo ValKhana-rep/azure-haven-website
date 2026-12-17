@@ -82,7 +82,7 @@ export default {
     <div class="faq-facts__row"><dt>Front desk</dt><dd>${p.frontDesk}</dd></div>
     <div class="faq-facts__row"><dt>${bathHouse.place}</dt><dd>${bathHouse.display}</dd></div>
     <div class="faq-facts__row"><dt>${cascade.place}</dt><dd>${cascade.display}</dd></div>
-    <div class="faq-facts__row faq-facts__row--wide"><dt>Cancellation</dt><dd>${p.cancellation} <a href="${href('policies')}">Read the full policy</a></dd></div>
+    <div class="faq-facts__row faq-facts__row--wide"><dt>Cancellation</dt><dd>${p.cancellation} ${p.cancellationScopeNote} <a href="${href('policies')}">Read the full policy</a></dd></div>
   </dl>
 </section>
 
