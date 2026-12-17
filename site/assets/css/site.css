@@ -3474,8 +3474,8 @@
       border-color: var(--fg);
     }
     & .reserve__intro { margin-block-end: var(--s5); }
-    /* at 200% text on a phone "reservation" is wider than the screen: hyphenate it rather than cut a letter off */
-    & .reserve__title { hyphens: auto; }
+    /* on a phone the title steps down a size so "reservation" stays whole at 200% text; hyphens: auto is only a fallback */
+    & .reserve__title { hyphens: auto; font-size: min(var(--step-5), 11.5vw); }
     & .reserve__currency { color: var(--fg-2); }
 
     /* the chart's note on datum: small, permanent, a short rule in front */
@@ -3562,7 +3562,6 @@
       font-size: var(--step--1);
       color: var(--fg-2);
       min-inline-size: 0;
-      overflow-wrap: anywhere;
     }
     & .reserve-progress > li::before {
       content: counter(ah-step);
@@ -3592,6 +3591,25 @@
     & .reserve-progress > li:has(~ li[aria-current]) { color: var(--fg); }
     & .reserve-progress > li:has(~ li[aria-current])::before { border-color: var(--fg); color: var(--fg); }
     & .reserve-progress > li:has(~ li[aria-current])::after { background: var(--fg); block-size: 1.5px; }
+    /* narrow (a phone, or any width at 200% text): the three steps stack, one label per line, so no label has to
+       break across lines. The leg runs down from one marker to the next. */
+    @container reserve-flow (width < 30rem) {
+      & .reserve-progress { display: flex; flex-direction: column; gap: 0; max-inline-size: none; }
+      & .reserve-progress > li { display: flex; align-items: center; gap: var(--s3); padding-block-end: var(--s4); }
+      & .reserve-progress > li:last-child { padding-block-end: 0; }
+      & .reserve-progress > li::before { flex: none; }
+      & .reserve-progress > li:not(:last-child)::after {
+        inset-block-start: 2rem;
+        inset-block-end: 0;
+        inset-inline: calc(1rem - 0.5px) auto;
+        inline-size: var(--hair);
+        block-size: auto;
+      }
+      & .reserve-progress > li:has(~ li[aria-current])::after { inline-size: 1.5px; block-size: auto; }
+      /* the acknowledgement note: the label keeps its room, so "understand" fits inside the bordered box */
+      & .field--ack { padding-inline: var(--s3); grid-template-columns: minmax(0, 1fr); row-gap: var(--s2); }
+      & .field--ack > :not(.field__check, .field__error) { grid-column: 1; }
+    }
 
     /* ------------------------------------------------------------ steps */
     & .reserve-step > * + * { margin-block-start: var(--s5); }
@@ -3636,7 +3654,8 @@
     & .reserve-step--choose > .reserve-items:not([hidden]) { margin-block-start: var(--s7); }
     & .reserve-kinds__legend, & .reserve-items__legend { font: 400 var(--step-2) / 1.2 var(--serif); margin-block-end: var(--s4); }
     & .reserve-step--choose .choice { max-inline-size: none; padding-block: var(--s4); }
-    & .reserve-items .choice__label { font-size: var(--step-1); }
+    /* the kind and item names: a size smaller than the step on a phone, so a name such as "Driftwood Studio" fits its column at 200% */
+    & .reserve-items .choice__label, & .reserve-kinds .choice__label { font-size: min(var(--step-1), 6.8vw); }
     & .reserve-items .choice__detail { margin-block-start: var(--s1); }
     @container reserve-flow (min-width: calc(32ch + 23em)) {
       /* one ruled strip of five kinds across the page, then the chosen kind's list in two columns:
@@ -3733,21 +3752,24 @@
     @container reserve-flow (width < calc(32ch + 23em)) {
       /* compact: the heading and the figure share one line, the breakdown under it, the exclusions as one short paragraph */
       & .reserve-estimate:not([hidden]) {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        display: flex;
+        flex-wrap: wrap;
         align-items: baseline;
         column-gap: var(--s4);
         margin-block-start: var(--s7);
         padding: var(--s4);
         max-inline-size: 44rem;
       }
-      & .reserve-estimate > * { grid-column: 1 / -1; }
-      & .reserve-estimate__title { grid-column: 1; grid-row: 1; font-size: var(--step-1); }
-      & .reserve-estimate__total { grid-column: 2; grid-row: 1; margin: 0; padding: 0; border: 0; }
+      /* the heading keeps its whole word; the figure shares its line only when both fit, else it drops to the next */
+      & .reserve-estimate > :not(.reserve-estimate__title, .reserve-estimate__total) { flex: 1 1 100%; }
+      & .reserve-estimate__title { flex: 0 1 auto; min-inline-size: min-content; font-size: var(--step-1); }
+      & .reserve-estimate__total { flex: 0 0 auto; margin: 0; padding: 0; border: 0; }
       & .reserve-estimate__total-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       & .reserve-estimate__figure { font-size: var(--step-2); }
-      & .reserve-estimate:has(.reserve-estimate__lines:empty) .reserve-estimate__total { grid-column: 1 / -1; grid-row: 2; margin-block-start: var(--s2); }
-      & .reserve-estimate__lines:not(:empty) { margin-block-start: var(--s3); }
+      & .reserve-estimate:has(.reserve-estimate__lines:empty) .reserve-estimate__total { flex: 1 1 100%; margin-block-start: var(--s2); }
+      /* the breakdown stacks each name over its amount: a name needs the full width, not the leftover of an auto column */
+      & .reserve-estimate__lines:not(:empty) { margin-block-start: var(--s3); grid-template-columns: minmax(0, 1fr); }
+      & .reserve-estimate__lines dd { text-align: start; }
       & .reserve-estimate__excludes > li { display: inline; }
       & .reserve-estimate__excludes > li + li { margin: 0; }
       & .reserve-estimate__excludes > li + li::before { content: " "; }
@@ -3823,7 +3845,8 @@
       font: 400 var(--step-4) / 1 var(--serif);
       font-variant-numeric: lining-nums tabular-nums;
       letter-spacing: 0.02em;
-      overflow-wrap: anywhere;
+      overflow-wrap: normal;
+      font-size: min(var(--step-4), 9vw);
     }
     & .reserve-saved__ref-value strong { font-weight: 400; }
     & .reserve-saved__ref > .button { grid-column: 2; grid-row: 1 / span 2; }
