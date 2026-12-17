@@ -3444,9 +3444,13 @@
     /* Continue is a submit, and a submit marks every empty required field :user-invalid, including the
        fields on the steps not shown yet. So step 2 opened with Name, Email and Phone already red. Only the
        script's aria-invalid (set per step, always with a message) may colour a field as an error here. */
-    & :is(.field__input, .field > :is(input, select, textarea)):user-invalid:not([aria-invalid="true"], :hover, :focus-visible) {
+    & :is(.field__input, .field > :is(input, select, textarea)):user-invalid:not([aria-invalid="true"]) {
       border-color: var(--field-border);
       box-shadow: none;
+    }
+    /* hover and focus on those untouched fields look like any field: the reset above must not hide them */
+    & :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):user-invalid:not([aria-invalid="true"]):is(:hover:not(:disabled), :focus-visible) {
+      border-color: var(--fg);
     }
     & .reserve__intro { margin-block-end: var(--s5); }
     /* at 200% text on a phone "reservation" is wider than the screen: hyphenate it rather than cut a letter off */
@@ -3479,17 +3483,11 @@
     }
     & .reserve__flow > .reserve__storage-banner:not([hidden]) { margin-block-start: var(--s4); }
 
-    /* phones and tablets: the form opens up so the estimate can sit between the fields and Continue */
-    @media (width < 64rem) {
-      & .reserve-form:not([hidden]) { display: contents; }
-      & .reserve-errors, & .reserve-notice { order: 1; }
-      & .reserve-step { order: 2; }
-      & .reserve-estimate { order: 3; }
-      & .reserve-nav { order: 4; }
-      & .reserve-saved { order: 5; }
-    }
+    /* reading order is DOM order at every width: the estimate sits inside the form after the steps and before
+       the save action, so no CSS order is needed. Phones stack them; wide screens place the estimate beside them. */
 
-    /* wide: form column and a narrower estimate column that stays in view */
+    /* wide: the flow is two columns. The form spans both and takes them as a subgrid, so the estimate sits in the
+       right column beside the steps while the save action still follows it in the DOM. */
     @media (width >= 64rem) {
       & .reserve__flow:not([hidden]) {
         display: grid;
@@ -3497,17 +3495,25 @@
         column-gap: clamp(3rem, 6vw, 7rem);
         align-items: start;
       }
-      & .reserve__flow > :not(.reserve-estimate) { grid-column: 1; }
+      & .reserve__flow > * { grid-column: 1; }
+      & .reserve__flow > .reserve-form:not([hidden]) {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: subgrid;
+        align-items: start;
+      }
+      & .reserve-form > :not(.reserve-estimate) { grid-column: 1; max-inline-size: 44rem; }
       & .reserve-estimate {
         grid-column: 2;
         grid-row: 1 / span 6;
         position: sticky;
         inset-block-start: calc(var(--header-h) + var(--s5));
       }
-      /* nothing on the right (the chooser, the confirmation): the left column takes the page */
-      & .reserve__flow:has(> .reserve-estimate[hidden]) > * { grid-column: 1 / -1; }
-      & .reserve-form, & .reserve-direct { max-inline-size: 44rem; }
-      & .reserve__flow:has(> .reserve-estimate[hidden]) :is(.reserve-form, .reserve-nav) { max-inline-size: none; }
+      /* nothing in the right column (the chooser, the confirmation): the left column takes the page */
+      & .reserve__flow:has(.reserve-estimate[hidden]) > * { grid-column: 1 / -1; }
+      & .reserve-form:has(> .reserve-estimate[hidden]) > * { grid-column: 1 / -1; }
+      & .reserve-form:has(> .reserve-estimate[hidden]) > :is(.reserve-step, .reserve-nav) { max-inline-size: none; }
+      & .reserve-direct { max-inline-size: 44rem; }
     }
 
     & .reserve-errors:not([hidden]), & .reserve-notice:not([hidden]) { margin-block-end: var(--s6); max-inline-size: 44rem; }
