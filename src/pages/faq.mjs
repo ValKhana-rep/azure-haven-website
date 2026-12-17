@@ -49,6 +49,7 @@ export default {
           <summary class="faq__question">${item.question}</summary>
           <div class="faq__answer">
             <p>${tidy(item.answer)}</p>
+            ${id === 'cancellation-policy' ? html`<p>${data.policies.cancellationScopeNote}</p>` : ''}
             ${next ? html`<p class="faq__next"><a class="link" href="${next.href}">${next.label}</a></p>` : ''}
           </div>
         </details>`
