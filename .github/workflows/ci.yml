@@ -35,7 +35,7 @@ jobs:
         run: npx playwright-core install --with-deps chromium
 
       - name: Build the site
-        run: node tools/build.mjs
+        run: node tools/build.mjs --strict
 
       - name: Committed site/ matches a fresh build
         shell: bash
