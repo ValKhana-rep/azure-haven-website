@@ -256,7 +256,7 @@ export default {
         ` : ''}<a class="button ${hub ? 'button--secondary' : 'button--primary'}" href="${c.emailHref}" data-reserve-mailto>Email this request to the front desk</a>
         <button class="button button--secondary" type="button" data-reserve-copy-details>Copy request details</button>
       </p>${hub ? html`
-      <p class="reserve-saved__hub">Sign in with your Haven guest login, then include your reference and dates in the request.</p>` : ''}
+      <p class="reserve-saved__hub">Sign in with your Haven guest login, then include your reference and dates in the request. In the form, choose Booking as the type.</p>` : ''}
       <p class="reserve-saved__copy-fallback" data-reserve-copy-fallback hidden>
         <label for="reserve-copy-text">Select the text and press Ctrl+C or Cmd+C to copy it.</label>
         <textarea id="reserve-copy-text" readonly rows="6" data-reserve-copy-text></textarea>
