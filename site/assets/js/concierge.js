@@ -659,7 +659,7 @@
     var FORM_TROUBLE = /\b(forms?|submit\w*|buttons?|web ?page|this page|website|errors?|broken|not working|wont work|doesnt work|wont load|glitch\w*|payments? (failed|fails|failing|keeps failing|was declined|is declined|didnt work|doesnt work|wont work|error)|cards? (was |is |got |keeps getting |keeps being )?(declined|rejected|refused)|(cannot|cant|unable to) pay (online|by card|with my card)|checkout page|(on|using|with|from|via|in) (my |the |your |a |an )?(mobile|iphone|android|ipad|tablet|phone|app|browser|laptop|computer|safari|chrome|firefox|edge|mac|macbook|pc|desktop|windows)|froze|frozen|freez\w*|wont go through|didnt go through|doesnt go through|not going through|site is down|site was down|is down|crash\w*|loading)\b/
     var CANT_MAKE_MINE = /\b((cant|cannot|can not|wont|will not)( be able to)?|unable to|not able to|not be able to) make (my|our) (\w+ )?(reservations?|bookings?)\b/
     // 'my booking deposit', 'my stay longer', 'on your booking system' are not a missed booking
-    var NOT_MISSED = /\b(until|unless|before i know|without knowing|how (do|can|should) (i|we) (book|pay|reserve|make)|how to (book|pay|reserve)|on arrival|without a|can i call|can we call|do i have to call|(stay|spa|massage|tour|dinner|table) (reservations?|bookings?) how|longer|shorter|deposits?|payments?|systems?|online|website)\b/
+    var NOT_MISSED = /\b(until|unless|before (i|we) (know|find out|hear|see|check|decide)|without knowing|how (do|can|should) (i|we) (book|pay|reserve|make)|how to (book|pay|reserve)|on arrival|without a|can i call|can we call|do i have to call|(stay|spa|massage|tour|dinner|table) (reservations?|bookings?) how|longer|shorter|deposits?|payments?|systems?|online|website)\b/
     var CANCEL_CLUE = /\b(charged?|charges?|still (have to )?pay|pay anyway|paid|fees?|deposits?|lose|money|penalt\w*|on (the )?(\d|mon|tues?|wed|thur?s?|fri|sat|sun)\w*|today|tonight|tomorrow|after all|any ?more|next (week|month|\w+day)|this (week|weekend|month|\w+day))\b/
     function asksToCancel(q) {
       var lower = foldAccents(q.toLowerCase()).replace(/[‘’`']/g, '').replace(/\s+/g, ' ').replace(/\bchanging (rooms?|tables?)\b/g, ' ')
@@ -772,10 +772,10 @@
       // find "pimento-smoked snapper" (smoked is a different word, and the regex is whole-word).
       // 'our room', 'my villa', 'during our stay' says where, not what is asked for
       var whereless = lower0.replace(/\b(in|into|from|to|during|at|near|outside|inside|back to) (our|my) (rooms?|suites?|villas?|stays?|house)\b/g, ' ')
-      var asksRoom = ROOM_RE.test(whereless.replace(/\bbath[\s-]?house\b/g, ' '))
+      var asksRoom = ROOM_RE.test(whereless.replace(/\bbath[\s-]?house\b/g, ' ')) || ROOM_SEARCH.test(whereless) // 'can 4 guests fit in our room'
       // Children at the spa: the site publishes no rule, so no named treatment or headcount may say yes. A room asked for
       // in the same question keeps its answer, as before.
-      var kidsAtSpa = /\b(kids?|child(ren)?|toddlers?|teens?|teenagers?|infants?|babies|baby|little (boys?|girls?|ones?)|minors?|under[\s-]?(1[0-8]s?|age)|(aged?|age of|(he|she|they|who)(\u2019s|'s| is| are)) ([1-9]|1[0-7]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)(?! (people|guests|of us|adults|nights?|days?|hours?|minutes?))|ages?|age limits?|minimum age|how old|([1-9]|1[0-7]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)[\s-]?(years?|yrs?)[\s-]?olds?)\b/.test(lower0) && !/\b(adult (child|children|son|daughter|kids?)|grown[- ]up (child|children|kids?))\b/.test(lower0) && /\b(spa|bath[\s-]?house|treatments?|massages?|rituals?|scrubs?|wraps?|sound[\s-]?baths?|deep[\s-]?tissue|facials?)\b/.test(lower0)
+      var kidsAtSpa = /\b(kids?|child(ren)?|toddlers?|teens?|teenagers?|infants?|babies|baby|little (boys?|girls?|ones?)|minors?|under[\s-]?(1[0-8]s?|age)|(aged?|age of|(he|she|they|who)(\u2019s|'s| is| are)) ([1-9]|1[0-7]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)(?=\s*([.,;:!?)]|$|years?\b|yrs?\b|and\b|or\b|but\b))|ages?|age limits?|minimum age|how old|([1-9]|1[0-7]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)[\s-]?(years?|yrs?)[\s-]?olds?)\b/.test(lower0) && !/\b(adult (child|children|son|daughter|kids?)|grown[- ]up (child|children|kids?))\b/.test(lower0) && /\b(spa|bath[\s-]?house|treatments?|massages?|rituals?|scrubs?|wraps?|sound[\s-]?baths?|deep[\s-]?tissue|facials?)\b/.test(lower0)
       if (kidsAtSpa && !asksRoom) return { type: 'none', tokens: [] }
       for (var u = 0; u < UNKNOWN_TOPICS.length; u++) {
         if (UNKNOWN_TOPICS[u][0].test(lower0)) return { type: 'none', tokens: [], topic: UNKNOWN_TOPICS[u][1] }
@@ -787,9 +787,9 @@
       if (!asksRoom && /\b(safe|safety|unsafe|dangerous|crime)\b/.test(lower0) && !/\breef[\s-]?safe\b/.test(lower0)) return { type: 'none', tokens: [] }
       var party = partySize(lower0, asksRoom)
       // 'A wedding for 50 guests', 'can Blue Mahoe House host a reception for 60': an event headcount, not a room search.
-      if (party && byId['events-and-weddings'] && EVENT_RE.test(lower0) && !namedEntry(q) && (!asksRoom || (/\b(host|hold)\b/.test(lower0) && !/\b(rooms?|suites?|villas?|stays?|accommodations?|lodging|sleeps?)\b/.test(whereless))) && !(!asksRoom && GETTING_THERE.test(lower0))) return { type: 'answer', entry: byId['events-and-weddings'], score: 99, cov: 1, alts: [], tokens: [] }
+      if (party && byId['events-and-weddings'] && EVENT_RE.test(lower0) && !namedEntry(q) && !(MEAL_RE.test(lower0) && MEAL_ASK_RE.test(lower0)) && (!asksRoom || (/\b(host|hold)\b/.test(lower0) && !/\b(rooms?|suites?|villas?|stays?|accommodations?|lodging|sleeps?)\b/.test(whereless))) && !(!asksRoom && GETTING_THERE.test(lower0))) return { type: 'answer', entry: byId['events-and-weddings'], score: 99, cov: 1, alts: [], tokens: [] }
       // 'a shuttle for four from the villa': the number is the party travelling, not a room or a package
-      if (!asksRoom && GETTING_THERE.test(lower0)) { party = null; q = withoutParty(lower0).replace(/\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/g, ' ') }
+      if (!asksRoom && !ROOM_SEARCH.test(lower0) && GETTING_THERE.test(lower0)) { party = null; q = withoutParty(lower0).replace(/\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/g, ' ') }
       if (party && !asksRoom) {
         var thing = namedEntry(q)
         if (thing) return { type: 'answer', entry: thing, score: 99, cov: 1, alts: [], tokens: [] }
