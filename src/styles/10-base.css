@@ -5,15 +5,21 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    scroll-padding-block-start: calc(var(--header-h) + var(--s4));
+    /* Anchors and focus land below the header's real bottom edge (--header-bottom, from chrome.js), not the static
+       --header-h token: at 200% text the header wraps and is taller than the token (WCAG 2.4.11). */
+    scroll-padding-block-start: calc(var(--header-bottom, var(--header-h)) + var(--s4));
     background: var(--paper);
     color-scheme: light;
     hanging-punctuation: first last;
   }
+  /* JS off: the header is static and in the flow, so nothing covers the top of the viewport and no header room is needed. */
+  html:not([data-js]) { scroll-padding-block-start: var(--s4); }
   @media (prefers-reduced-motion: no-preference) {
     html:focus-within { scroll-behavior: smooth; }
   }
-  html[data-scroll-locked] { overflow: hidden; }
+  /* Menu open: the page stays put underneath. The gutter keeps the scrollbar's width so nothing moves sideways, and
+     overflow-anchor stops the browser moving the page while the header shrinks (chrome.js restores scrollY itself). */
+  html[data-scroll-locked] { overflow: hidden; scrollbar-gutter: stable; overflow-anchor: none; }
 
   body {
     margin: 0;
@@ -35,6 +41,7 @@
   /* ---- type ---- */
   :where(h1, h2, h3, h4) {
     margin: 0;
+    overflow-wrap: break-word; /* a single long word at 200% text wraps instead of scrolling the page */
     font-family: var(--serif);
     font-weight: 300;
     line-height: 1.08;
@@ -77,7 +84,10 @@
     transition: text-decoration-color var(--quick) ease, color var(--quick) ease;
   }
   :where(a):hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
-  :where(a[href^="tel:"], a[href^="mailto:"]) { white-space: nowrap; }
+  /* phone numbers wrap at spaces (and anywhere, if the column is narrower than one number) instead of running off a zoomed phone */
+  :where(a[href^="tel:"]) { overflow-wrap: anywhere; }
+  /* an email address has no spaces; let it break only when it would otherwise run off a narrow or zoomed screen */
+  :where(a[href^="mailto:"]) { overflow-wrap: anywhere; }
 
   /* ---- focus: one ring everywhere, magenta, offset so it never sits on the text ---- */
   :focus-visible {

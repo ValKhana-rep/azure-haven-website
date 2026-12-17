@@ -36,7 +36,7 @@
     light.innerHTML = FLARE
     var buttons = [], dots = []
 
-    list.setAttribute('role', 'presentation')
+    // The list keeps its list semantics; each hour's text is the tabpanel, inside its <li> (a <li> cannot be a tabpanel).
     hours.forEach(function (li, i) {
       var x = li.getAttribute('data-x') + '%', y = li.getAttribute('data-y') + '%'
       var b = document.createElement('button')
@@ -44,7 +44,7 @@
       b.className = 'daychart__tab'
       b.id = uid + '-tab-' + i
       b.setAttribute('role', 'tab')
-      b.setAttribute('aria-controls', li.id)
+      b.setAttribute('aria-controls', li.id + '-panel')
       b.style.setProperty('--x', x)
       var title = li.querySelector('.daychart__title')
       b.textContent = li.getAttribute('data-label')
@@ -68,9 +68,11 @@
       marks.appendChild(d)
       dots.push(d)
 
-      li.setAttribute('role', 'tabpanel')
-      li.setAttribute('aria-labelledby', b.id)
-      li.tabIndex = 0
+      var panel = li.querySelector('.daychart__text')
+      panel.id = li.id + '-panel'
+      panel.setAttribute('role', 'tabpanel')
+      panel.setAttribute('aria-labelledby', b.id)
+      panel.tabIndex = 0
       var im = li.querySelector('img')
       if (im) im.loading = 'eager'
     })
@@ -88,6 +90,8 @@
     function select(i, focus) {
       if (i < 0 || i >= hours.length || i === cur) { if (focus && buttons[i]) buttons[i].focus(); return }
       var first = cur < 0
+      // Earlier/Later moves into the newly open panel, and moving a node drops focus. Remember which control had it.
+      var stepFocus = step.contains(document.activeElement) ? document.activeElement.getAttribute('data-step') : null
       cur = i
       hours.forEach(function (li, k) {
         var on = k === i
@@ -106,7 +110,13 @@
       hours[i].querySelector('.daychart__text').appendChild(step)
       prev.disabled = i === 0
       next.disabled = i === hours.length - 1
-      if (focus) buttons[i].focus()
+      if (stepFocus !== null) {
+        // Keep focus on the same control; if it is now disabled (first or last hour), use the other one, else the hour's tab.
+        var same = stepFocus === '-1' ? prev : next, other = stepFocus === '-1' ? next : prev
+        if (!same.disabled) same.focus()
+        else if (!other.disabled) other.focus()
+        else buttons[i].focus()
+      } else if (focus) buttons[i].focus()
     }
     function onKey(e) {
       var n = null

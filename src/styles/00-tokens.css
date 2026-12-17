@@ -95,8 +95,6 @@
     --inset: max(var(--gutter), (100% - var(--page-max)) / 2);
     --section-y: clamp(3.5rem, 2rem + 4.5vw, 6.5rem);
     --header-h: 4.5rem;
-    --wren-w: 6.5rem;        /* the Ask Wren launcher, fixed into the header's last slot */
-    --wren-gap: var(--s5);
 
     /* ---- shape, line, motion ---- */
     --hair: 1px;
@@ -119,7 +117,7 @@
   }
 
   @media (width < 40rem) {
-    :root { --header-h: 4rem; --wren-gap: var(--s2); }
+    :root { --header-h: 4rem; }
   }
 
   /* ---- each page lives at one hour of the day (DESIGN.md, "Per-page assignments") ---- */

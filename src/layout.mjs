@@ -3,7 +3,8 @@
 //
 // Hooks other scripts rely on (keep stable):
 //   chrome.js     [data-site-header], [data-menu-toggle] (button; chrome.js drives aria-expanded and collapses
-//                 [data-menu] on narrow screens), [data-menu] (the nav list, id="site-menu"), [data-reserve-link].
+//                 [data-menu] when the header row does not fit inline: it measures the row, see initFit),
+//                 [data-menu] (the nav list, id="site-menu"), [data-reserve-link].
 //                 The toggle does nothing without JS: the skin should show it only under html[data-js]
 //                 (set by chrome.js), so with JS off the nav is a plain visible list.
 //   concierge.js  [data-concierge-mount] (empty container, id="concierge"), [data-concierge-open] buttons
@@ -36,18 +37,19 @@ const current = (slug, pageSlug) => (slug === pageSlug ? raw(' aria-current="pag
 function header(page, data) {
   return html`<header class="site-header" data-site-header>
       <div class="site-header__inner">
-        <a class="site-header__brand" href="index.html"${current('index', page.slug)}>
+        <a class="site-header__brand" href="index.html" aria-label="${esc(data.brand.name)}"${current('index', page.slug)}>
           <svg class="site-header__mark" viewBox="0 0 22 30" width="22" height="30" aria-hidden="true" focusable="false"><path d="M11 29C4 18 2 9 11 1c9 8 7 17 0 28Z" fill="#A2245E"/><circle cx="11" cy="28" r="2" fill="#003F5C"/></svg>
           <span class="site-header__name">${data.brand.name}</span>
         </a>
         <nav class="site-nav" id="site-nav" aria-label="Main">
-          <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-toggle data-menu-query="(max-width: 64rem)">
+          <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-toggle>
             <span class="site-nav__toggle-label">Menu</span>
           </button>
           <ul class="site-nav__list" id="site-menu" data-menu>
             ${NAV.map(
               (n) => html`<li class="site-nav__item"><a class="site-nav__link" href="${href(n.slug)}"${current(n.slug, page.slug)}>${n.label}</a></li>`,
             )}
+            <li class="site-nav__item site-nav__item--reserve"><a class="button button--primary" href="reserve.html"${current('reserve', page.slug)}>Request a reservation</a></li>
           </ul>
         </nav>
         <a class="site-header__reserve button button--primary" href="reserve.html" data-reserve-link${current('reserve', page.slug)}><span class="site-header__reserve-long">Request a reservation</span><span class="site-header__reserve-short">Reserve</span></a>
@@ -124,6 +126,16 @@ export function layout(page, body, data, { icons = '', css = true, publicData = 
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="text-scale" content="scale">
+    <script>
+      // The early marker stops the no-JS to JS layout jump. chrome.js sets data-menu-ready once the menu is wired;
+      // if that has not happened by the load event (script blocked, failed or threw), the marker goes and the plain nav returns.
+      (function () {
+        var r = document.documentElement;
+        r.setAttribute('data-js', '');
+        window.addEventListener('load', function () { if (!r.hasAttribute('data-menu-ready')) r.removeAttribute('data-js'); });
+      })();
+    </script>
     ${head.html}
     <link rel="icon" href="assets/img/favicon.ico" sizes="any">
     <link rel="icon" href="assets/img/favicon-32.png" type="image/png" sizes="32x32">

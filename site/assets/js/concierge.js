@@ -603,7 +603,9 @@
     var launcher = el('button', {
       type: 'button', class: 'wren__launcher', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'wren-panel',
       'aria-label': "Ask Wren, a search of this site's published answers", 'data-testid': 'wren-launcher'
-    }, 'Ask Wren')
+    })
+    // The name is a span so phones can hide it visually (the dot stays); aria-label keeps the full name.
+    launcher.appendChild(el('span', { class: 'wren__launcher-label' }, 'Ask Wren'))
 
     var dlg = el('dialog', { class: 'wren', id: 'wren-panel', 'aria-labelledby': 'wren-title', 'aria-describedby': 'wren-sub', 'data-testid': 'wren-panel' })
     var head = el('div', { class: 'wren__head' })
@@ -637,7 +639,9 @@
     foot.appendChild(document.createTextNode(' on the reserve page. The front desk is open 24 hours.'))
     dlg.appendChild(foot)
 
-    document.body.appendChild(launcher)
+    // In the header's last slot, so the header's container query can collapse its label (30-chrome.css).
+    var host = document.querySelector('.site-header__inner') || document.body
+    host.appendChild(launcher)
     document.body.appendChild(dlg)
 
     var opener = launcher
@@ -756,6 +760,8 @@
 
     function openPanel(from) {
       if (dlg.open) return
+      // The phone menu is a full-screen panel over the page: Wren opens only once the menu has closed.
+      if (AH.menu && AH.menu.isOpen && AH.menu.isOpen()) AH.menu.close(false)
       opener = from || document.activeElement || launcher
       clearReserve()
       dlg.show()
@@ -770,16 +776,21 @@
       input.focus()
     }
 
-    function closePanel() {
+    // restoreFocus: false when another control is taking focus (the menu opening); the close event fires later, so the flag is read there.
+    var restoreNext = true
+    function closePanel(opts) {
       if (!dlg.open) return
+      restoreNext = !(opts && opts.restoreFocus === false)
       dlg.close()
     }
 
     dlg.addEventListener('close', function () {
       launcher.setAttribute('aria-expanded', 'false')
       dlg.setAttribute('data-state', 'closed')
+      var restore = restoreNext
+      restoreNext = true
       var back = opener && document.contains(opener) ? opener : launcher
-      if (back && back.focus) back.focus()
+      if (restore && back && back.focus) back.focus()
     })
     // Wren is not modal, so focus may have moved elsewhere on the page: Escape still closes it, unless another control (the menu) already used the key.
     document.addEventListener('keydown', function (ev) {
@@ -807,6 +818,7 @@
 
     AH.concierge.open = function () { openPanel(document.activeElement) }
     AH.concierge.close = closePanel
+    AH.concierge.isOpen = function () { return dlg.open }
     AH.concierge.ask = ask
   }
 

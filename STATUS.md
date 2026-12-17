@@ -22,4 +22,4 @@ booking (reserve, my-stays, booking-core, e2e tests), tools (tools/qa, tools/che
 - Keep the original price numbers in JMD, or raise them to realistic JMD amounts? (Kept for now.)
 - Blue Mahoe House boardroom: 20 (original FAQ, used now) or 12 (original hidden data)?
 
-Not published, not committed to git. The original Base44 site is untouched.
+Repository: https://github.com/ValKhana-rep/azure-haven-website (public). Baseline 94fcc9f. Changes go through PRs (see the 2026-12-17 pipeline).
