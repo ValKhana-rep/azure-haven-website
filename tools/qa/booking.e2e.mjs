@@ -18,6 +18,8 @@ import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { chromiumLaunchOptions } from './chromium.mjs'
+import { checkKey, findKnownFailure, isNowPassing, loadKnownFailures } from './known-failures.mjs'
 
 process.env.DISABLE_TELEMETRY = '1'
 process.env.DO_NOT_TRACK = '1'
@@ -61,25 +63,23 @@ const LA = '2026-11-21T05:30:00Z'
 const PERSON = { name: 'Ada Test', email: 'ada@example.com', phone: '+1 876 555 0100', notes: 'e2e test' }
 
 // ---------- browser ----------
-function chromePath() {
-  if (process.env.CHROME_PATH) return process.env.CHROME_PATH
-  try {
-    const base = path.join(process.env.LOCALAPPDATA || '', 'ms-playwright')
-    const dir = fs.readdirSync(base).filter((d) => d.startsWith('chromium-')).sort().at(-1)
-    const sub = fs.readdirSync(path.join(base, dir)).find((x) => x.startsWith('chrome-win'))
-    return path.join(base, dir, sub, 'chrome.exe')
-  } catch { return undefined }
-}
-const browser = await chromium.launch({ executablePath: chromePath() })
+const browser = await chromium.launch(chromiumLaunchOptions())
 
 // ---------- tiny runner ----------
-class Fail extends Error {}
+// A Fail may name the check that failed (`check`); known failures match on the test name and that check name.
+class Fail extends Error {
+  constructor(msg, check) { super(msg); this.check = check }
+}
 const expect = (cond, msg) => { if (!cond) throw new Fail(msg) }
 let warnings = []
 const warn = (cond, msg) => { if (!cond) warnings.push(msg) }
 const tests = []
 const test = (name, fn) => tests.push({ name, fn })
 let openContexts = []
+let currentTest = ''
+const passedChecks = new Set() // checkKey(test, check) for every named check that passed in this run
+// Known failures are about the real site; a fixture run ignores the list so its results are not reported against it.
+const KNOWN_FILE = path.join(ROOT, 'tools/qa/known-failures.json')
 
 async function open(opts = {}) {
   const ctx = await browser.newContext({
@@ -263,8 +263,18 @@ async function reserve(p, id, q) {
   await p.goto(pageUrl('reserve.html', q ?? (id ? `?item=${encodeURIComponent(id)}` : '')))
 }
 async function noOverflow(p, where) {
-  const m = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }))
-  expect(m.sw <= m.cw, `${where}: horizontal overflow ${m.sw}px > ${m.cw}px`)
+  const m = await p.evaluate(() => {
+    const cw = document.documentElement.clientWidth
+    // the innermost elements that reach past the viewport, to say what is too wide
+    const wide = [...document.querySelectorAll('body *')]
+      .filter((el) => el.getBoundingClientRect().right > cw + 0.5 && ![...el.children].some((c) => c.getBoundingClientRect().right > cw + 0.5))
+      .slice(0, 3)
+      .map((el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).join('.') : ''))
+    return { sw: document.documentElement.scrollWidth, cw, wide }
+  })
+  const check = `${where}: horizontal overflow`
+  if (m.sw > m.cw) throw new Fail(`${check} ${m.sw}px > ${m.cw}px (widest: ${m.wide.join(', ') || 'not found'})`, check)
+  passedChecks.add(checkKey(currentTest, check))
 }
 async function targetsOk(p, where) {
   for (const id of ['next', 'back', 'submit', 'withdraw']) {
@@ -932,28 +942,53 @@ test('JavaScript off: reserve and my-stays are readable, the email/phone route i
 const only = args.only ? String(args.only) : null
 if (args.list) { tests.forEach((t) => console.log(t.name)); await browser.close(); process.exit(0) }
 console.log(`booking e2e against ${usingFixture ? 'FIXTURE ' : ''}${SITE}`)
-let failed = 0, passed = 0
+const known = usingFixture ? [] : loadKnownFailures(KNOWN_FILE)
+if (usingFixture) console.log('note: known failures (tools/qa/known-failures.json) are not applied to the fixture')
+const GITHUB = process.env.GITHUB_ACTIONS === 'true'
+const label = (test, check) => (check ? `${test} > ${check}` : test)
+let failed = 0, passed = 0, knownCount = 0
 const allWarnings = []
+const ranTests = new Map() // test name -> passed?
 for (const t of tests) {
   if (only && !t.name.includes(only)) continue
   warnings = []
   openContexts = []
+  currentTest = t.name
   const t0 = Date.now()
+  let testPassed = false
   try {
     await t.fn()
     for (const c of openContexts) {
       const p = c.pageRef
       if (p?.errors.length) throw new Fail(`uncaught page errors: ${p.errors.join(' | ')}`)
     }
+    testPassed = true
     passed++
     console.log(`  ok    ${t.name} (${Date.now() - t0} ms)`)
   } catch (e) {
-    failed++
-    console.log(`  FAIL  ${t.name}\n        ${e instanceof Fail ? e.message : (e.stack || e).toString().split('\n').slice(0, 3).join('\n        ')}`)
+    const check = e instanceof Fail ? e.check ?? null : null
+    const message = e instanceof Fail ? e.message : (e.stack || e).toString().split('\n').slice(0, 3).join('\n        ')
+    const entry = findKnownFailure(known, { test: t.name, check })
+    if (entry) {
+      knownCount++
+      console.log(`  KNOWN FAILURE  ${label(t.name, check)}\n        ${message}\n        reason: ${entry.reason} (listed ${entry.date})`)
+    } else {
+      failed++
+      console.log(`  FAIL  ${t.name}\n        ${message}`)
+    }
   }
+  ranTests.set(t.name, testPassed)
   for (const w of warnings) { console.log(`        warn: ${w}`); allWarnings.push(`${t.name}: ${w}`) }
   for (const c of openContexts) await c.close().catch(() => {})
 }
+// A listed known failure that now passes must come off the list, so the list stays honest.
+for (const entry of known) {
+  if (!ranTests.has(entry.test)) continue
+  if (!isNowPassing(entry, { testPassed: ranTests.get(entry.test), checksPassed: passedChecks })) continue
+  const text = `known failure now passing — remove it from tools/qa/known-failures.json: ${label(entry.test, entry.check)}`
+  console.log(`\n  NOTICE  ${text}`)
+  if (GITHUB) console.log(`::warning title=Known failure now passing::${text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`)
+}
 await browser.close()
-console.log(`\n${passed} passed, ${failed} failed, ${allWarnings.length} warnings${usingFixture ? ' (fixture, not the real site)' : ''}`)
+console.log(`\n${passed} passed, ${failed} failed, ${knownCount} known failure${knownCount === 1 ? '' : 's'}, ${allWarnings.length} warnings${usingFixture ? ' (fixture, not the real site)' : ''}`)
 process.exit(failed ? 1 : 0)

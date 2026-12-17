@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run it supersedes. Runs on main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Required status check. Every step must pass.
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright-core install --with-deps chromium
+
+      - name: Build the site
+        run: node tools/build.mjs
+
+      - name: Committed site/ matches a fresh build
+        run: git diff --exit-code -- site/
+
+      - name: Unit tests
+        run: node --test "tools/tests/*.test.mjs"
+
+      - name: Facts check
+        run: node tools/qa/facts.mjs
+
+      - name: Booking end-to-end
+        run: node tools/qa/booking.e2e.mjs
+
+  # Informational only: never blocks a merge and is not required by ci.
+  quality:
+    name: quality
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright-core install --with-deps chromium
+
+      - name: Build the site
+        run: node tools/build.mjs
+
+      - name: Prepare report folder
+        run: mkdir -p qa-reports
+
+      - name: Accessibility audit
+        run: node tools/qa/a11y.mjs --json=qa-reports/a11y.json
+
+      - name: Layout audit
+        run: node tools/qa/layout.mjs --out=qa-reports/layout
+
+      - name: Upload QA reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-reports
+          path: qa-reports/
+          if-no-files-found: warn

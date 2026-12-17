@@ -26,10 +26,10 @@
 import { chromium } from 'playwright-core'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { chromiumLaunchOptions } from './chromium.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const WIDTHS_ALL = [360, 390, 768, 1024, 1440, 1920]
@@ -41,15 +41,6 @@ const argv = Object.fromEntries(process.argv.slice(2).map((a) => { const m = a.r
 process.env.DISABLE_TELEMETRY = '1'
 process.env.DO_NOT_TRACK = '1'
 
-function findChrome() {
-  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH
-  const base = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.cache'), 'ms-playwright')
-  const dirs = fs.existsSync(base) ? fs.readdirSync(base).filter((d) => /^chromium-\d+$/.test(d)).sort().reverse() : []
-  for (const d of dirs) for (const s of fs.readdirSync(path.join(base, d)).filter((x) => x.startsWith('chrome-'))) {
-    for (const exe of ['chrome.exe', 'chrome']) { const p = path.join(base, d, s, exe); if (fs.existsSync(p)) return p }
-  }
-  throw new Error('No Chromium found under ' + base + '. Set CHROME_PATH.')
-}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // In-page code. Serialised by Playwright, so it must not reference anything outside itself.
@@ -489,7 +480,7 @@ async function runAudit({ dir, out, pages, widths, shots, jobs }) {
   if (pages) for (const p of pages) if (!files.includes(p)) fail(p, '-', '-', 'missing', `${path.join(dir, p + '.html')} does not exist`)
   if (!names.length) fail('-', '-', '-', 'missing', `no .html files in ${dir}`)
   if (!pages && !files.includes('my-stays') && files.length) notes.push('my-stays.html not found: print check skipped (not run against a full site)')
-  const browser = await chromium.launch({ executablePath: findChrome() })
+  const browser = await chromium.launch(chromiumLaunchOptions())
   const summary = {}
   const queue = names.slice()
   async function worker() {
