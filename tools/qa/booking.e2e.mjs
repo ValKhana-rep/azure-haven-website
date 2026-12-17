@@ -522,8 +522,13 @@ test('phone width 360px: every step fits, targets at least 24px, flow completes'
   await noOverflow(p, 'confirmation')
   expect(r.total && r.total.includes(J(2950)), `Solstice total "${r.total}" lacks ${J(2950)}`)
   await records(p)
-  await noOverflow(p, 'my-stays')
+  // The my-stays overflow is a listed known failure, so its Fail is held and rethrown last. The touch targets and
+  // the page-error check still run first: a new undersized button or page error fails the test even with the waiver.
+  let heldOverflow = null
+  try { await noOverflow(p, 'my-stays') } catch (e) { if (!(e instanceof Fail)) throw e; heldOverflow = e }
   await targetsOk(p, 'my-stays')
+  expect(!p.errors.length, `my-stays page errors: ${p.errors.join(' | ')}`)
+  if (heldOverflow) throw heldOverflow
 })
 
 test('review: saving without ticking the acknowledgement is refused', async () => {

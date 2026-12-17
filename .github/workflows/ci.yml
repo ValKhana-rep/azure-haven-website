@@ -38,7 +38,18 @@ jobs:
         run: node tools/build.mjs
 
       - name: Committed site/ matches a fresh build
-        run: git diff --exit-code -- site/
+        shell: bash
+        run: |
+          # Fails on any change under site/: a modified or deleted tracked file, or an untracked file (a new
+          # page template whose generated HTML was not committed). Ignored files are not listed.
+          changes="$(git status --porcelain --untracked-files=all -- site/)"
+          if [ -n "$changes" ]; then
+            echo "::error title=site/ is out of date::Run 'node tools/build.mjs' and commit every change under site/ (new files included)."
+            printf '%s\n' "$changes"
+            git --no-pager diff -- site/ || true
+            exit 1
+          fi
+          echo "site/ matches a fresh build."
 
       - name: Unit tests
         run: node --test "tools/tests/*.test.mjs"
@@ -76,6 +87,8 @@ jobs:
         run: mkdir -p qa-reports
 
       - name: Accessibility audit
+        # A failing audit must not skip the layout audit: both reports are always produced.
+        continue-on-error: true
         run: node tools/qa/a11y.mjs --json=qa-reports/a11y.json
 
       - name: Layout audit
