@@ -7,6 +7,8 @@
 //
 // One broken or missing page is reported and never stops the others. Exit code 1 if any page failed.
 // Also concatenates src/styles/*.css (filename order) into <out>/assets/css/site.css when any exist.
+// CSS structure check (each src/styles/*.css): braces balance, no declaration where only rules are allowed,
+// and no rule left outside @layer after the file's opening layer closes. See scanCss below.
 // Link check (every page, <head> and <body>): href, src and srcset, both quote styles and unquoted.
 // Local page targets and their #ids, local asset files and icon <use> ids are checked. External URLs,
 // mailto:, tel: and data: are skipped. A broken target is a warning; --strict turns warnings into a failure.
@@ -103,11 +105,159 @@ if (fs.existsSync(ICONS_FILE)) {
 }
 const iconIds = new Set([...icons.matchAll(/<symbol[^>]*\sid="([^"]+)"/g)].map((m) => m[1]))
 
+// ---------------------------------------------------------------- CSS structure (pure; run on each src/styles file)
+// A small hand-written scanner, not a CSS parser. maskCss blanks comments, strings and unquoted url(...), so the
+// braces, colons and semicolons inside them never count. scanCss then walks the rest with a stack of open blocks.
+// It reports:
+//   1. braces that do not balance, or that go negative;
+//   2. a declaration (or any other statement) where only rules are allowed: the top level, or directly inside
+//      @layer, @media, @container, @supports. Declarations are fine inside a style rule, inside a descriptor
+//      block (@property, @font-face, ...), and in any at-rule nested inside those (CSS nesting);
+//   3. when the file opens with `@layer <name> {`: a rule or declaration outside every @layer after that first
+//      layer has closed. Further @layer blocks may follow it (20-components.css, 50-index.css). A rule with a
+//      comment that says "unlayered" directly above it is allowed (30-chrome.css documents one that way).
+const DESCRIPTOR_AT = new Set(['property', 'font-face', 'page', 'counter-style', 'font-feature-values', 'position-try'])
+const DECLARATION = /^(?:--[\w-]+|-?[a-zA-Z_][\w-]*)\s*:/
+
+/** Comments, strings and unquoted url(...) replaced by spaces (newlines kept), so the rest is code only. */
+function maskCss(src) {
+  const blank = (s) => s.replace(/[^\n]/g, ' ')
+  const comments = [] // { start, end, text }
+  const problems = [] // { index, message }
+  let out = ''
+  let i = 0
+  while (i < src.length) {
+    const c = src[i]
+    if (c === '/' && src[i + 1] === '*') {
+      const close = src.indexOf('*/', i + 2)
+      const end = close === -1 ? src.length : close + 2
+      if (close === -1) problems.push({ index: i, message: 'comment is never closed' })
+      comments.push({ start: i, end, text: src.slice(i + 2, close === -1 ? src.length : close) })
+      out += blank(src.slice(i, end))
+      i = end
+    } else if (c === '"' || c === "'") {
+      let j = i + 1
+      while (j < src.length && src[j] !== c && src[j] !== '\n') j += src[j] === '\\' ? 2 : 1
+      j = Math.min(j, src.length)
+      const closed = src[j] === c
+      if (!closed) problems.push({ index: i, message: 'string is never closed' })
+      out += c + blank(src.slice(i + 1, j)) + (closed ? c : '')
+      i = closed ? j + 1 : j
+    } else if (/^url\(/i.test(src.slice(i, i + 4)) && !/[\w-]/.test(src[i - 1] ?? '')) {
+      const open = i + 3
+      let k = open + 1
+      while (k < src.length && /\s/.test(src[k])) k++
+      if (src[k] === '"' || src[k] === "'") { out += src.slice(i, open + 1); i = open + 1; continue } // a quoted url is a string
+      const close = src.indexOf(')', open + 1)
+      const end = close === -1 ? src.length : close
+      out += src.slice(i, open + 1) + blank(src.slice(open + 1, end)) + (close === -1 ? '' : ')')
+      i = close === -1 ? src.length : close + 1
+    } else if (c === '\\') {
+      out += src.slice(i, i + 2)
+      i += 2
+    } else {
+      out += c
+      i++
+    }
+  }
+  return { masked: out, comments, problems }
+}
+
+/** Problems in one stylesheet: [{ line, message }]. Pure: no files, no output. */
+function scanCss(src) {
+  const { masked, comments, problems } = maskCss(src) // masked: same length and line breaks as src
+  const found = [...problems] // { index, message }
+  const starts = [0]
+  for (let k = 0; k < masked.length; k++) if (masked[k] === '\n') starts.push(k + 1)
+  const lineAt = (index) => {
+    let lo = 0
+    let hi = starts.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if (starts[mid] <= index) lo = mid
+      else hi = mid - 1
+    }
+    return lo + 1
+  }
+  const shown = (text) => {
+    const t = text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ').trim()
+    return t.length > 60 ? `${t.slice(0, 57)}...` : t
+  }
+  const opensWithLayer = /^@layer\b[^;{]*\{/.test(masked.trimStart())
+  const stack = [{ kind: 'root', open: -1, layer: false }]
+  const permissive = () => stack.some((f) => f.kind === 'style' || f.kind === 'desc') // declarations allowed here
+  const inLayer = () => stack.some((f) => f.layer)
+  const inKeyframes = () => stack.some((f) => f.kind === 'keyframes') // keyframe selectors (from, 50%) are not cascade rules
+  const startOf = (from, to) => { let s = from; while (s < to && /\s/.test(masked[s])) s++; return s }
+  const unlayeredAbove = (at) => {
+    for (let c = comments.length - 1; c >= 0; c--) {
+      if (comments[c].end > at) continue
+      return masked.slice(comments[c].end, at).trim() === '' && /\bunlayered\b/i.test(comments[c].text)
+    }
+    return false
+  }
+  let firstLayer = null // the frame of the file's opening @layer block
+  let closedAt = null // index of the } that closed firstLayer
+  let pending = 0 // index just after the last ; { or }
+
+  /** Text from `from` to `to` that is a statement or trailing text: only legal where rules are allowed if it is not an at-rule. */
+  const checkStatement = (from, to) => {
+    const text = masked.slice(from, to).trim()
+    if (!text || permissive() || text.startsWith('@')) return
+    const message = DECLARATION.test(text)
+      ? `declaration outside any rule: "${shown(src.slice(from, to))}"`
+      : `text outside any rule: "${shown(src.slice(from, to))}"`
+    found.push({ index: startOf(from, to), message })
+  }
+
+  for (let k = 0; k < masked.length; k++) {
+    const c = masked[k]
+    if (c === ';') {
+      checkStatement(pending, k)
+      pending = k + 1
+    } else if (c === '{') {
+      const at = startOf(pending, k)
+      const text = masked.slice(at, k).trim()
+      if (text.startsWith('@')) {
+        const name = (/^@([\w-]+)/.exec(text) || [])[1] || ''
+        const kind = DESCRIPTOR_AT.has(name) ? 'desc' : /keyframes$/.test(name) ? 'keyframes' : 'rules'
+        const frame = { kind, open: k, layer: name === 'layer' }
+        if (frame.layer && stack.length === 1 && opensWithLayer && !firstLayer) firstLayer = frame
+        stack.push(frame)
+      } else {
+        if (closedAt !== null && !permissive() && !inLayer() && !inKeyframes() && !unlayeredAbove(at)) {
+          found.push({ index: at, message: `rule outside every @layer: "${shown(src.slice(at, k))}" (the layer opened on line ${lineAt(firstLayer.open)} closed on line ${lineAt(closedAt)})` })
+        }
+        stack.push({ kind: 'style', open: k, layer: false })
+      }
+      pending = k + 1
+    } else if (c === '}') {
+      checkStatement(pending, k)
+      pending = k + 1
+      if (stack.length === 1) found.push({ index: k, message: 'unexpected } with no block open' })
+      else {
+        const frame = stack.pop()
+        if (frame === firstLayer) closedAt = k
+      }
+    }
+  }
+  checkStatement(pending, masked.length)
+  for (const frame of stack.slice(1)) found.push({ index: frame.open, message: 'this { is never closed' })
+
+  return found
+    .sort((a, b) => a.index - b.index)
+    .map((p) => ({ line: lineAt(p.index), message: p.message }))
+}
+
 // ---------------------------------------------------------------- CSS
 const cssOut = path.join(OUT_DIR, 'assets/css/site.css')
 let cssFiles = []
 if (fs.existsSync(STYLES_DIR)) {
   cssFiles = fs.readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css')).sort((a, b) => a.localeCompare(b, 'en'))
+}
+for (const f of cssFiles) {
+  const where = rel(path.join(STYLES_DIR, f))
+  for (const p of scanCss(fs.readFileSync(path.join(STYLES_DIR, f), 'utf8'))) warn(`${where}:${p.line}`, p.message)
 }
 if (cssFiles.length) {
   const css = cssFiles
