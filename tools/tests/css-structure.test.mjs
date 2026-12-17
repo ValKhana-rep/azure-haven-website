@@ -188,6 +188,78 @@ describe('declarations outside rules', () => {
   })
 })
 
+describe('multiline at-rule preludes', () => {
+  test('a multiline @container style() condition inside @layer passes --strict', () => {
+    const css = [
+      '@layer base {',
+      '  @container style(',
+      '    --layout: compact',
+      '  ) {',
+      '    .reserve { padding: 1rem }',
+      '  }',
+      '}',
+      '',
+    ].join('\n')
+    const r = cleanSite(css, { strict: true })
+    assert.equal(r.code, 0, r.text)
+    assert.deepEqual(cssWarnings(r.text), [])
+  })
+
+  test('a multiline @supports condition inside @layer passes --strict', () => {
+    const css = [
+      '@layer base {',
+      '  @supports (',
+      '    display: grid',
+      '  ) {',
+      '    .x { display: grid }',
+      '  }',
+      '}',
+      '',
+    ].join('\n')
+    const r = cleanSite(css, { strict: true })
+    assert.equal(r.code, 0, r.text)
+    assert.deepEqual(cssWarnings(r.text), [])
+  })
+
+  test('a multiline @media condition with rules passes --strict', () => {
+    const css = '@media (\n  width > 40rem\n) {\n  .grid { display: grid }\n}\n'
+    const r = cleanSite(css, { strict: true })
+    assert.equal(r.code, 0, r.text)
+    assert.deepEqual(cssWarnings(r.text), [])
+  })
+
+  test('a multiline @media condition with a colon in a feature passes --strict', () => {
+    const css = '@media (\n  min-width: 40rem\n) {\n  .grid { display: grid }\n}\n'
+    const r = cleanSite(css, { strict: true })
+    assert.equal(r.code, 0, r.text)
+    assert.deepEqual(cssWarnings(r.text), [])
+  })
+
+  test('the real orphan declaration in @layer is still reported', () => {
+    const { text } = buildCss('@layer base { color: red\n.review { color: blue } }\n')
+    const w = cssWarnings(text)
+    assert.equal(w.length, 1)
+    assert.match(w[0], /:1: declaration outside any rule: "color: red"/)
+  })
+
+  test('a real orphan declaration right after a multiline @container condition is still reported', () => {
+    const css = [
+      '@layer base {',
+      '  @container style(',
+      '    --layout: compact',
+      '  ) {',
+      '    color: red',
+      '    .review { color: blue }',
+      '  }',
+      '}',
+      '',
+    ].join('\n')
+    const w = cssWarnings(buildCss(css).text)
+    assert.equal(w.length, 1, w.join('\n'))
+    assert.match(w[0], /:5: declaration outside any rule: "color: red"/)
+  })
+})
+
 describe('layer boundaries', () => {
   test('a rule leaking after the opening layer closes is reported', () => {
     const { text } = buildCss('@layer base {\n  .a { color: red }\n}\n.leak { color: blue }\n')

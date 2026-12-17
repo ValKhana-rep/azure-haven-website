@@ -123,6 +123,19 @@ const DECLARATION = /^(?:--[\w-]+|-?[a-zA-Z_][\w-]*)\s*:/
 // A line of a rule's prelude that reads as a declaration: "color: red" (colon then whitespace). a:hover and ::before have no space after the colon.
 const DECLARATION_LINE = /^[ \t]*(?=-{0,2}[a-z][a-z0-9-]*[ \t]*:[ \t]+\S)/m
 
+/** masked from `from` to `to`, with everything inside an unclosed ( blanked (line breaks kept): a multiline condition is not a declaration list. */
+function outsideParens(masked, from, to) {
+  let depth = 0
+  let out = ''
+  for (let i = from; i < to; i++) {
+    const c = masked[i]
+    out += depth > 0 && c !== ')' && c !== '\n' ? ' ' : c
+    if (c === '(') depth++
+    else if (c === ')' && depth > 0) depth--
+  }
+  return out
+}
+
 /** Comments, strings and unquoted url(...) replaced by spaces (newlines kept), so the rest is code only. */
 function maskCss(src) {
   const blank = (s) => s.replace(/[^\n]/g, ' ')
@@ -229,7 +242,8 @@ function scanCss(src) {
       const at = startOf(pending, k)
       const text = masked.slice(at, k).trim()
       // In a rule-only context a declaration with no semicolon would swallow the next rule's selector: "color: red" + ".x {".
-      const decl = permissive() ? null : DECLARATION_LINE.exec(masked.slice(at, k))
+      // An at-rule prelude (first character @) is never checked: its lines are conditions, even when they contain a colon.
+      const decl = permissive() || text.startsWith('@') ? null : DECLARATION_LINE.exec(outsideParens(masked, at, k))
       if (decl) {
         const start = at + decl.index + decl[0].length
         const nl = src.indexOf('\n', start)
