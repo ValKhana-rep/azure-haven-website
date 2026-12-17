@@ -34,6 +34,8 @@
     align-items: end;
   }
   .page--index .day__heading { font-size: var(--step-5); max-inline-size: 12ch; text-wrap: balance; }
+  /* below the wide layout the day's heading may not outsize the page title: same scale as the opener h1, h2 cap */
+  @media (width < 60rem) { .page--index .day__heading { font-size: min(clamp(2.5rem, 1.6rem + 3.2vw, 4.25rem), var(--fit-h2-bleed)); } }
   .page--index .day__intro { font: 300 var(--step-1) / 1.5 var(--serif); color: var(--fg-2); max-inline-size: 24em; margin: 0; }
   /* the chart art keeps two labels under the 14px floor; the floor wins on this page */
   .page--index :is(.daychart__key, .daychart__now-label) { font-size: var(--step--2); }
@@ -178,6 +180,7 @@
       align-items: start;
     }
     .page--index .season > :not(.season__list) { grid-column: 1; }
+    .page--index .season__heading { font-size: min(var(--step-4), 6.5cqi); } /* "December" in the narrow column at 200% text */
     .page--index .season__intro, .page--index .season__more { margin-block-start: 0; }
     .page--index .season__list { grid-column: 2; grid-row: 1 / span 3; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
     /* the link follows the list in reading and tab order, so it sits under it */

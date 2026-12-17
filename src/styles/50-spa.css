@@ -125,6 +125,11 @@
      has (it falls back to stacked entries when text is zoomed). Every request button carries the
      same words, so a fixed price column keeps the prices and buttons aligned down the menu. */
   .spa-menu__list.spa-menu__list { container: spa-menu / inline-size; }
+  /* 200% text on a phone: the price column left the name too little room for its longest word, so the price goes under it */
+  @container spa-menu (inline-size < 12rem) {
+    .treatment__name.treatment__name { grid-column: 1 / -1; }
+    .treatment__price { grid-column: 1 / -1; grid-row: 2; text-align: start; }
+  }
   @container spa-menu (inline-size >= 40rem) {
     .treatment.treatment {
       grid-template-columns: minmax(0, 1fr) 7rem auto;

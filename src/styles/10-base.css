@@ -47,8 +47,8 @@
   /* ---- type ---- */
   :where(h1, h2, h3, h4) {
     margin: 0;
-    hyphens: auto; /* lang="en" on <html>: a long word breaks at a syllable with a hyphen, not mid-word */
-    overflow-wrap: break-word; /* last resort: a word that still does not fit (200% text) wraps instead of scrolling the page */
+    hyphens: manual; /* whole words: the size caps (--fit-h1, --fit-h2) make them fit; see the narrow container rule below */
+    overflow-wrap: break-word; /* last resort: a word that still does not fit wraps instead of scrolling the page */
     font-family: var(--serif);
     font-weight: 300;
     line-height: 1.08;
@@ -56,12 +56,14 @@
     text-wrap: balance;
     color: inherit;
   }
-  /* Display sizes stop at a share of their own container (cqi) plus a rem floor, so the longest word ("December", "Catamaran")
-     fits at 360px and 200% text while the type still grows with root text. Desktop is unchanged: the cap is above the scale. */
-  :where(h1) { font-size: min(var(--step-5), calc(19cqi + 0.5rem)); letter-spacing: -0.024em; line-height: 1.02; }
-  :where(h2) { font-size: min(var(--step-4), calc(19cqi + 0.5rem)); letter-spacing: -0.02em; }
+  /* --step-3 to --step-5 carry the container cap themselves (00-tokens) */
+  :where(h1) { font-size: var(--step-5); letter-spacing: -0.024em; line-height: 1.02; }
+  :where(h2) { font-size: var(--step-4); letter-spacing: -0.02em; }
   :where(h3) { font-size: var(--step-2); font-weight: 400; line-height: 1.18; }
   :where(h4) { font-size: var(--step-1); font-weight: 400; line-height: 1.25; }
+  /* last resort in a really tight container: break at a syllable, with a hyphen (lang="en" on <html>). rem follows root
+     text, and this is under 100px at 100% text, so no page there ever hyphenates a heading. */
+  @container (width < 6rem) { :where(h1, h2, h3, h4) { hyphens: auto; } }
   :where(p, ul, ol, dl, figure, blockquote, address, fieldset, table) { margin: 0; }
   :where(p, li, dd) { text-wrap: pretty; }
   :where(p) { max-inline-size: var(--measure); }
