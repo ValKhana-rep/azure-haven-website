@@ -1,5 +1,6 @@
 // The two build targets. Public: no /help/ link, no fetch(, and the build reproduces the committed site/ byte for byte.
 // Connected: the three Hub links, the request copy, the final-step form, the asset copy, and the guard.
+// Wren AI (connected only): the wren-endpoint meta, wren-ai.js after concierge.js, and assets/data/wren-knowledge.json.
 // Every build writes to a temp folder, never to site/ or dist-connected/.
 // Run: node --test tools/tests/build-targets.test.mjs
 import { test, describe, before, after } from 'node:test'
@@ -10,6 +11,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stripJsComments, FETCH_CALL, HUB_PATH, scanTree } from '../qa/guard.mjs'
+import siteData from '../../content/site-data.mjs'
+import { publicFacts, wrenKnowledge, INTERNAL_KEYS, WREN_KNOWLEDGE_FILE } from '../../src/lib/wren-knowledge.mjs'
+import { WREN_ENDPOINT } from '../../src/layout.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BUILD = path.join(ROOT, 'tools/build.mjs')
@@ -26,6 +30,18 @@ function build(args) {
 }
 const read = (dir, file) => fs.readFileSync(path.join(dir, file), 'utf8')
 const listHtml = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.html'))
+/** Every file under dir, relative, with / separators. */
+const listAll = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
+  .filter((e) => e.isFile())
+  .map((e) => path.relative(dir, path.join(e.parentPath ?? e.path, e.name)).split(path.sep).join('/'))
+const WREN_META = /<meta name="wren-endpoint"/
+const WREN_SCRIPT = /wren-ai\.js/
+/** Every key at any depth of a JSON value. */
+const keysOf = (v, found = new Set()) => {
+  if (Array.isArray(v)) v.forEach((x) => keysOf(x, found))
+  else if (v && typeof v === 'object') for (const k of Object.keys(v)) { found.add(k); keysOf(v[k], found) }
+  return found
+}
 
 describe('public target', () => {
   const out = path.join(tmp, 'public')
@@ -60,6 +76,24 @@ describe('public target', () => {
 
   test('the committed public site passes the public guard', () => {
     assert.deepEqual(scanTree(SITE, 'public').problems, [])
+  })
+
+  test('no Wren AI in the public build: no wren-endpoint meta, no wren-ai.js, no knowledge file', () => {
+    for (const f of listHtml(out)) {
+      const html = read(out, f)
+      assert.doesNotMatch(html, WREN_META, `${f} has the wren-endpoint meta`)
+      assert.doesNotMatch(html, WREN_SCRIPT, `${f} loads wren-ai.js`)
+      assert.doesNotMatch(html, /\/azure-haven\/api\//, `${f} names the Hub's API`)
+    }
+    for (const dir of [out, SITE]) {
+      const wren = listAll(dir).filter((f) => /wren/i.test(f))
+      assert.deepEqual(wren, [], `${dir} has Wren AI files`)
+    }
+  })
+
+  test('the public build does not warn about a connected-only script in site/', () => {
+    const r = build([`--out=${path.join(tmp, 'public-again')}`])
+    assert.doesNotMatch(r.out, /connected-only script in the public site/)
   })
 
   test('the reserve page keeps its public wording and has no Hub form', () => {
@@ -140,6 +174,82 @@ describe('connected target', () => {
     assert.equal(r.status, 2)
     assert.match(r.out, /must not write into the public site/)
     assert.equal(fs.readdirSync(SITE).sort().join(','), before)
+  })
+
+  test('every page carries the wren-endpoint meta in <head>, with the Hub path', () => {
+    for (const f of listHtml(out)) {
+      const html = read(out, f)
+      const head = html.slice(0, html.indexOf('</head>'))
+      const metas = head.match(/<meta name="wren-endpoint" content="([^"]*)">/g) || []
+      assert.equal(metas.length, 1, `${f}: expected one wren-endpoint meta in <head>`)
+      assert.ok(metas[0].includes('content="/azure-haven/api/wren"'), `${f}: ${metas[0]}`)
+      assert.equal(WREN_ENDPOINT, '/azure-haven/api/wren')
+    }
+  })
+
+  test('every page loads wren-ai.js deferred, once, after concierge.js', () => {
+    for (const f of listHtml(out)) {
+      const html = read(out, f)
+      const srcs = [...html.matchAll(/<script src="([^"]+)"( defer)?><\/script>/g)]
+      const names = srcs.map((m) => m[1])
+      assert.equal(names.filter((n) => n === 'assets/js/wren-ai.js').length, 1, `${f}: wren-ai.js not loaded once`)
+      assert.ok(names.indexOf('assets/js/wren-ai.js') > names.indexOf('assets/js/concierge.js'), `${f}: wren-ai.js before concierge.js`)
+      assert.ok(names.includes('assets/js/concierge.js'), `${f}: no concierge.js`)
+      assert.ok(srcs.find((m) => m[1] === 'assets/js/wren-ai.js')[2], `${f}: wren-ai.js is not deferred`)
+    }
+  })
+
+  test('wren-ai.js is copied from src/connected/assets, and only into the connected build', () => {
+    const copied = path.join(out, 'assets/js/wren-ai.js')
+    assert.ok(fs.existsSync(copied), 'dist has no assets/js/wren-ai.js')
+    assert.ok(fs.readFileSync(copied).equals(fs.readFileSync(path.join(ROOT, 'src/connected/assets/js/wren-ai.js'))))
+    assert.equal(fs.existsSync(path.join(SITE, 'assets/js/wren-ai.js')), false, 'site/assets/js/wren-ai.js exists: GitHub Pages would serve it')
+  })
+
+  test('wren-knowledge.json: the public facts from site-data, sorted, pretty-printed, with generatedFrom', () => {
+    const file = path.join(out, WREN_KNOWLEDGE_FILE)
+    assert.equal(WREN_KNOWLEDGE_FILE, 'assets/data/wren-knowledge.json')
+    const text = fs.readFileSync(file, 'utf8')
+    assert.equal(text, wrenKnowledge(siteData), 'the file is not what wrenKnowledge(site-data) gives')
+    assert.equal(text, `${JSON.stringify(JSON.parse(text), null, 2)}\n`, 'not pretty-printed with two spaces')
+    const json = JSON.parse(text)
+    assert.equal(json.generatedFrom, 'content/site-data.mjs')
+    // The facts the pages show are there.
+    assert.equal(json.brand.name, siteData.brand.name)
+    assert.equal(json.policies.checkIn, siteData.policies.checkIn)
+    assert.equal(json.policies.cancellation, siteData.policies.cancellation)
+    assert.equal(json.contact.phone, siteData.contact.phone)
+    assert.deepEqual(json.stays.map((s) => s.price), siteData.stays.map((s) => s.price))
+    assert.deepEqual(json.faq, publicFacts(siteData.faq))
+    // Internal-only fields and unpublished (null) facts are gone, at every depth.
+    const keys = keysOf(json)
+    for (const k of INTERNAL_KEYS) assert.equal(keys.has(k), false, `internal key "${k}" leaked`)
+    assert.doesNotMatch(text, /: null/)
+    // Deterministic: every object's keys are in sorted order.
+    const sorted = (v) => {
+      if (Array.isArray(v)) return v.every(sorted)
+      if (v && typeof v === 'object') {
+        const k = Object.keys(v)
+        return k.join('\u0000') === [...k].sort().join('\u0000') && k.every((x) => sorted(v[x]))
+      }
+      return true
+    }
+    assert.ok(sorted(json), 'keys are not sorted')
+    // Same data, same bytes.
+    assert.equal(wrenKnowledge(siteData), wrenKnowledge(siteData))
+  })
+
+  test('publicFacts strips internal keys and nulls and sorts keys, without touching arrays order', () => {
+    const input = { z: 1, photo: 'p', a: { sortMinutes: 5, b: null, a: [3, null, { outletId: 'x', y: 2, link: {}, nav: [] }] }, periodNote: 'n' }
+    assert.equal(JSON.stringify(publicFacts(input)), '{"a":{"a":[3,{"y":2}]},"z":1}')
+  })
+
+  test('the connected build warns when a connected-only script sits in the public assets', () => {
+    const assets = path.join(tmp, 'assets-with-wren')
+    fs.cpSync(path.join(SITE, 'assets'), path.join(assets, 'assets'), { recursive: true })
+    fs.writeFileSync(path.join(assets, 'assets/js/wren-ai.js'), '// misplaced\n')
+    const r = build(['--target=connected', `--assets=${assets}`, `--out=${path.join(tmp, 'connected-misplaced')}`])
+    assert.match(r.out, /connected-only script in the public site/)
   })
 
   test('an unknown target is refused', () => {
