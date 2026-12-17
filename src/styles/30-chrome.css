@@ -35,6 +35,15 @@
     white-space: nowrap;
   }
   .site-header__mark { inline-size: 1.125rem; block-size: 1.5rem; flex: none; }
+  /* Large text on a phone (150-200%): the room left beside Menu and Ask Wren is too small for the name, which
+     ran under both. The mark stays; the link keeps the name as its aria-label (src/layout.mjs). A rem threshold in a
+     container query follows the text size, so at 100% text this never applies (12rem = 192px; the narrowest
+     phone leaves about 208px). */
+  .site-header__inner { container: site-header / inline-size; }
+  @container site-header (width < 12rem) {
+    .site-header__brand { flex: none; }
+    .site-header__name { display: none; }
+  }
   .site-header__name {
     font: 400 1.5rem / 1 var(--serif);
     letter-spacing: -0.005em;
@@ -255,7 +264,9 @@
   .site-footer__address p { max-inline-size: none; }
   .site-footer__address p + p { margin-block-start: var(--s1); }
   .site-footer__address a { display: inline-block; padding-block: 0.15rem; }
-  .site-footer__hours { margin-block-start: var(--s5); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2) var(--s4); }
+  /* a long address breaks at 200% text instead of pushing the page sideways */
+  .site-footer__address a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
+  .site-footer__hours { margin-block-start: var(--s5); display: grid; grid-template-columns: fit-content(55%) minmax(0, 1fr); gap: var(--s2) var(--s4); }
   .site-footer__hours-row {
     display: grid;
     grid-column: 1 / -1;
