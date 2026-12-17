@@ -24,6 +24,7 @@ import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { chromiumLaunchOptions } from './chromium.mjs'
 
 process.env.DISABLE_TELEMETRY = '1'
 process.env.DO_NOT_TRACK = '1'
@@ -65,15 +66,8 @@ const axeSrc = path.join(root, 'node_modules', 'axe-core', 'axe.min.js')
 if (!fs.existsSync(axeSrc)) { console.error('axe-core missing: run npm i -D axe-core'); process.exit(2) }
 
 // ---------- browser ----------
-async function launch() {
-  const base = (process.env.LOCALAPPDATA || '') + '/ms-playwright/'
-  if (process.env.CHROME_PATH) return chromium.launch({ executablePath: process.env.CHROME_PATH })
-  try {
-    const v = fs.readdirSync(base).filter(x => /^chromium-\d+$/.test(x)).sort().pop()
-    const d = v && fs.readdirSync(base + v).find(x => x.startsWith('chrome-win'))
-    if (d) return await chromium.launch({ executablePath: `${base}${v}/${d}/chrome.exe` })
-  } catch { /* fall through */ }
-  return chromium.launch()
+function launch() {
+  return chromium.launch(chromiumLaunchOptions())
 }
 
 // ---------- findings ----------
