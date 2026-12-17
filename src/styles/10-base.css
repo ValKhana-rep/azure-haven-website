@@ -98,8 +98,11 @@
     transition: text-decoration-color var(--quick) ease, color var(--quick) ease;
   }
   :where(a):hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
-  /* phone numbers wrap at spaces (and anywhere, if the column is narrower than one number) instead of running off a zoomed phone */
-  :where(a[href^="tel:"]) { overflow-wrap: anywhere; }
+  /* a phone number moves to the next line whole, never split after its +1 or its hyphen. At 200% text it fits a 360px phone
+     but not a 320px one, so below 360px it may wrap at its spaces instead of pushing the page sideways (WCAG 1.4.10) */
+  @media (width >= 360px) {
+    :where(a[href^="tel:"]) { white-space: nowrap; }
+  }
   /* an email address has no spaces; let it break only when it would otherwise run off a narrow or zoomed screen */
   :where(a[href^="mailto:"]) { overflow-wrap: anywhere; }
 

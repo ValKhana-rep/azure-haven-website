@@ -6,8 +6,8 @@
   [data-page="contact"] {
     /* every local grid starts as one shrinkable column, so long words and selects never widen the page */
     & :is(.contact-form, .contact-events, .contact-find) { grid-template-columns: minmax(0, 1fr); }
-    /* addresses and numbers may break at zoomed text sizes rather than push the page sideways */
-    & .site-main a { white-space: normal; overflow-wrap: anywhere; }
+    /* addresses may break at zoomed text sizes rather than push the page sideways */
+    & .site-main a:not([href^="tel:"]) { white-space: normal; overflow-wrap: anywhere; }
     /* words wrap at spaces; "anywhere" made the column's minimum width the width of one letter, so "Bath House" broke as "Hous e" */
     & .contact-hours :is(th, td) { overflow-wrap: break-word; }
     & :is(.contact-intro__text, .contact-form__intro, .contact-events__text, .contact-find__where) { min-inline-size: 0; }
@@ -42,6 +42,7 @@
       font: 300 var(--step-3) / 1.15 var(--serif);
       font-variant-numeric: lining-nums;
       color: var(--fg);
+      white-space: normal; /* display size: at 200% text the phone number is wider than a phone, so it may break here */
       overflow-wrap: anywhere;
       text-decoration-thickness: var(--hair);
       text-underline-offset: 0.18em;
@@ -68,6 +69,9 @@
     & .contact-form__title { max-inline-size: none; }
     & .contact-form__how { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 24em; }
     & .contact-form__fallback { color: var(--fg-2); max-inline-size: 28em; }
+    /* in the markup before and after the form (src/pages/contact.mjs): one is displayed, the one whose place in the tab
+       order is where it is seen. Below the form here, in the left column from 60rem. */
+    & .contact-form__fallback--aside { display: none; }
     & .contact-form__form {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -96,7 +100,8 @@
       & .contact-form__intro { padding-block-start: var(--s5); grid-column: 1; grid-row: 1; }
       & .contact-form__form { grid-column: 2; grid-row: 1 / span 2; }
       /* the other way in closes the left column level with the panel's foot */
-      & .contact-form__fallback { grid-column: 1; grid-row: 2; align-self: start; padding-block-start: var(--s4); border-block-start: var(--hair) solid var(--rule); }
+      & .contact-form__fallback--after { display: none; }
+      & .contact-form__fallback--aside { display: block; grid-column: 1; grid-row: 2; align-self: start; padding-block-start: var(--s4); border-block-start: var(--hair) solid var(--rule); }
     }
 
     /* ---------------------------------------------------------------- events: words 7, two numbers 5 */
@@ -132,7 +137,8 @@
     & .contact-find__where > * + * { margin-block-start: var(--s4); }
     & .contact-find__address { margin-block-start: var(--s5); font: 300 var(--step-3) / 1.2 var(--serif); font-style: normal; max-inline-size: 16em; }
     & .contact-find__where p { max-inline-size: 34em; }
-    & .contact-find__where > .contact-find__times { margin-block-start: var(--s6); grid-template-columns: repeat(2, minmax(0, 1fr)); max-inline-size: 30rem; }
+    /* two columns, or one when large text on a narrow phone leaves no room for both */
+    & .contact-find__where > .contact-find__times { margin-block-start: var(--s6); grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7rem, 34%)), 1fr)); max-inline-size: 30rem; }
     & .contact-find__early { color: var(--fg-2); }
     & .contact-find__subtitle { font-size: var(--step-2); }
     & .contact-hours { inline-size: 100%; margin-block-start: var(--s4); border-collapse: collapse; border-block-end: var(--hair) solid var(--rule); }

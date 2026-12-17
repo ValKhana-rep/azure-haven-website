@@ -15,7 +15,7 @@ const siteArg = process.argv.slice(2).find((a) => a.startsWith('--site='))
 const SITE = path.resolve(ROOT, siteArg ? siteArg.slice('--site='.length) : 'dist-connected')
 const BASE = 'http://haven.test/azure-haven/' // .test never resolves; every request to it is routed
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' }
-const AI_NOTE = "Answered by AI from the Haven's published information. The front desk confirms details."
+const AI_NOTE = "Answered by AI from the Haven's published information. The front desk confirms details. The cancellation policy covers stays only; ask the front desk about packages, treatments, tables, experiences and events."
 const GOOD = { answer: 'Yes, there is wifi.\n\n<b>Everywhere</b>.', sources: [{ title: 'Wifi and work', href: 'faq.html#wifi-and-work' }, { title: 'Elsewhere', href: 'https://evil.example/' }] }
 
 if (!fs.existsSync(path.join(SITE, 'index.html'))) {

@@ -29,6 +29,8 @@
        container, so its em is the word's em: "reservation" is about 4.6em wide in the serif, and its soft hyphens count only
        when the title is narrower than that (200% text in a narrow column). Wider than that the word never breaks. */
     & .reserve__title { overflow-wrap: break-word; container: reserve-title / inline-size; font-size: min(calc(2.25rem + 2cqi), 21cqi); }
+    /* two columns (20-components): the title has 5 of 12, so the cap that keeps the word whole at 200% text is smaller */
+    @media (width >= 60rem) { & .reserve__title { font-size: min(calc(2.25rem + 2cqi), 7.8cqi); } }
     & .reserve__title-word { hyphens: none; }
     @container reserve-title (width < 4.75em) {
       & .reserve__title-word { hyphens: manual; }

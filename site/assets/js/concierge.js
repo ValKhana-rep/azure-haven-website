@@ -218,6 +218,9 @@
 
   var NOTE_CURRENCY = 'Prices are in US dollars (USD).'
 
+  /** An outlet's meal. Without hours in the data it is called a menu ("All-day menu"), so it cannot be read as hours. */
+  function mealLabel(o) { return o.hours ? o.meal : o.meal.replace(/^all day$/i, 'All-day') + ' menu' }
+
   /** "8:00 am" -> "8 am". */
   function shortTime(t) { return String(t).replace(/:00\s*/, ' ') }
   /** ["8 am", "11 am", "1 pm"] -> "8 am, 11 am or 1 pm". */
@@ -233,6 +236,27 @@
   function startsLine(item) {
     if (!item.startTimes || !item.startTimes.length) return ''
     return 'Starts ' + orList(item.startTimes.map(shortTime)) + ' · takes ' + String(item.duration).toLowerCase() + '.'
+  }
+
+  function frontDeskLine(contact) {
+    var c = contact || {}
+    return 'The front desk is open 24 hours' + (c.phone ? ': phone ' + c.phone : '') + (c.email ? (c.phone ? ' or' : ':') + ' email ' + c.email : '') + '.'
+  }
+  function frontDeskLinks(contact) {
+    var c = contact || {}
+    var links = [{ label: 'Contact the front desk', href: 'contact.html' }]
+    if (c.phoneHref) links.push({ label: 'Call ' + c.phone, href: c.phoneHref })
+    if (c.emailHref) links.push({ label: 'Email ' + c.email, href: c.emailHref })
+    return links
+  }
+
+  /** The one answer to every question about cancelling, refunds or changes. The rule is joined into a single sentence that
+      starts "For stays:", so it is never read without its scope, and the front desk's contacts always follow. */
+  function cancellationLines(rule, scopeNote, contact) {
+    var parts = String(rule || '').trim().replace(/\.$/, '').split(/\.\s+/).filter(Boolean)
+    var forStays = parts.map(function (p) { return p.charAt(0).toLowerCase() + p.slice(1) }).join('; ')
+    return [(forStays ? 'For stays: ' + forStays + '. ' : '') + (scopeNote || ''),
+      'For events and anything else, ask the front desk too. ' + frontDeskLine(contact)]
   }
 
   // Builds the list of published answers from the site data. Every fact comes from `data`.
@@ -258,7 +282,7 @@
       'airport-transfers': { keys: 'airport mbj montego bay pickup shuttle taxi drive transfer getting here', links: [{ label: 'Request a stay with a transfer', href: 'reserve.html' }], related: ['location', 'contact'] },
       'spa-day-guests': { keys: 'spa bathhouse dayguest visitor outside guest non guest appointment', links: [{ label: 'See the Bath House', href: 'spa.html' }], related: ['spa', 'hours'] },
       children: { keys: 'children kids family little turtle program villa age', links: [{ label: 'See the family villa', href: 'stay.html' }, reserveLink('mango-walk-villa', 'Request Mango Walk Villa')], related: ['mango-walk-villa', 'festive-family-escape'] },
-      'cancellation-policy': { keys: 'cancel cancellation refund policy free seven days week within inside first night retained', links: [{ label: 'Read the policies', href: 'policies.html' }], related: ['reserve', 'contact'] },
+      'cancellation-policy': { keys: 'cancel cancellation refund policy free seven days week within inside retained', links: [{ label: 'Read the policies', href: 'policies.html' }].concat(frontDeskLinks(contact)), related: ['reserve', 'contact'] },
       'events-and-weddings': { keys: 'event wedding reception conference meeting boardroom function corporate retreat offsite business capacity', links: [{ label: 'Write to events', href: 'mailto:' + (contact.eventsEmail || '') }, { label: 'Contact the front desk', href: 'contact.html' }], related: ['blue-mahoe-house', 'contact'] },
       'wifi-and-work': { keys: 'wifi internet fiber work desk library laptop throughout rooms', links: [{ label: 'See Blue Mahoe House', href: 'stay.html' }], related: ['blue-mahoe-house'] },
       'what-to-pack': { keys: 'pack bring wear dress clothes sunscreen towel hat sandals linen shirt', links: [], related: ['check-in-and-check-out'] }
@@ -267,7 +291,12 @@
     faqItems.forEach(function (f) {
       var x = faqExtra[f.id] || { keys: '', links: [], related: [] }
       var links = [{ label: 'Read the full answer on the FAQ', href: 'faq.html#' + f.id }].concat(x.links.filter(function (l) { return l.href !== 'mailto:' }))
-      add({ id: f.id, kind: 'faq', title: f.question, question: f.question, lines: [f.answer], links: links, keys: x.keys, related: x.related })
+      var lines = [f.answer]
+      if (f.id === 'cancellation-policy') {
+        var pol = data.policies || {}
+        lines = cancellationLines(pol.cancellation || f.answer, pol.cancellationScopeNote, contact)
+      }
+      add({ id: f.id, kind: 'faq', title: f.question, question: f.question, lines: lines, links: links, keys: x.keys, related: x.related })
     })
 
     // Hours
@@ -395,7 +424,7 @@
       add({
         id: 'dining', kind: 'overview', title: 'Dining', question: 'Where can I eat and drink?',
         lines: [(data.dining && data.dining.body) || '', outlets.map(function (o) {
-          return o.name + ' (' + o.meal.toLowerCase() + (o.hours ? ', ' + o.hours : '') + ', ' + String(o.priceLabel || '').toLowerCase() + ' ' + money(o.price) + unitWords(o) + ')'
+          return o.name + ' (' + mealLabel(o).toLowerCase() + (o.hours ? ', ' + o.hours : '') + ', ' + String(o.priceLabel || '').toLowerCase() + ' ' + money(o.price) + unitWords(o) + ')'
         }).join('; ') + '. ' + NOTE_CURRENCY],
         keys: 'dining restaurant eat food meal lunch dinner breakfast drinks menu alcohol free vegetarian vegan plant kitchen outlets',
         links: [{ label: 'See the dining', href: 'dining.html' }], related: outlets.map(function (o) { return o.id })
@@ -404,7 +433,7 @@
         add({
           desc: o.description,
           id: o.id, kind: 'outlet', title: o.name, question: 'Tell me about ' + o.name + '.',
-          lines: [o.description, o.meal + (o.hours ? ': ' + o.hours : '') + '. ' + (o.hours ? '' : 'Ask the front desk for its hours. ') + 'Rated ' + o.rating.toFixed(1) + ' from ' + o.reviews + ' reviews. ' + String(o.priceLabel || '').trim() + ' ' + money(o.price) + unitWords(o) + '. ' + NOTE_CURRENCY],
+          lines: [o.description, mealLabel(o) + (o.hours ? ': ' + o.hours : '') + '. ' + (o.hours ? '' : 'Ask the front desk for its hours. ') + 'Rated ' + o.rating.toFixed(1) + ' from ' + o.reviews + ' reviews. ' + String(o.priceLabel || '').trim() + ' ' + money(o.price) + unitWords(o) + '. ' + NOTE_CURRENCY],
           keys: o.name + ' dining table book reservation dinner lunch ' + o.meal + ' food rating review',
           links: [{ label: 'See the dining', href: 'dining.html' }, reserveLink(o.id, 'Request ' + o.name)], related: ['dining', 'hours']
         })
@@ -543,15 +572,50 @@
     // A question about price ("cheapest place for one person") is answered by the price search, not the stays list.
     var PRICE_RE = /\b(cheap\w*|price\w*|cost\w*|how much|afford\w*|budget|expensive|rates?)\b/
     var PACKAGE_RE = /\b(packages?|offers?|deals?|holidays?|festive|christmas|new\s*year|nye|solstice|twelve days|family escape|special|discount|save)\b/
-    // "What time is breakfast?" asks for that meal's hours: the outlet that serves it, or the front desk when the data names none.
+    // "What time is breakfast?" asks for that meal's hours: the outlet that serves it, or what the site does say about it and the front desk when the data names none.
     var MEAL_RE = /\b(breakfast|brunch|lunch|dinner|supper)\b/
-    var MEAL_ASK_RE = /\b(what time|when|hours?|opens?|closes?|served?|serving|where)\b/
+    var MEAL_ASK_RE = /\b(what time|times|when|hours?|opens?|closes?|served?|serving|where)\b/
     function mealOutlet(meal) {
       var re = new RegExp('\\b' + (meal === 'supper' ? 'dinner' : meal) + '\\b', 'i')
       var hours = (data && data.hours) || []
       return ((data && data.outlets) || []).filter(function (o) {
         return re.test(o.meal) || hours.some(function (h) { return h.place.indexOf(o.name) === 0 && re.test(h.place) })
       })[0] || null
+    }
+    /** A meal the data gives no place or time for: whether packages include it, then the front desk. An outlet's "All day"
+        is the name of its menu, not its hours, so it is never offered here. */
+    function mealAnswer(meal) {
+      var pol = (data && data.policies) || {}
+      var name = meal.charAt(0).toUpperCase() + meal.slice(1)
+      var included = new RegExp('\\b' + meal + '\\b', 'i').test(pol.packagesInclude || '') ? pol.packagesInclude : ''
+      return {
+        id: 'meal-' + meal, kind: 'overview', title: name, question: 'When and where is ' + meal + '?',
+        lines: [included, name + (included ? ' times are' : ' is') + ' not listed on this site. Ask the front desk.', frontDeskLine(data && data.contact)].filter(Boolean).map(plain),
+        keys: '', links: frontDeskLinks(data && data.contact), related: included ? ['offers', 'dining', 'hours'] : ['dining', 'hours'],
+      }
+    }
+    /** The outlet that serves the meal. With no hours in the data, the front desk's contacts come with it. */
+    function mealOutletAnswer(o) {
+      var e = byId[o.id]
+      if (o.hours) return e
+      var copy = {}
+      Object.keys(e).forEach(function (k) { copy[k] = e[k] })
+      copy.lines = e.lines.concat(plain(frontDeskLine(data && data.contact)))
+      copy.links = e.links.concat(frontDeskLinks(data && data.contact))
+      return copy
+    }
+    // Cancelling, refunds and changes. Every such question gets the same answer (cancellationLines), whatever it names:
+    // the words are never used to decide whether the stay rule applies, because the answer says so itself.
+    var CANCEL_RE = /\b(cancel\w*|cancle\w*|cansel\w*|(non-?)?refund\w*|reimburse\w*|money back|call(ed|ing)? (it |this |that |everything )?off|reschedul\w*|postpon\w*|withdraw\w*|deposits? back|no longer (want|need)|no[- ]?shows?|not show(ing)? up|dont show up|back(ed|ing|s)? out|pull(ed|ing|s)? out of|push(ed|es|ing)? (my|our|the|this|that) (\w+ )?(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival|check-?in|trip|visit|dinner) (\w+ ){0,2}back|bring(ing|s)? (my|our|the|this|that) (\w+ )?(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival|check-?in|trip|visit|dinner) (\w+ ){0,2}forward|mov(e|ed|es|ing) (\w+ ){1,2}(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival))\b/
+    // A change to something the guest has or is planning, not a change of money, clothes or towels (nor a changing room).
+    var CHANGE_RE = /\b(chang(e|es|ed|ing)|amend\w*|modif(y|ies|ied|ying|ications?)|mov(e|ed|ing)|switch(ed|ing)?|swap(ped|ping)?|alter(ed|ing)?|shorten(ed|ing)?|extend(ed|ing)?|void) (?!(\w+ ){0,2}(money|currency|cash|dollars?|clothes|clothing|towels?|sheets?|linens?|bedding|diapers?|nappy|nappies)\b)(to |of )?(a|an|my|our|your|the|this|that|it|these|those|dates?|days?|times?|plans?|names?|rooms?|suites?|villas?|stays?|bookings?|reservations?|orders?|packages?|treatments?|tables?)\b|\b(make|making|made|allow|allowed|accept|permit) (\w+ )?changes?\b|\bchange (fees?|charges?|polic(y|ies)|requests?)\b|\b(plans?|dates?|bookings?|reservations?) ((have|has|had|might|may|will|do|does|should|need|needs|must|can|could|be|been|to) )*(chang(e|es|ed|ing)|fall|falls|fell)\b/
+    /** "cancilation", "canel", "refnd": a near spelling of the subject. */
+    function nearCancel(w) {
+      return w.length > 4 && w !== 'cancer' && (distance(w, 'cancel', 1) <= 1 || distance(w, 'cancellation', 2) <= 2 || distance(w, 'refund', 1) <= 1)
+    }
+    function asksToCancel(q) {
+      var lower = foldAccents(q.toLowerCase()).replace(/[‘’`']/g, '').replace(/\s+/g, ' ').replace(/\bchanging (rooms?|tables?)\b/g, ' ')
+      return CANCEL_RE.test(lower) || CHANGE_RE.test(lower) || lower.split(/[^a-z]+/).some(nearCancel)
     }
     function partySize(lower) {
       var people = PARTY_PEOPLE.exec(lower)
@@ -591,6 +655,8 @@
       if (q.length > 500) return { type: 'toolong' }
       if (SMALLTALK.test(q)) return { type: 'hello' }
       if (THANKS.test(q)) return { type: 'thanks' }
+      // First of all, so that no other word in the question (a pet, a date, a deposit) can lead anywhere else.
+      if (byId['cancellation-policy'] && asksToCancel(q)) return { type: 'answer', entry: byId['cancellation-policy'], score: 99, cov: 1, alts: [], tokens: [] }
       var lower0 = q.toLowerCase()
       // Topics the site says nothing about are checked on the raw words before any stemmed matching: "smoke" must not
       // find "pimento-smoked snapper" (smoked is a different word, and the regex is whole-word).
@@ -604,8 +670,8 @@
       if (meal && MEAL_ASK_RE.test(lower0) && !PACKAGE_RE.test(lower0) && !/\binclud/.test(lower0) &&
         !((data && data.outlets) || []).some(function (o) { return lower0.indexOf(o.name.toLowerCase()) >= 0 })) {
         var mo = mealOutlet(meal[1])
-        if (mo && byId[mo.id]) return { type: 'answer', entry: byId[mo.id], score: 99, cov: 1, alts: [], tokens: [] }
-        return { type: 'none', tokens: [], topic: meal[1] + ' is served at set hours' }
+        if (mo && byId[mo.id]) return { type: 'answer', entry: mealOutletAnswer(mo), score: 99, cov: 1, alts: [], tokens: [] }
+        return { type: 'answer', entry: mealAnswer(meal[1]), score: 99, cov: 1, alts: [], tokens: [] }
       }
       // Questions the site publishes no answer to, checked on the raw words so a near-spelling (weather -> whether) or an
       // unrelated mention (reef-safe sunscreen) cannot produce a confident but wrong answer.

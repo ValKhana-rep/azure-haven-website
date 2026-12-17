@@ -33,7 +33,7 @@ export const EDITS = [
   // Source links an AI answer may show: this site's own pages only, with an optional #id. Anything else is dropped.
   var SOURCE_HREF = /^(index|offers|spa|dining|experiences|haven|faq|contact|stay|policies|reserve|my-stays)\.html(#[\w-]+)?$/
   var REMOTE_LIMIT_MS = 10000 // a remote that never settles still ends in Wren's own answer
-  var AI_NOTE = "Answered by AI from the Haven's published information. The front desk confirms details."
+  var AI_NOTE = "Answered by AI from the Haven's published information. The front desk confirms details. The cancellation policy covers stays only; ask the front desk about packages, treatments, tables, experiences and events."
 
   /** The sources that are safe to link: { label, href } for each item with a text title and a local page href. Pure. */
   function safeSources(sources) {
@@ -98,7 +98,9 @@ export const EDITS = [
 `),
   replace('ask the remote first', '      say(engine.search(q))\n',
     String.raw`      var local = engine.search(q)
-      if (remote && (local.type === 'answer' || local.type === 'none')) askAi(q, local)
+      // Cancelling, refunds and changes always get Wren's own scoped answer (stays rule + front desk), never the AI's.
+      var ownAnswer = local.type === 'answer' && local.entry && local.entry.id === 'cancellation-policy'
+      if (remote && !ownAnswer && (local.type === 'answer' || local.type === 'none')) askAi(q, local)
       else say(local)
 `),
   before('AI answer', '    // Keep the Reserve action uncovered: measure fixed or sticky links',
@@ -116,6 +118,7 @@ export const EDITS = [
       for (var i = 0; i < chips.length; i++) chips[i].disabled = on
     }
 
+    var CANCEL_TALK = /\b(cancel\w*|refund\w*|seven (calendar )?days|7 days|retain\w*|call(ed|ing)? off)\b/i
     function askAi(q, local) {
       var thinking = addMessage('Wren', function (b, m) {
         m.setAttribute('data-wren-thinking', '')
@@ -126,6 +129,10 @@ export const EDITS = [
       function settle() { if (thinking.parentNode) thinking.parentNode.removeChild(thinking) }
       askRemote(remote, q).then(function (r) {
         settle()
+        // Every AI reply also carries the stays-only scope in its note (AI_NOTE), so a reworded rule is never unscoped.
+    // An AI reply that touches the cancellation rule is replaced by Wren's own scoped answer (stays rule, scope note,
+        // front desk), so the rule is never shown without saying it covers stays only.
+        if (CANCEL_TALK.test(r.answer)) { var own = engine.search('cancellation policy'); if (own.type === 'answer') { say(own); return } }
         addMessage('Wren', function (b, m) {
           m.setAttribute('data-answer', 'ai')
           paragraphs(b, r.answer.split(/\n\s*\n/).map(function (l) { return l.trim() }).filter(Boolean))

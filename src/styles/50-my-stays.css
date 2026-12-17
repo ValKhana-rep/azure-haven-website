@@ -116,7 +116,7 @@
       text-decoration: none;
     }
     & .my-stays__routes a:hover { text-decoration: underline; text-decoration-color: var(--fg); text-underline-offset: 0.22em; }
-    & .my-stays__empty > p:last-child { margin-block-start: var(--s6); }
+    & .my-stays__empty > .my-stays__blocked { margin-block-start: var(--s6); }
     & .my-stays__cta { display: inline-flex; translate: none; padding-inline: var(--s7); max-inline-size: 100%; white-space: normal; }
     @container my-stays (width >= 50em) {
       /* the sentence and the one action on the left, the five routes as the ledger on the right */
@@ -129,7 +129,7 @@
       & .my-stays__empty > * { grid-column: 1; margin-block-start: 0; }
       & .my-stays__empty > * + * { margin-block-start: var(--s4); }
       & .my-stays__empty > .my-stays__routes { grid-column: 2; grid-row: 1 / span 3; margin-block-start: 0; max-inline-size: none; }
-      & .my-stays__empty > p:last-child { margin-block-start: var(--s6); }
+      & .my-stays__empty > .my-stays__blocked { margin-block-start: var(--s6); }
     }
 
     & .my-stays__unavailable:not([hidden]) { margin-block-start: var(--s5); }

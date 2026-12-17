@@ -404,7 +404,7 @@ export function dayCurve(dayTimeline, { linkHref = (h) => h, headingLevel = 3, i
       const x = (DAY.x(e.sortMinutes) / DAY.w) * 100, y = (DAY.y(e.sortMinutes) / DAY.h) * 100
       return html`
     <li class="daychart__hour" id="${id}-hour-${i}" data-tone="${toneFor(e.sortMinutes)}" data-minutes="${e.sortMinutes}" data-x="${r1(x)}" data-y="${r1(y)}" data-label="${e.timeLabel}">
-      ${e.photo ? html`<figure class="daychart__photo">${img(e.photo, { alt: altFor(e.photo), sizes: '(min-width: 761px) min(51.1vw, 46rem), 100vw', cls: 'daychart__img' })}</figure>` : ''}
+      ${e.photo ? html`<figure class="daychart__photo">${img(e.photo, { alt: altFor(e.photo), sizes: '(min-width: 761px) min(51.1vw, 46rem), 113vw', cls: 'daychart__img' })}</figure>` : ''}
       <div class="daychart__text">
         ${raw(`<${H} class="daychart__heading">`)}${time}${title ? raw(' ') : ''}${title}${raw(`</${H}>`)}
         <p class="daychart__line">${e.line}</p>

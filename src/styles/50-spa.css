@@ -76,6 +76,7 @@
      Set like a printed menu: one ruled row per treatment. Name and line on the left, the length
      drawn to scale, the price set large, the request at the row's end. Columns align down the
      list through subgrid. */
+  .spa-menu__head { container-type: inline-size; } /* the title is capped by this column (4 of 12 from 80rem), not the section */
   .spa-menu__head > * + * { margin-block-start: var(--s4); }
   .spa-menu__title.spa-menu__title { font-size: var(--step-4); }
   .spa-menu__note { color: var(--fg-2); font-size: var(--step--1); }
@@ -129,6 +130,8 @@
   @container spa-menu (inline-size < 12rem) {
     .treatment__name.treatment__name { grid-column: 1 / -1; }
     .treatment__price { grid-column: 1 / -1; grid-row: 2; text-align: start; }
+    /* the rule keeps its scale, and the minutes go under it when a long treatment leaves no room beside it */
+    .treatment__minutes > .duration { flex-wrap: wrap; }
   }
   @container spa-menu (inline-size >= 40rem) {
     .treatment.treatment {

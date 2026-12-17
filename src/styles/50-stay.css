@@ -46,6 +46,11 @@
     [data-page="stay"] .stay-compare__table tbody th { grid-column: 1 / -1; }
     [data-page="stay"] .stay-compare__table td[data-label="Per night"] { grid-column: 1 / -1; grid-row: 2; text-align: start; }
   }
+  /* the same at 320px: "Travelling alone" ran under "1 guest", so every fact takes its own line */
+  @container (width < 9em) {
+    [data-page="stay"] .stay-compare__table tbody tr { grid-template-columns: minmax(0, 1fr); }
+    [data-page="stay"] .stay-compare__table td { grid-column: 1; }
+  }
   [data-page="stay"] .stay-compare__note { max-inline-size: 34em; color: var(--fg-2); }
 
   /* ------------------------------------------------------------ the four stays: shared frame */
@@ -74,8 +79,9 @@
   [data-page="stay"] .stay__subhead { font: 500 var(--step--1) / 1.35 var(--sans); color: var(--fg-2); }
   [data-page="stay"] .stay__subhead + .stay__amenities { margin-block-start: var(--s2); }
   [data-page="stay"] .stay__amenities { list-style: none; padding: 0; font: 300 var(--step-1) / 1.45 var(--serif); }
+  /* the zero-width space lets a line end after the comma: without it "pool,Fibre" is one unbreakable word */
   [data-page="stay"] .stay__amenities li { display: inline; }
-  [data-page="stay"] .stay__amenities li:not(:last-child)::after { content: ","; margin-inline-end: 0.4em; }
+  [data-page="stay"] .stay__amenities li:not(:last-child)::after { content: ",\200B"; margin-inline-end: 0.4em; }
   [data-page="stay"] .stay__note { font-size: var(--step--1); max-inline-size: 36em; color: var(--fg-2); }
 
   @media (width < 60rem) {
@@ -85,7 +91,8 @@
     [data-page="stay"] .stay__body { margin-block-start: var(--s6); }
   }
   @media (width < 40rem) {
-    [data-page="stay"] .stay__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* two columns (40% allows no third), and one when enlarged text needs more than half the row for "180 m²" */
+    [data-page="stay"] .stay__facts { grid-template-columns: repeat(auto-fit, minmax(max(4.5rem, 40%), 1fr)); }
     [data-page="stay"] .stay__fact--price { grid-column: 1 / -1; }
     [data-page="stay"] .stay__action .button { inline-size: 100%; }
   }
@@ -169,7 +176,7 @@
     [data-page="stay"] .stay-list > .stay--blue-mahoe-house { padding-block: 0 var(--s8); }
     [data-page="stay"] .stay--blue-mahoe-house > .stay__media { aspect-ratio: 1; margin-block-start: 0; }
     /* the larger rate gets its own row, so US$1,960 never pushes the page wide at enlarged text */
-    [data-page="stay"] .stay--blue-mahoe-house .stay__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    [data-page="stay"] .stay--blue-mahoe-house .stay__facts { grid-template-columns: repeat(auto-fit, minmax(max(4.5rem, 40%), 1fr)); }
     [data-page="stay"] .stay--blue-mahoe-house .stay__fact--price { grid-column: 1 / -1; }
   }
   @media (width >= 60rem) {

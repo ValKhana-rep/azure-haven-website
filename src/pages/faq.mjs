@@ -49,7 +49,8 @@ export default {
           <summary class="faq__question">${item.question}</summary>
           <div class="faq__answer">
             <p>${tidy(item.answer)}</p>
-            ${next ? html`<p class="faq__next"><a href="${next.href}">${next.label}</a></p>` : ''}
+            ${id === 'cancellation-policy' ? html`<p>${data.policies.cancellationScopeNote}</p>` : ''}
+            ${next ? html`<p class="faq__next"><a class="link" href="${next.href}">${next.label}</a></p>` : ''}
           </div>
         </details>`
     }
@@ -82,7 +83,7 @@ export default {
     <div class="faq-facts__row"><dt>Front desk</dt><dd>${p.frontDesk}</dd></div>
     <div class="faq-facts__row"><dt>${bathHouse.place}</dt><dd>${bathHouse.display}</dd></div>
     <div class="faq-facts__row"><dt>${cascade.place}</dt><dd>${cascade.display}</dd></div>
-    <div class="faq-facts__row faq-facts__row--wide"><dt>Cancellation</dt><dd>${p.cancellation} <a href="${href('policies')}">Read the full policy</a></dd></div>
+    <div class="faq-facts__row faq-facts__row--wide"><dt>Cancellation</dt><dd>${p.cancellation} ${p.cancellationScopeNote} <a href="${href('policies')}">Read the full policy</a></dd></div>
   </dl>
 </section>
 
@@ -97,8 +98,8 @@ ${GROUPS.map((g) => html`
   <p>Ask Wren, which searches the answers on this site, or write to the front desk. To book, send a reservation request.</p>
   <ul class="faq-help__links">
     <li><a class="button button--primary faq-help__primary" href="${reserveHref()}">Request a reservation</a></li>
-    <li><a href="${href('contact')}">Contact the front desk</a></li>
-    <li><a href="${data.contact.phoneHref}">${data.contact.phone}</a></li>
+    <li><a class="link" href="${href('contact')}">Contact the front desk</a></li>
+    <li><a class="link" href="${data.contact.phoneHref}">${data.contact.phone}</a></li>
   </ul>
 </section>`
   },

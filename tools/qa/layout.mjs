@@ -24,7 +24,8 @@
 //               never paint the no-JS layout with JavaScript on, so the start is the no-JS page with data-js added by hand;
 //               otherwise it is the no-JS layout. Compared with the JS-on page, every run, not left to paint timing.
 //   weight      first load at 390 above 1.5 MB (HTML + every request before any scrolling), external or failed requests
-//   console     page errors and console errors
+//   console     page errors and console errors (fonts that exist but that Chromium refuses to load on file:// are left out
+//               here and in weight: RULES.withoutFileFontArtifacts)
 //   zoom200     html font-size 200%: no overflow, clipping or overlap; text must actually scale
 //   forced      forced-colors: no overflow, clipping or overlap; controls keep a border or outline; focus ring survives
 //   nojs        JavaScript off: <main>, one <h1>, most of the text, nothing stuck at opacity 0
@@ -370,9 +371,22 @@ function attach(page, track) {
       track.sizes.push({ url: u, size })
     } catch { track.sizes.push({ url: u, size: 0 }) }
   })
-  page.on('requestfailed', (r) => { track.failed.push(r.url() + ' ' + (r.failure()?.errorText || '')) })
-  page.on('console', (m) => { if (m.type() === 'error') track.errors.push('console: ' + m.text()) })
-  page.on('pageerror', (e) => track.errors.push('page error: ' + e.message))
+  page.on('requestfailed', (r) => {
+    track.problems.push({ kind: 'request', text: r.failure()?.errorText || '', url: r.url() })
+  })
+  page.on('console', (m) => {
+    if (m.type() === 'error') track.problems.push({ kind: 'console', text: m.text(), url: m.location().url })
+  })
+  page.on('pageerror', (e) => track.problems.push({ kind: 'pageerror', text: e.message }))
+}
+
+/** What attach() collected, sorted into failed requests and console lines. Read when the page is done: a font's CORS line may come last. */
+function readProblems(page, track) {
+  const left = RULES.withoutFileFontArtifacts(page.url(), track.problems, (u) => fs.existsSync(fileURLToPath(u)))
+  return {
+    failed: left.filter((e) => e.kind === 'request').map((e) => e.url + ' ' + e.text),
+    errors: left.filter((e) => e.kind !== 'request').map((e) => (e.kind === 'console' ? 'console: ' : 'page error: ') + e.text),
+  }
 }
 
 // Quiet time after the scroll before the layout-shift window is read: late timers and transitions land inside it.
@@ -490,7 +504,7 @@ async function runStandard(browser, file, name, w, o, state) {
     markEnhanced()
   })
   const page = await ctx.newPage()
-  const track = { reqs: [], sizes: [], failed: [], errors: [] }
+  const track = { reqs: [], sizes: [], problems: [] }
   attach(page, track)
   try {
     await page.goto(url, { waitUntil: 'load', timeout: 30000 })
@@ -509,8 +523,9 @@ async function runStandard(browser, file, name, w, o, state) {
     await settleAssets(page) // lazy images the scroll brought in, and fonts first needed further down the page
     await page.waitForTimeout(CLS_QUIET_MS)
     for (const u of track.reqs) if (!/^(file|data|blob|about):/.test(u)) fail(name, w, 'std', 'weight', `external request ${u}`)
-    for (const f of track.failed) fail(name, w, 'std', 'weight', `failed request ${f}`)
-    for (const e of [...new Set(track.errors)]) fail(name, w, 'std', 'console', e)
+    const { failed, errors } = readProblems(page, track)
+    for (const f of failed) fail(name, w, 'std', 'weight', `failed request ${f}`)
+    for (const e of [...new Set(errors)]) fail(name, w, 'std', 'console', e)
 
     state.mainTop[w] = await page.evaluate(() => { const m = document.querySelector('main'); return m ? m.getBoundingClientRect().top : null })
     const shifts = await readShifts(page, windowFrom)
@@ -769,6 +784,25 @@ document.getElementById('app').innerHTML='<p>'+'Content that exists only when sc
   return { clean, broken }
 }
 
+// Two .woff2 failures on one file:// page. used.woff2 is refused by CORS (an artifact of file://, left out). lone.woff2 is
+// requested as an image and aborted, so it fails with the same net::ERR_FAILED and no CORS line: it must be reported.
+async function fontFailures(root) {
+  for (const f of ['used.woff2', 'lone.woff2']) fs.writeFileSync(path.join(root, f), 'not a real font')
+  const file = path.join(root, 'fonts.html')
+  fs.writeFileSync(file, '<!doctype html><title>Fonts</title><link rel="preload" as="font" type="font/woff2" href="used.woff2" crossorigin><p>Text</p><img src="lone.woff2" alt="">')
+  const browser = await chromium.launch(chromiumLaunchOptions())
+  const page = await browser.newPage()
+  const track = { reqs: [], sizes: [], problems: [] }
+  attach(page, track)
+  await page.route('**/lone.woff2', (r) => r.abort('failed'))
+  await page.goto(pathToFileURL(file).href)
+  await settle(page)
+  const { failed, errors } = readProblems(page, track)
+  const refused = track.problems.filter((e) => /^Access to font at .*used\.woff2/.test(e.text)).length
+  await browser.close()
+  return { refused, failed, errors }
+}
+
 async function selftest() {
   const root = path.join(ROOT, 'design', 'shots', 'layout-qa', 'selftest')
   const { clean, broken } = writeFixtures(root)
@@ -792,6 +826,11 @@ async function selftest() {
   // two fixed controls over one another must be reported; the fixed-over-page-copy and sr-only cases must not be (cleanIssues check below)
   if (!brokenIssues.some((i) => /both fixed or sticky/.test(i.detail))) { ok = false; console.log('SELFTEST FAIL: two overlapping fixed controls not reported') }
   if (cleanIssues.length) { ok = false; console.log(`SELFTEST FAIL: clean fixture raised ${cleanIssues.length} problem(s)`) }
+  const fonts = await fontFailures(root)
+  if (!fonts.refused || fonts.failed.length !== 1 || !/lone\.woff2 net::ERR_FAILED$/.test(fonts.failed[0]) || fonts.errors.length !== 1) {
+    ok = false
+    console.log('SELFTEST FAIL: a font refused on file:// must be left out and a font failing without a CORS line reported ' + JSON.stringify(fonts))
+  }
   console.log(ok ? 'SELFTEST OK: broken fixture fails on every check, clean fixture passes' : 'SELFTEST FAILED')
   process.exit(ok ? 0 : 1)
 }
