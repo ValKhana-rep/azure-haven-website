@@ -90,7 +90,7 @@ export default {
     </div>
     <div class="contact-form__send">
       <button class="button button--primary contact-form__submit" type="submit">${c.formSubmitLabel}</button>
-      <p class="contact-form__note">Name, email and message are required. Your email app opens; nothing leaves this page until you send it there.</p>
+      <p class="contact-form__note">Name, email and message are required. Your email app opens with the message addressed to an example inbox, so nothing reaches the Haven from here. For real enquiries, phone the front desk on <a href="${data.contact.phoneHref}">${data.contact.phone}</a>.</p>
     </div>
     <p class="contact-form__status" id="cf-status" role="status"></p>
   </form>

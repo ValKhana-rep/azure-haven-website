@@ -70,7 +70,7 @@ const siteData = {
     formCopy:
       "Weddings, retreats, boardroom days, transfers — or anything the concierge could not answer.",
     formFields: ["Name", "Email", "Message"],
-    formSubmitLabel: "Send message",
+    formSubmitLabel: "Open in my email app",
   },
 
   hours: [

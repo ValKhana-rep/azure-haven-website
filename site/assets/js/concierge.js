@@ -491,6 +491,14 @@
       links: [{ label: 'Request a reservation', href: 'reserve.html' }], related: ['cancellation-policy', 'contact']
     })
     add({
+      id: 'request-status', kind: 'reserve', title: 'Booking status', question: 'Is my booking confirmed?',
+      routeOnly: true, // reached only by REQUEST_STATUS_RE
+      lines: ['Nothing is booked until the front desk confirms it. What you save on the reserve page is listed on My stays, in this browser on this device.',
+        'The front desk confirms availability. Wren cannot see what you have saved.'],
+      keys: '',
+      links: [{ label: 'See My stays', href: 'my-stays.html' }, { label: 'Request a reservation', href: 'reserve.html' }], related: ['reserve', 'contact']
+    })
+    add({
       id: 'currency', kind: 'currency', title: 'Currency', question: 'What currency are the prices in?',
       lines: [NOTE_CURRENCY + ' The prices on the site are the listed prices, for example ' + money(stays.length ? stays[0].price : 420) + '.'],
       keys: 'currency dollars jmd usd prices money us dollars',
@@ -530,6 +538,7 @@
     entries.forEach(function (e) {
       byId[e.id] = e
       e.w = {}
+      if (e.routeOnly) return // reached by its own rule only; kept out of the ranking so no other answer moves
       function feed(text, weight) {
         rawTokens(text).forEach(function (t) {
           var c = canon(t)
@@ -544,7 +553,7 @@
       feed(e.lines.join(' '), 1)
       Object.keys(e.w).forEach(function (t) { df[t] = (df[t] || 0) + 1; vocab[t] = 1 })
     })
-    var N = entries.length || 1
+    var N = entries.filter(function (e) { return !e.routeOnly }).length || 1
     function idf(t) { return Math.log(1 + N / (df[t] || 1)) }
     var IDF_UNKNOWN = Math.log(1 + N) * 0.6
     var vocabList = Object.keys(vocab)
@@ -693,7 +702,7 @@
     var GUESTS_AND_RE = new RegExp('\\b' + NUM + '\\s*(guests?|people|persons?|of us),?\\s+(and|plus)\\s+(\\d|one|two|three|four|five|six|seven|eight|nine|ten|a|an|our|my)\\b(?=(?:\\s+(?!(?:is|are|was|were|of)\\b)[a-z0-9-]+){0,3}?\\s+(?:kids?|children|child|bab(?:y|ies)|infants?|toddlers?|teens?|teenagers?|sons?|daughters?|newborns?|[a-z0-9-]*-olds?)\\b)(?![^.?!;,]{0,40}\\b(included|including|among them|of whom)\\b)(?![^.?!]{0,60}\\b(already|counted|total|in all|altogether|another room|separate room|other room|are included|were included)\\b)')
     var AGE_KIDS_RE = new RegExp('\\b(' + NUM.slice(1, -1) + '|a|an)\\s+(?:\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[\\s-]+(?:years?|yrs?|months?|weeks?)[\\s-]+olds?\\b(?![\\s-]+(kids?|children|child|bab(y|ies)|infants?|toddlers?|teens?|teenagers?|sons?|daughters?|boys?|girls?|newborns?)\\b)', 'g')
     // A search for a room: 'a room for', 'need a villa', 'which suites', 'sleeps'; not 'does Mango Walk Villa have a pool'
-    var ROOM_SEARCH = /\b(rooms?|suites?|villas?|stays?|accommodations?|somewhere|place) (for|that (fits?|sleeps?)|to (fit|sleep))\b|\b(need|want|looking for|book|have|any|which|what|recommend) (a |an |any |the )?(\w+ )?(rooms?|suites?|villas?|accommodations?)\b|\bsleeps?\b/
+    var ROOM_SEARCH = /\b(rooms?|suites?|villas?|stays?|accommodations?|somewhere|place) (for|that (fits?|sleeps?)|to (fit|sleep))\b|\b(need|want|looking for|book|have|any|which|what|recommend) (a |an |any |the )?(\w+ )?(rooms?|suites?|villas?|accommodations?)\b|\bsleeps?\b|\b(place|somewhere) to (stay|sleep)\b|\bwhere (can|could|should|do) [^?.!]{0,40}\b(stay|sleep)\b/
     var FIT_IN_ROOM = /\bfits? in(to)? (our|my|the|a|an|one) (\w+ )?(rooms?|suites?|villas?|house)\b/
     var TOTAL_RE = new RegExp('\\b' + NUM + '\\s*(?:of us|people|guests|persons)?\\s*(?:in total|in all|total|altogether)\\b|\\b(?:there are|there will be|we are|we will be|we re|were)\\s+' + NUM + '\\s+(?:of us|people|guests|adults|in (?:our|the) (?:group|party))\\b(?!\\s+(?:at|for|in the) (?:dinner|lunch|breakfast|wedding|party))')
     var PARENT_RE = /\b(a|one|single) (parent|adult|mum|mom|dad|grandparent)\b/
@@ -760,6 +769,9 @@
 
     // "Is this real?", "Is Azure Haven a real hotel?" (not "are you a real person", which is about Wren)
     var REAL_RE = /\b(does|is|are) (the )?(azure haven|haven|this|it|that|your)( (hotel|resort|place|retreat|property|business|site|website))? (really |actually |truly )?(exist|exists|real)\s*[?.!]*\s*$|\b(demo|demonstration) (site|website|hotel|only|version)\b|\b(a|just a) (demo|demonstration)\b|\b(fictional|fictitious|scam|legit|legitimate)\b|\b(real|fake|genuine|exists?)\b.*\b(hotel|resort|website|site|business|property|company)\b|\b(is|does) (this|it|that|azure haven|the haven|the hotel|the resort|this (hotel|place|site|website|resort))( all| really| actually)?( an?)? (real|fake|genuine|exist)( (place|one))?\s*[?.!]*$/
+    var REQUEST_STATUS_RE = /\b((is|has|was) (my|our) (booking|reservation|request|stay) (been )?(confirmed|received|saved|sent|booked|through|gone through)|where (is|are|can i (see|find)) (my|our) (bookings?|reservations?|requests?)|what is (my|our|the) (booking|reservation|request) status|did (my|our) (booking|reservation|request) (go through|work|save)|(have|did) (you|i) (get|receive) (my|our) (booking|reservation|request))\b(?=(?:\s+(?:yet|already|now|please))?\s*[?.!]*\s*$)/ // only as the whole question: a status asked in passing keeps the real question
+    // Only the whole question 'can I book online?': anything more ('online for 4 people', 'online with my dog') is answered as before
+    var HOW_TO_BOOK_RE = /^\s*(?:(?:can|could|do) (?:i|we|you) (?:book|reserve|make (?:a |the )?(?:booking|reservation))(?: (?:a|the) (?:room|stay|suite|villa))? (?:online|on (?:the|your) (?:web)?site|here|through (?:the|your) (?:web)?site)|(?:book|reserve)(?:ing)? online)\s*[?.!]*\s*$/
     var SMALLTALK = /^(hi|hello|hey|hiya|good (morning|afternoon|evening)|yo|greetings|howdy|wah gwaan|wagwan|irie)\b[\s!.,?]*(wren)?[\s!.?]*$/i
     var THANKS = /^(thanks?|thank you|thx|cheers|nice one|ta|appreciate it|great thanks|perfect|brilliant|cool)\b[^a-z]*(wren)?[\s!.]*$/i
 
@@ -773,6 +785,12 @@
       if (byId['cancellation-policy'] && asksToCancel(q)) return { type: 'answer', entry: byId['cancellation-policy'], score: 99, cov: 1, alts: [], tokens: [] }
       var lower0 = q.toLowerCase()
       if (byId.demo && REAL_RE.test(lower0)) return { type: 'answer', entry: byId.demo, score: 99, cov: 1, alts: [], tokens: [] }
+      // 'Is my booking confirmed?', 'where is my reservation?': what a saved request is. 'Can I book online?': how to reserve.
+      if (byId['request-status'] && REQUEST_STATUS_RE.test(lower0)) return { type: 'answer', entry: byId['request-status'], score: 99, cov: 1, alts: [], tokens: [] }
+      if (byId.reserve && HOW_TO_BOOK_RE.test(lower0)) {
+        if (!namedEntry(q) && !NOT_ROOM_RE.test(lower0) && !EVENT_RE.test(lower0) && !PACKAGE_RE.test(lower0)) return { type: 'answer', entry: byId.reserve, score: 99, cov: 1, alts: [], tokens: [] }
+        q = q.replace(/\b(online|on (the|your) (web)?site)\b/gi, ' ') // 'can I book dinner online' is about dinner
+      }
       // Topics the site says nothing about are checked on the raw words before any stemmed matching: "smoke" must not
       // find "pimento-smoked snapper" (smoked is a different word, and the regex is whole-word).
       // 'our room', 'my villa', 'during our stay' says where, not what is asked for
