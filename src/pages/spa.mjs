@@ -75,7 +75,7 @@ export default {
     </div>
   </dl>
   <p class="spa-visit__action">
-    <a class="button button--primary" href="${reserveHref()}">Request a treatment</a>
+    <a class="button button--primary" href="${reserveHref(null, 'treatment')}">Request a treatment</a>
     <a class="spa-visit__link" href="${href('faq')}">Read the guest questions</a>
   </p>
 </section>`

@@ -25,8 +25,10 @@ export const html = (strings, ...vals) =>
 /** J$1,240 (Jamaican dollars, decided by the owner). */
 export const price = (n) => `J$${Number(n).toLocaleString('en-US')}`
 export const href = (page, hash) => `${page}.html${hash ? `#${hash}` : ''}`
-export const reserveHref = (itemId) =>
-  itemId ? `reserve.html?item=${encodeURIComponent(itemId)}` : 'reserve.html'
+export const reserveHref = (itemId, kind) => {
+  const query = [itemId ? `item=${encodeURIComponent(itemId)}` : '', kind ? `kind=${encodeURIComponent(kind)}` : ''].filter(Boolean)
+  return query.length ? `reserve.html?${query.join('&')}` : 'reserve.html'
+}
 
 /** Responsive image. name = file stem in site/assets/img without the width, e.g. 'photo-10' or 'cascade-plate'. */
 export const img = (name, { alt = '', sizes = '100vw', cls = '', eager = false } = {}) => {
