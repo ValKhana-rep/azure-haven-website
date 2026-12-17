@@ -40,11 +40,11 @@
     white-space: nowrap;
   }
   .site-header__mark { inline-size: 1.125rem; block-size: 1.5rem; flex: none; }
-  /* Which layout the row uses is decided by chrome.js, by measuring the row (no breakpoint, so it follows the text
-     size). It sets data-nav-collapsed on <html> when the links do not fit inline (they move into the Menu panel), and
-     data-nav-compact as well when even the collapsed row does not fit with the wordmark: the name is then hidden and
-     the mark keeps it as the link's aria-label. */
-  .site-header__inner { container: site-header / inline-size; }
+  /* Which layout the row uses is decided by chrome.js (initFit), by measuring the row (no breakpoint, so it follows the
+     text size). It sets data-nav-collapsed on <html> when the links do not fit inline (they move into the Menu panel),
+     and then, in that order of preference, data-nav-tight (Menu is its icon), data-nav-dot (Ask Wren is its dot) and
+     data-nav-compact (the wordmark hides; the mark keeps the name as the link's aria-label). Each hidden label stays
+     in the DOM, so every control keeps its name. There are no width thresholds here: they would only guess. */
   html[data-nav-compact] .site-header__name { display: none; }
   html[data-nav-dot] .wren__launcher { inline-size: 2.75rem; padding: 0; }
   html[data-nav-dot] .wren__launcher-label {
@@ -53,15 +53,6 @@
   html[data-nav-tight] .site-nav__toggle { inline-size: 2.75rem; justify-content: center; padding: 0; }
   html[data-nav-tight] .site-nav__toggle-label {
     position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-  }
-  /* Ask Wren keeps its label while the header row has room for it. 19rem (304px at 100% text) is the row width
-     below which brand, Menu and the label would collide; at 200% text the row is far narrower, so the label
-     collapses to the dot. The label stays in the DOM and the button keeps "Ask Wren" as its name. */
-  @container site-header (width < 19rem) {
-    .wren__launcher { inline-size: 2.75rem; padding: 0; }
-    .wren__launcher-label {
-      position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-    }
   }
   .site-header__name {
     font: 400 1.5rem / 1 var(--serif);
@@ -134,9 +125,7 @@
      removes data-js and the plain nav comes back; until then a hidden panel never covers the page. */
   html[data-js][data-nav-collapsed] .site-nav__list { display: none; }
   /* Hangs from the header's real bottom edge (--header-bottom, set by chrome.js from a ResizeObserver; the static
-     --header-h is only the fallback) and runs to the bottom of the viewport. It is fixed, not absolute: the header
-     row is a container (see .site-header__inner), which would make it the containing block; the open-menu rule
-     below drops that containment while the menu is open. */
+     --header-h is only the fallback) and runs to the bottom of the viewport. */
   html[data-js][data-nav-collapsed] .site-nav__list[data-state="open"] {
     display: flex;
     position: fixed;
@@ -160,14 +149,13 @@
     border-block-start: var(--hair) solid var(--rule);
   }
   html[data-js][data-nav-collapsed] .site-nav__list[data-state="open"]::after { content: ""; flex: none; block-size: var(--s5); }
-  /* Menu open: the header is only its Menu button. A wordmark and a Reserve button beside it wrap the row at large
-     text (the header was 208px tall at 200% on a 256px screen, leaving the panel 48px), so they leave the header
-     while the menu is open; Reserve comes back as the last item of the panel. The Menu button sits at the end of
-     the row, where it is on the closed header. */
-  html[data-menu-open] .site-header__inner { min-block-size: 0; container-type: normal; }
-  html[data-menu-open] .site-header__brand,
-  html[data-menu-open] .site-header__reserve { display: none; }
-  html[data-menu-open] .site-nav { margin-inline-start: auto; }
+  /* Menu open: the header does not move. The wordmark stays and the Menu button stays exactly where it was pressed
+     (it jumped to the corner and the brand vanished). Reserve and Ask Wren step out with visibility, which keeps their
+     boxes, so nothing in the row shifts and the header keeps its height; Reserve is the panel's last item instead, and
+     Wren waits until the menu closes. visibility:hidden also takes them out of the tab order. The row is already one
+     line at every width and text size (initFit), so the open header needs nothing of its own. */
+  html[data-menu-open] .site-header__reserve,
+  html[data-menu-open] .wren__launcher { visibility: hidden; }
   html[data-js][data-nav-collapsed][data-menu-open] .site-nav__item--reserve { display: block; margin-block-start: var(--s6); border-block-end: 0; }
   html[data-js][data-nav-collapsed][data-menu-open] .site-nav__item--reserve .button { inline-size: 100%; }
   html[data-js][data-nav-collapsed] .site-nav__item { border-block-end: var(--hair) solid var(--rule); }
@@ -204,7 +192,7 @@
     html:not([data-js]) .site-nav { order: 3; flex-basis: 100%; }
   }
   @media (width < 40rem) {
-    /* a name that still does not fit (between the container thresholds) ellipsizes instead of running under Menu */
+    /* a name that still does not fit (initFit measures with the fonts it has) ellipsizes instead of running under Menu */
     /* The clip box is taller than the glyphs' em box (line-height 1 leaves the ascent and descent 5-6px outside the line),
        so the padding keeps that area inside the box; the negative margin cancels it, so the header does not move. */
     .site-header__name { font-size: 1.3125rem; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; padding-block: 0.3em; margin-block: -0.3em; }
@@ -215,13 +203,6 @@
        JS off: no bar and no Wren, so the header keeps Reserve and the nav wraps below. */
     html[data-js] .site-header__inner { flex-wrap: nowrap; }
     html[data-js] .site-header__reserve { display: none; }
-  }
-  /* very narrow: the Menu button keeps its name for assistive tech but shows only its icon */
-  @media (width < 26rem) {
-    html[data-js] .site-nav__toggle { inline-size: 2.75rem; justify-content: center; padding: 0; }
-    html[data-js] .site-nav__toggle-label {
-      position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-    }
   }
 
   /* ================================================================ phone menu: the Reserve action.
@@ -392,9 +373,6 @@
     border: 1.5px solid currentColor;
   }
   .wren__launcher:hover { background: var(--shoal-2); }
-  /* while the menu is open the launcher leaves the layout: visibility:hidden kept its box, so it still took header
-     room (the Menu button overlapped the wordmark at 360 with a scrollbar gutter) and it stayed in the tab order. */
-  html[data-menu-open] .wren__launcher { display: none; }
   .wren__launcher[aria-expanded="true"] { background: var(--sea-blue); color: var(--paper); }
   /* The panel never grows past its cap. Its parts are a column: the head, the form and the note keep their size, the
      log keeps at least 4rem (the greeting and the latest answer are always reachable), and the suggested questions
@@ -434,7 +412,7 @@
   }
   .wren__title { font: 400 var(--step-2) / 1.1 var(--serif); }
   .wren__close {
-    min-block-size: 2.25rem;
+    min-block-size: 2.75rem;
     padding: 0 var(--s3);
     border: var(--hair) solid var(--rule-strong);
     border-radius: var(--radius-pill);
@@ -518,7 +496,7 @@
       inset: calc(var(--header-bottom, var(--header-h)) + var(--s2)) var(--s2) auto var(--s2);
       inline-size: auto;
     }
-    .wren__chip, .wren__link, .wren__close { min-block-size: 2.75rem; }
+    .wren__chip, .wren__link { min-block-size: 2.75rem; }
     .wren__link { display: inline-flex; align-items: center; }
   }
 

@@ -20,9 +20,12 @@
   @media (prefers-reduced-motion: no-preference) {
     html:focus-within { scroll-behavior: smooth; }
   }
-  /* Menu open: the page stays put underneath. The gutter keeps the scrollbar's width so nothing moves sideways, and
-     overflow-anchor stops the browser moving the page while the header shrinks (chrome.js restores scrollY itself). */
-  html[data-scroll-locked] { overflow: hidden; scrollbar-gutter: stable; overflow-anchor: none; }
+  /* Menu open: the page stays put underneath, and overflow-anchor stops the browser moving it (chrome.js restores
+     scrollY itself). data-scroll-locked="gutter" only when a classic scrollbar was taking room: the gutter then keeps its
+     width so nothing moves sideways. With overlay or hidden scrollbars (phones) a stable gutter would add room that was
+     not there and push the header row, the Menu button with it, sideways by the scrollbar's width. */
+  html[data-scroll-locked] { overflow: hidden; overflow-anchor: none; }
+  html[data-scroll-locked="gutter"] { scrollbar-gutter: stable; }
 
   body {
     margin: 0;

@@ -65,8 +65,8 @@ or coloured single word in a heading. Numbers use lining figures; times and pric
 - Space scale `--s1`..`--s10` (0.25-9rem). Between sections `--section-y` (3.5-6.5rem). Inside a section:
   heading, `--s4`, intro, `--s6`, content. Use the tokens, not new numbers.
 - Breakpoints: 40rem (phone: Reserve bar, stacked tables), 60rem (page-head split), 80rem (long Reserve label).
-  The header is not a breakpoint: chrome.js measures whether the row fits (full nav, then the Menu, then the
-  compact wordmark, then the Wren dot), so it follows text size. Test 360, 390, 1024, 1440, 1920 at 100/150/200%.
+  The header is not a breakpoint: chrome.js measures whether the row fits (full nav, then the Menu; then the Menu
+  icon and the Wren dot before the wordmark goes, and the labels come back once it has), so it follows text size. Test 360, 390, 1024, 1440, 1920 at 100/150/200%.
 
 ## 5. Photographs and chart art
 
@@ -125,8 +125,10 @@ the hours in section 8; they come from the facts.
 | `wren__launcher` | Ask Wren | fixed into the header's last slot at every width (never floats over text). The header reserves `--wren-w` for it |
 | `visually-hidden` | names for repeated controls | |
 
-Header on phones (JS on): brand, Menu, Ask Wren; Reserve lives in the bar. Under 26rem the Menu button
-shows only its icon (its name stays). JS off: brand and Reserve, nav wraps below as plain links.
+Header on phones (JS on): brand, Menu, Ask Wren; Reserve lives in the bar. When the row is short of room the Menu
+button shows only its icon (its name stays). Opening the menu moves nothing: the brand and the Menu button stay where
+they were, Reserve and Wren step out (visibility) until it closes. On reserve.html the header Reserve is current-page
+text, not a link. JS off: brand and Reserve, nav wraps below as plain links.
 
 ## 7. Motion
 
