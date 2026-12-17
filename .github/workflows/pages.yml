@@ -1,0 +1,83 @@
+name: Pages
+
+# Deploys the committed site/ folder to GitHub Pages. Pages source must be "GitHub Actions".
+# See docs/hosting.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time. A run that is already deploying is never cancelled.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build
+    # Manual runs deploy only from main; any other ref is skipped.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the site (strict)
+        run: node tools/build.mjs --strict
+
+      - name: Committed site/ is exactly the fresh build
+        shell: bash
+        run: |
+          # The deployed folder must be the committed one. Any change under site/ (modified, deleted or new
+          # untracked file) means the commit is stale: fail rather than deploy something nobody reviewed.
+          changes="$(git status --porcelain --untracked-files=all -- site/)"
+          if [ -n "$changes" ]; then
+            echo "::error title=site/ is out of date::Run 'node tools/build.mjs' and commit every change under site/ (new files included)."
+            printf '%s\n' "$changes"
+            git --no-pager diff -- site/ || true
+            exit 1
+          fi
+          echo "site/ matches a fresh build."
+
+      - name: Public-site guard
+        shell: bash
+        run: |
+          if [ -f tools/qa/guard.mjs ]; then
+            node tools/qa/guard.mjs public site
+          else
+            echo "tools/qa/guard.mjs is not on this branch; skipping the public-site guard."
+          fi
+
+      - name: Configure Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Upload site/ as the Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    name: deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
