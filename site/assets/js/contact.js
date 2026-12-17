@@ -4,6 +4,8 @@
   if (!form) return
   var status = document.getElementById('cf-status')
   var topic = form.elements.subject
+  // The front desk phone from the site data, for the 'example inbox' notes
+  var PHONE = (function () { try { var d = JSON.parse(document.getElementById('ah-data').textContent); return (d.contact && d.contact.phone) || '' } catch (e) { return '' } })()
   var MAX = 1800 // keeps the whole mailto link inside what mail apps accept
 
   function fieldError(id, msg) {
@@ -44,10 +46,10 @@
     var body = r.values.message + '\n\n' + r.values.name + '\n' + r.values.email
     var url = 'mailto:' + to + '?subject=' + encodeURIComponent(topic.value) + '&body=' + encodeURIComponent(body)
     if (url.length > MAX) {
-      status.textContent = 'That message is too long to hand to your email app. Shorten it, or write to ' + to + ' directly.'
+      status.textContent = 'That message is too long to hand to your email app. Shorten it' + (PHONE ? ', or phone the front desk on ' + PHONE : '') + '. The address ' + to + ' is an example in this demo.'
       return
     }
-    status.textContent = 'Your email app should open with the message ready, addressed to ' + to + '. Nothing has been sent until you send it there. If nothing opened, write to ' + to + ' directly.'
+    status.textContent = 'Your email app should open with the message addressed to ' + to + ', an example address in this demo, so nothing reaches the Haven from here.' + (PHONE ? ' For real enquiries, phone the front desk on ' + PHONE + '.' : '')
     window.location.href = url
   })
 
