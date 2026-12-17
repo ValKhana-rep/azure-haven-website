@@ -93,8 +93,8 @@
 
   /* ---------------------------------------------------------------- each package in full */
   [data-page="offers"] .offers__details { margin-block-start: calc(var(--section-y) * 1.25); }
-  [data-page="offers"] .package { scroll-margin-block-start: calc(var(--header-bottom, var(--header-h, 4.5rem)) + var(--s5)); }
-  html:not([data-js]) [data-page="offers"] .package { scroll-margin-block-start: var(--s5); }
+  /* Anchors to a package land via html scroll-padding-block-start (header bottom + --s4, 10-base.css). No scroll-margin here:
+     it would count the header a second time. */
   [data-page="offers"] .package__title {
     font-size: var(--step-3);
     font-weight: 300;

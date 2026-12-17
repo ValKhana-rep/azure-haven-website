@@ -99,7 +99,7 @@ export default {
   ${lead
     ? html`<figure class="page-head__aside offers__lead">
     ${img(`${lead.photo}-portrait`, { alt: ALT[lead.photo] || '', sizes: '(min-width: 60rem) 38vw, 100vw', eager: true })}
-    <figcaption class="offers__lead-caption"><a href="#${lead.id}">${lead.name}</a>, ${nightsText(lead.nights)}</figcaption>
+    <figcaption class="offers__lead-caption"><a href="#${lead.id}-title">${lead.name}</a>, ${nightsText(lead.nights)}</figcaption>
   </figure>`
     : ''}
 </section>
@@ -120,7 +120,7 @@ export default {
       <tbody>
         ${pkgs.map(
           (p) => html`<tr>
-          <th scope="row"><a class="offers__row-link" href="#${p.id}">${nameWithNights(p, 'offers__row')}</a>${p.badge ? html`<span class="offers__badge">${p.badge}</span>` : ''}</th>
+          <th scope="row"><a class="offers__row-link" href="#${p.id}-title">${nameWithNights(p, 'offers__row')}</a>${p.badge ? html`<span class="offers__badge">${p.badge}</span>` : ''}</th>
           <td data-label="For">${p.audience}</td>
           <td data-label="What is in it">${highlights(p)}</td>
           <td data-label="From" class="offers__price"><data value="${p.price}">${price(p.price)}</data>${p.priceUnit ? html`<span class="offers__basis">${p.priceUnit}</span>` : ''}</td>

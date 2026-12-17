@@ -226,6 +226,9 @@
     }
 
     // restore: put the page back where it was when the menu opened. false when the link leads to another page.
+    // Every close path (Escape, the toggle, a panel link, pageshow, leaving the breakpoint) comes through here, in this order:
+    // the layout comes back first (header, then the Reserve bar and its bottom padding), the layout is read, and only then
+    // is scrollY put back. Restoring before the bar is back would clamp the position on a short page (WCAG 2.4.11 drift).
     function closeMenu(returnFocus, restore) {
       if (!open) return;
       open = false;
@@ -235,9 +238,9 @@
       // The header grows back here, and the body padding follows --header-bottom. Sync it now (the ResizeObserver
       // would catch up a frame later, after the position was restored), so the restore sees the final layout.
       syncHeaderBottom();
+      if (menuApi.onChange) menuApi.onChange(false);
       unlockScroll(restore !== false);
       if (returnFocus) toggle.focus({ preventScroll: true });
-      if (menuApi.onChange) menuApi.onChange(false);
     }
 
     // True when a link leads to another page (or a different query), so the reader is leaving this page.
@@ -331,14 +334,34 @@
     var menuOpen = false;
     var state = null;
 
+    // Three states. A form takes the bar out of layout (as before). An open menu does NOT: the bar keeps its box, so the
+    // body's bottom padding (--reserve-bar-h) and therefore the page height never change while the menu is open. The bar
+    // is only hidden from sight, tab order and the accessibility tree (visibility + inert). Otherwise, closing the menu
+    // on a page scrolled to its end would clamp scrollY and leave the footer behind the bar.
+    // The body's bottom padding follows the bar's real height. Text zoom changes that height without any state change,
+    // so it is re-measured by a ResizeObserver as well (a stale value leaves the footer's last line under the bar).
+    function setBarHeight() {
+      root.style.setProperty('--reserve-bar-h', formVisible ? '0px' : Math.ceil(bar.getBoundingClientRect().height) + 'px');
+    }
+    if (window.ResizeObserver) new ResizeObserver(setBarHeight).observe(bar);
+
     function apply() {
-      var visible = !formVisible && !menuOpen;
-      var next = visible ? 'visible' : 'hidden';
-      if (next === state) return;
-      state = next;
-      bar.setAttribute('data-state', next);
-      setHidden(bar, !visible);
-      root.style.setProperty('--reserve-bar-h', visible ? Math.ceil(bar.getBoundingClientRect().height) + 'px' : '0px');
+      var key = formVisible ? 'form' : menuOpen ? 'menu' : 'visible';
+      if (key === state) return;
+      state = key;
+      if (formVisible) {
+        bar.setAttribute('data-state', 'hidden');
+        setHidden(bar, true);
+        setBarHeight();
+        return;
+      }
+      var visible = !menuOpen;
+      setHidden(bar, false);
+      bar.setAttribute('data-state', visible ? 'visible' : 'hidden');
+      bar.style.visibility = visible ? '' : 'hidden';
+      if (visible) bar.removeAttribute('inert');
+      else bar.setAttribute('inert', '');
+      setBarHeight();
     }
 
     if (targets.length && 'IntersectionObserver' in window) {
