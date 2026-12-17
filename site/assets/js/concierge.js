@@ -305,7 +305,7 @@
       add({
         id: 'stay', kind: 'overview', title: 'Suites and villas', question: 'What rooms do you have and what do they cost?',
         lines: stays.map(function (s) {
-          return s.name + ' (' + String(s.category).toLowerCase() + '): sleeps ' + s.guests + ', ' + s.sizeM2 + ' m2, ' + money(s.price) + ' ' + (s.priceUnit || 'per night') + '.'
+          return s.name + ' (' + String(s.category).toLowerCase() + '): sleeps ' + s.guests + ', ' + s.sizeM2 + ' m², ' + money(s.price) + ' ' + (s.priceUnit || 'per night') + '.'
         }).concat([NOTE_CURRENCY]),
         keys: 'rooms suites villas accommodation stay sleep bed price cost per night capacity how many people sleeps choose types',
         links: [{ label: 'See the suites and villas', href: 'stay.html' }, { label: 'Request a reservation', href: 'reserve.html' }],
@@ -315,7 +315,7 @@
         add({
           desc: s.description,
           id: s.id, kind: 'stay', title: s.name, question: 'Tell me about ' + s.name + '.',
-          lines: [s.description, 'Sleeps ' + s.guests + ', ' + s.sizeM2 + ' m2, ' + money(s.price) + ' ' + (s.priceUnit || 'per night') + '. ' + NOTE_CURRENCY,
+          lines: [s.description, 'Sleeps ' + s.guests + ', ' + s.sizeM2 + ' m², ' + money(s.price) + ' ' + (s.priceUnit || 'per night') + '. ' + NOTE_CURRENCY,
             (s.amenities || []).length ? 'Includes: ' + list(s.amenities).toLowerCase() + '.' : ''],
           keys: String(s.category).toLowerCase() + ' ' + s.name + ' room suite villa night sleeps capacity',
           links: [{ label: 'See ' + s.name, href: 'stay.html' }, reserveLink(s.id, 'Request ' + s.name)], related: ['stay', 'cancellation-policy']

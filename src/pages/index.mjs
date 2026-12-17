@@ -48,7 +48,7 @@ const stays = (data) => html`
         ${[...data.stays].sort((a, b) => a.sizeM2 - b.sizeM2).map((s) => html`
         <tr class="stays__row" id="stay-${s.id}">
           <th scope="row" class="stays__name">${s.name}</th>
-          <td class="stays__suits" data-label="Suits">${s.category}</td>
+          <td class="stays__suits" data-label="Best for">${s.category}</td>
           <td class="stays__sleeps" data-label="Sleeps">${s.guests} ${s.guests === 1 ? 'guest' : 'guests'}</td>
           <td class="stays__size" data-label="Size">${s.sizeM2} m²</td>
           <td class="stays__price" data-label="Rate"><data value="${s.price}">${price(s.price)}</data> ${s.priceUnit}</td>
