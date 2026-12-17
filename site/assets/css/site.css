@@ -3486,13 +3486,19 @@
     /* reading order is DOM order at every width: the estimate sits inside the form after the steps and before
        the save action, so no CSS order is needed. Phones stack them; wide screens place the estimate beside them. */
 
-    /* wide: the flow is two columns. The form spans both and takes them as a subgrid, so the estimate sits in the
-       right column beside the steps while the save action still follows it in the DOM. */
-    @media (width >= 64rem) {
+    /* wide: the flow is two columns, but only where the form column keeps a comfortable line. The switch is a container
+       query on the flow, in the flow's own text units: a media query's rem is the browser default and ignores a 200%
+       root, so at 1024 wide it would open the columns and squeeze the form. The form needs 32ch, plus a 4em gap and a
+       19em estimate column (23em). The form takes both columns as a subgrid, so the estimate sits in the right column
+       beside the steps while the save action still follows it in the DOM. */
+    /* the container is the page wrapper, its parent: a container query cannot style the element it is set on, and the
+       flow itself is the grid. The flow is the wrapper's full width, so the thresholds are the flow's width. */
+    & .reserve { container: reserve-flow / inline-size; }
+    @container reserve-flow (min-width: calc(32ch + 23em)) {
       & .reserve__flow:not([hidden]) {
         display: grid;
-        grid-template-columns: minmax(0, 7fr) minmax(19rem, 4fr);
-        column-gap: clamp(3rem, 6vw, 7rem);
+        grid-template-columns: minmax(0, 7fr) minmax(19em, 4fr);
+        column-gap: 4em;
         align-items: start;
       }
       & .reserve__flow > * { grid-column: 1; }
@@ -3611,7 +3617,7 @@
     & .reserve-step--choose .choice { max-inline-size: none; padding-block: var(--s4); }
     & .reserve-items .choice__label { font-size: var(--step-1); }
     & .reserve-items .choice__detail { margin-block-start: var(--s1); }
-    @media (width >= 64rem) {
+    @container reserve-flow (min-width: calc(32ch + 23em)) {
       /* one ruled strip of five kinds across the page, then the chosen kind's list in two columns:
          an index, not a row of tiles */
       /* five across at normal text size; at 200% text the strip folds to two or three rather than spill */
@@ -3703,7 +3709,7 @@
     }
     & :is(.reserve-estimate__notes, .reserve-estimate__excludes) > li + li { margin-block-start: var(--s2); }
     & .reserve-estimate__disclaimer { margin-block-start: var(--s3); font-size: var(--step--2); font-weight: 600; }
-    @media (width < 64rem) {
+    @container reserve-flow (width < calc(32ch + 23em)) {
       /* compact: the heading and the figure share one line, the breakdown under it, the exclusions as one short paragraph */
       & .reserve-estimate:not([hidden]) {
         display: grid;
@@ -3741,7 +3747,9 @@
     & .reserve-summary__group + .reserve-summary__group { margin-block-start: var(--s4); }
     & .reserve-summary__title { grid-column: 1; grid-row: 1; margin: 0; font: 400 var(--step-2) / 1.2 var(--serif); }
     & .reserve-summary__edit { grid-column: 2; grid-row: 1; margin: 0; min-inline-size: 2.75rem; min-block-size: 2.75rem; }
-    & .reserve-summary__list { grid-column: 1 / -1; margin-block-start: var(--s3); }
+    /* a summary is a container of its own: a narrow one (a phone, or a folio beside the form at large text) sets each
+       value under its label, so "Stay" and the date range never wrap down a narrow label column */
+    & .reserve-summary__list { grid-column: 1 / -1; margin-block-start: var(--s3); container: reserve-summary / inline-size; }
     & .reserve-summary__row {
       display: grid;
       grid-template-columns: minmax(7rem, 2fr) minmax(0, 5fr);
@@ -3751,7 +3759,7 @@
     }
     & .reserve-summary__row dt { font-size: var(--step--1); color: var(--fg-2); padding-block-start: 0.15em; }
     & .reserve-summary__row dd { margin: 0; font: 400 var(--step-0) / 1.45 var(--serif); overflow-wrap: anywhere; }
-    @media (width < 30rem) {
+    @container reserve-summary (width < 30em) {
       & .reserve-summary__row { grid-template-columns: minmax(0, 1fr); }
     }
     & .reserve-policy { margin-block-start: var(--s6); max-inline-size: 38rem; }
@@ -3823,11 +3831,12 @@
     & .reserve-saved__links { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s6); }
     & .reserve-saved__links a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
     & .reserve-saved__copy-fallback:not([hidden]) { display: grid; gap: var(--s2); max-inline-size: 40rem; }
-    @media (width >= 64rem) {
+    /* the folio beside the reference needs room for its own rows: 72em leaves the summary about 31em */
+    @container reserve-flow (min-width: 72em) {
       /* wide: the reference and the way to send it on the left, the folio of what was asked on the right */
       & .reserve-saved:not([hidden]) {
         grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-        column-gap: clamp(3rem, 6vw, 7rem);
+        column-gap: 4em;
         align-items: start;
       }
       & .reserve-saved > * { grid-column: 1; }
