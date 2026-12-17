@@ -87,7 +87,8 @@ const FONT_CORS = /^Access to font at '(file:\/\/[^']+\.woff2)' from origin 'nul
  *   { kind: 'console', text: "Access to font at 'file://….woff2' … blocked by CORS policy…" }
  *   { kind: 'console', text: 'Failed to load resource: net::ERR_FAILED', url: 'file://….woff2' }
  *   { kind: 'request', text: 'net::ERR_FAILED', url: 'file://….woff2' }
- * The caller still has to check that the font file exists: a missing one fails in exactly the same way.
+ * Only the first one says why. The other two read the same for any failure, so on their own they prove nothing: callers
+ * go through withoutFileFontArtifacts, which pairs them with the first and checks that the font file exists.
  */
 export function fileFontArtifact(pageUrl, { kind, text, url = '' }) {
   if (!/^file:/.test(pageUrl || '')) return null
@@ -97,4 +98,19 @@ export function fileFontArtifact(pageUrl, { kind, text, url = '' }) {
     return text === 'Failed to load resource: net::ERR_FAILED' && FILE_WOFF2.test(url) ? url : null
   }
   return kind === 'request' && text === 'net::ERR_FAILED' && FILE_WOFF2.test(url) ? url : null
+}
+
+/**
+ * One page's problems ({ kind, text, url }) without the fonts refused on file://. A generic ERR_FAILED is dropped only when
+ * the same page also logged the CORS diagnostic for the same URL, in any order, so call this when the page is done.
+ * `exists(url)` says whether the font file is there: a missing one is refused in exactly the same way and stays reported.
+ */
+export function withoutFileFontArtifacts(pageUrl, events, exists) {
+  const refused = new Set()
+  for (const e of events) {
+    if (e.kind !== 'console' || !/^Access to font at /.test(e.text)) continue
+    const font = fileFontArtifact(pageUrl, e)
+    if (font && exists(font)) refused.add(font)
+  }
+  return events.filter((e) => !refused.has(fileFontArtifact(pageUrl, e)))
 }

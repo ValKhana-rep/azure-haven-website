@@ -19,6 +19,12 @@
 @font-face { font-family: "Spectral Fallback"; src: local("Georgia"); font-weight: 350 900; font-style: normal; size-adjust: 99.3%; ascent-override: 106.75%; descent-override: 46.33%; line-gap-override: 0%; }
 @font-face { font-family: "Spectral Fallback"; src: local("Georgia Italic"), local("Georgia-Italic"); font-weight: 100 349; font-style: italic; size-adjust: 88.81%; ascent-override: 119.35%; descent-override: 51.79%; line-gap-override: 0%; }
 @font-face { font-family: "Spectral Fallback"; src: local("Georgia Italic"), local("Georgia-Italic"); font-weight: 350 900; font-style: italic; size-adjust: 90.31%; ascent-override: 117.37%; descent-override: 50.94%; line-gap-override: 0%; }
+/* The same for Linux, which has no Georgia but has Liberation Serif (the widths of Times New Roman): there the swap rewrapped
+   the stay page's heading and moved everything under it (layout shift 0.115 at 768). */
+@font-face { font-family: "Spectral Fallback Times"; src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"), local("LiberationSerif"), local("Tinos"), local("Tinos Regular"); font-weight: 100 349; font-style: normal; size-adjust: 106.89%; ascent-override: 99.17%; descent-override: 43.04%; line-gap-override: 0%; }
+@font-face { font-family: "Spectral Fallback Times"; src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"), local("LiberationSerif"), local("Tinos"), local("Tinos Regular"); font-weight: 350 900; font-style: normal; size-adjust: 109.15%; ascent-override: 97.12%; descent-override: 42.15%; line-gap-override: 0%; }
+@font-face { font-family: "Spectral Fallback Times"; src: local("Times New Roman Italic"), local("TimesNewRomanPS-ItalicMT"), local("Liberation Serif Italic"), local("LiberationSerif-Italic"), local("Tinos Italic"); font-weight: 100 349; font-style: italic; size-adjust: 98%; ascent-override: 108.16%; descent-override: 46.94%; line-gap-override: 0%; }
+@font-face { font-family: "Spectral Fallback Times"; src: local("Times New Roman Italic"), local("TimesNewRomanPS-ItalicMT"), local("Liberation Serif Italic"), local("LiberationSerif-Italic"), local("Tinos Italic"); font-weight: 350 900; font-style: italic; size-adjust: 99.57%; ascent-override: 106.46%; descent-override: 46.2%; line-gap-override: 0%; }
 @font-face { font-family: "Hanken Grotesk Fallback"; src: local("Arial"), local("ArialMT"), local("Arimo"), local("Liberation Sans"); font-weight: 100 449; font-style: normal; size-adjust: 99.93%; ascent-override: 100.07%; descent-override: 30.02%; line-gap-override: 0%; }
 @font-face { font-family: "Hanken Grotesk Fallback"; src: local("Arial"), local("ArialMT"), local("Arimo"), local("Liberation Sans"); font-weight: 450 549; font-style: normal; size-adjust: 100.41%; ascent-override: 99.59%; descent-override: 29.88%; line-gap-override: 0%; }
 @font-face { font-family: "Hanken Grotesk Fallback"; src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"); font-weight: 550 900; font-style: normal; size-adjust: 94.68%; ascent-override: 105.62%; descent-override: 31.69%; line-gap-override: 0%; }
@@ -94,7 +100,7 @@
     --focus: var(--magenta);
 
     /* ---- type ---- */
-    --serif: "Spectral", "Spectral Fallback", Georgia, "Times New Roman", serif;
+    --serif: "Spectral", "Spectral Fallback", "Spectral Fallback Times", Georgia, "Times New Roman", serif;
     --sans: "Hanken Grotesk", "Hanken Grotesk Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
     --step--2: 0.875rem;   /* the floor: no text on the site is smaller than 14px */
     --step--1: 0.9375rem;

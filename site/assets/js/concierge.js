@@ -365,7 +365,7 @@
           id: p.id, kind: 'package', title: p.name + ' (' + p.nights + ' nights)', question: 'Tell me about ' + p.name + '.',
           lines: [p.description, p.nights + ' nights. ' + (p.priceLabel ? p.priceLabel + ' ' : '') + money(p.price) + unit + (p.priceUnit ? '' : ' (' + String(p.audience).toLowerCase() + ')') + '. ' + p.badge + '. ' + NOTE_CURRENCY],
           keys: p.name + ' package offer holiday nights ' + p.badge,
-          links: [{ label: 'See the holiday offers', href: 'offers.html' }, reserveLink(p.id, 'Request ' + p.name)], related: ['offers', 'cancellation-policy']
+          links: [{ label: 'See the holiday offers', href: 'offers.html' }, reserveLink(p.id, 'Request ' + p.name)], related: ['offers', 'cancellation-scope']
         })
       })
     }
@@ -591,32 +591,72 @@
       copy.links = e.links.concat(frontDeskLinks())
       return copy
     }
-    // Cancelling something. The published rule covers stays only, so a question that names a package, treatment, table,
-    // experience, event or transfer gets the scope note and the front desk, never the stay rule, even when it names a stay
-    // too ("a treatment booked with my room"). Those names are checked first; only what is left is about a stay.
+    // Cancelling something. The published rule covers stays only, and the answer is chosen by an allow-list: the rule goes
+    // out only when every word of the question is a plain word, a word about a stay, or a stay's name. Any other word (an
+    // event, a holiday, a package, a treatment, a date, anything not listed here) gets the scope note and the front desk.
+    // Do not list things that are not stays: a word that is missing here already gets the safe answer.
     var CANCEL_RE = /\b(cancel\w*|cancle\w*|cansel\w*|(non-?)?refund\w*|reimburse\w*|money back)\b/
-    var NOT_STAY_RE = /\b(packages?|(my|an?|the|this|that|your|holiday|special|festive) offers?|deals?|treatments?|massages?|scrubs?|wraps?|rituals?|therap(y|ies|ists?)|sound[\s-]?baths?|spa|bath[\s-]?house|tables?|dinners?|lunch(es)?|breakfasts?|brunch|supper|meals?|restaurants?|dining|experiences?|excursions?|tours?|activity|activities|catamaran|boats?|class|classes|weddings?|events?|conferences?|meetings?|boardroom|transfers?|shuttle|taxi)\b/
-    var STAY_RE = /\b(stays?|rooms?|suites?|villas?|studio)\b/
-    // Names guests shorten: "the Family Escape", "a table at Sorrel".
-    var NOT_STAY_SHORT_RE = /\b(family escape|twelve days|solstice|(new year\S*|nye) (eve )?(on|booking|offer|celebration)|sorrel|sea moss|cascade|firefly|coffee|bamboo|salt (and|&) cedar|blue hole|cooking)\b/
-    // The same things under a misspelling ("my masage"), found by the matcher's own typo repair.
-    var NOT_STAY_TOKENS = ['massage', 'spa', 'dine', 'boat', 'package', 'wedding'].map(canon)
-    function namesOne(lower, items) {
-      return (items || []).some(function (i) { return lower.indexOf(i.name.toLowerCase()) >= 0 })
+    var CHANGE_RE = /\b(chang\w+ (of|my|our|the|your) plans?|plans? (have |has |had |might |may |will |do |should )?(chang\w+|fall|fell)|call(ed|ing)? off)\b/
+    var PLAIN_WORDS = wordSet('a an the and or but if so then than that this these those it its is are was were be been being am do does did done doing ' +
+      'have has had having i im ive id ill me my mine we us our ours were weve well you your yours they them their there here ' +
+      'of to in on at for from by with without as into about can could would should will shall may might must cant cannot couldnt wont dont doesnt didnt isnt arent ' +
+      'no not yes ok just also very really still yet ever always only actually please pls thanks thank hi hello hey wren ' +
+      'what whats which who how hows when where why happen happens happened want need have like know tell say ask explain see find get gets getting got ' +
+      'give gives given make made go going let any some all full fully part partial partially per within before after until till up out off back ' +
+      'late later latest last early earlier first next advance ahead prior notice deadline time long much many far soon now today tomorrow tonight ' +
+      'day days week weeks month months hour hours policy policies rule rules term terms condition conditions question info information detail details work works apply applies ' +
+      'money free charge charged charges fee fees cost costs penalty pay paid lose keep kept retained owe amount non change changed changes changing plan plans fall fell call called calling ' +
+      'azure haven hotel front desk')
+    var STAY_WORDS = wordSet('stay stays stayed staying room rooms suite suites villa villas studio studios house houses accommodation accommodations night nights ' +
+      'book booked booking bookings reserve reserved reserving reservation reservations arrive arriving arrival checkin checkout check')
+    function wordSet(text) {
+      var set = {}
+      text.split(' ').forEach(function (w) { if (w) set[w] = 1 })
+      return set
     }
-    function cancelAnswer(lower) {
-      if (!CANCEL_RE.test(lower) || /\bdeposits?\b/.test(lower) || !byId['cancellation-policy']) return null
-      var d = data || {}
-      lower = lower.replace(/\bin the event\b/g, '') // "in the event of a storm" is not an event
-      var notStay = NOT_STAY_RE.test(lower) || NOT_STAY_SHORT_RE.test(lower) ||
-        [d.packages, d.treatments, d.outlets, d.experiences].some(function (items) { return namesOne(lower, items) }) ||
-        analyze(lower).some(function (x) { return x.fixed && NOT_STAY_TOKENS.indexOf(x.t) >= 0 })
-      if (!notStay) return STAY_RE.test(lower) || namesOne(lower, d.stays) ? byId['cancellation-policy'] : null
-      return {
-        id: 'cancellation-scope', kind: 'faq', title: 'Cancelling a package, treatment, table or experience', question: 'What does the cancellation policy cover?',
-        lines: [(d.policies && d.policies.cancellationScopeNote) || 'Ask the front desk.', frontDeskLine()].map(plain),
-        keys: '', links: frontDeskLinks(), related: ['cancellation-policy', 'contact'],
+    /** Stay names in plain words, longest first, with the short form guests use: "Sea Grape Suite", then "Sea Grape". */
+    var STAY_NAMES = []
+    ;((data && data.stays) || []).forEach(function (s) {
+      var words = plainWords(s.name)
+      STAY_NAMES.push(words)
+      if (words.length > 1) STAY_NAMES.push(words.slice(0, -1))
+    })
+    STAY_NAMES.sort(function (a, b) { return b.length - a.length })
+    function plainWords(q) {
+      return foldAccents(String(q).toLowerCase()).replace(/(\w)[‘’`'](\w)/g, '$1$2').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
+    }
+    /** "cancelation", "polcy": a misspelling of the subject itself. Words about anything else are never repaired here. */
+    function nearSubject(w) {
+      if (/^(cancel|cancle|cansel|refund|nonrefund|reimburse)/.test(w)) return true
+      return w.length > 4 && w !== 'cancer' && (distance(w, 'cancel', 1) <= 1 || distance(w, 'cancellation', 2) <= 2 || distance(w, 'refund', 1) <= 1 ||
+        distance(w, 'policy', 1) <= 1 || distance(w, 'reservation', 1) <= 1)
+    }
+    /** True when the question names nothing but a stay, or nothing at all: the only questions the stay rule may answer. */
+    function onlyAboutStays(q) {
+      var text = ' ' + plainWords(q).join(' ') + ' '
+      STAY_NAMES.forEach(function (n) { text = text.split(' ' + n.join(' ') + ' ').join(' stay ') })
+      text = text.replace(/ (do|does|will|would|can) (you|the hotel|azure haven) offer /g, ' $1 you give ') // the verb, not a holiday offer
+        .replace(/ (12|twelve) days? (?!before |prior |ahead |notice |in advance )/g, ' package ') // Twelve Days of Haven
+        .replace(/ (\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fourteen) (?=(days?|nights?|weeks?|months?|hours?|rooms?|suites?|villas?|stays?|bookings?|reservations?) )/g, ' ')
+      return text.trim().split(' ').every(function (w) { return !w || PLAIN_WORDS[w] || STAY_WORDS[w] || nearSubject(w) })
+    }
+    function asksToCancel(q) {
+      var lower = q.toLowerCase()
+      return CANCEL_RE.test(lower) || CHANGE_RE.test(lower) || plainWords(q).some(function (w) { return !PLAIN_WORDS[w] && !STAY_WORDS[w] && nearSubject(w) && canonSubject(w) })
+    }
+    /** Of the misspelled subjects, the ones that mean cancelling ("cancilation"), not "polcy" or "reservaton". */
+    function canonSubject(w) { return distance(w, 'policy', 1) > 1 && distance(w, 'reservation', 1) > 1 }
+    // Reached by its question and by the related chips on packages; never scored by the matcher below.
+    if (byId['cancellation-policy']) {
+      byId['cancellation-scope'] = {
+        id: 'cancellation-scope', kind: 'faq', title: 'What the cancellation policy covers', question: 'What does the cancellation policy cover?',
+        lines: [(data && data.policies && data.policies.cancellationScopeNote) || 'Ask the front desk.', frontDeskLine()].map(plain),
+        keys: '', links: frontDeskLinks().concat({ label: 'Read the policies', href: 'policies.html' }), related: ['contact', 'reserve'],
       }
+    }
+    function cancelAnswer(q) {
+      if (!byId['cancellation-policy'] || !asksToCancel(q) || /\bdeposits?\b/i.test(q)) return null
+      return byId[onlyAboutStays(q) ? 'cancellation-policy' : 'cancellation-scope']
     }
     function partySize(lower) {
       var people = PARTY_PEOPLE.exec(lower)
@@ -662,7 +702,7 @@
       for (var u = 0; u < UNKNOWN_TOPICS.length; u++) {
         if (UNKNOWN_TOPICS[u][0].test(lower0)) return { type: 'none', tokens: [], topic: UNKNOWN_TOPICS[u][1] }
       }
-      var cancel = cancelAnswer(lower0)
+      var cancel = cancelAnswer(q)
       if (cancel) return { type: 'answer', entry: cancel, score: 99, cov: 1, alts: [], tokens: [] }
       // "Room for 4 people" asks for the stays that fit. Packages come only when the guest asks about them.
       var party = partySize(lower0)
@@ -691,7 +731,9 @@
         total += x.known ? idf(x.t) : IDF_UNKNOWN
       })
       var asksHours = toks.some(function (x) { return x.t === 'open' }) && !toks.some(function (x) { return x.t === 'dayguest' || x.t === 'checkin' })
-      var scored = entries.map(function (e) {
+      // The stay rule is only ever an answer, or a chip beside one, to a question about a stay or about nothing in particular.
+      var ruleFits = onlyAboutStays(q)
+      var scored = entries.filter(function (e) { return ruleFits || e.id !== 'cancellation-policy' }).map(function (e) {
         var score = 0
         var matched = 0
         toks.forEach(function (x) {

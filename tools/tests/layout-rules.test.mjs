@@ -10,6 +10,7 @@ import {
   isFixedChrome,
   isOverlapReportable,
   fileFontArtifact,
+  withoutFileFontArtifacts,
 } from '../qa/layout-rules.mjs'
 
 const plain = { clip: 'auto', clipPath: 'none', overflowX: 'visible', overflowY: 'visible' }
@@ -139,4 +140,23 @@ test('fileFontArtifact recognises the three traces of a .woff2 refused on file:/
     { kind: 'request', text: 'net::ERR_FILE_NOT_FOUND', url: font },
   ]
   for (const e of others) assert.equal(fileFontArtifact(page, e), null, JSON.stringify(e))
+})
+
+test('withoutFileFontArtifacts drops a generic ERR_FAILED only beside the CORS line for the same font', () => {
+  const page = 'file:///C:/site/faq.html'
+  const a = 'file:///C:/site/assets/fonts/a.woff2'
+  const b = 'file:///C:/site/assets/fonts/b.woff2'
+  const cors = (u) => ({ kind: 'console', text: `Access to font at '${u}' from origin 'null' has been blocked by CORS policy: x`, url: page })
+  const generic = (u) => [{ kind: 'request', text: 'net::ERR_FAILED', url: u }, { kind: 'console', text: 'Failed to load resource: net::ERR_FAILED', url: u }]
+  const yes = () => true
+  assert.deepEqual(withoutFileFontArtifacts(page, [cors(a), ...generic(a)], yes), [])
+  assert.deepEqual(withoutFileFontArtifacts(page, [...generic(a), cors(a)], yes), [], 'the CORS line may come last')
+  // no CORS line at all: both events are reported
+  assert.deepEqual(withoutFileFontArtifacts(page, generic(a), yes), generic(a))
+  // a CORS line for another font does not cover this one
+  assert.deepEqual(withoutFileFontArtifacts(page, [cors(a), ...generic(a), ...generic(b)], yes), generic(b))
+  // a missing file is refused in the same way and stays reported, and so does anything else
+  assert.deepEqual(withoutFileFontArtifacts(page, [cors(a), ...generic(a)], () => false), [cors(a), ...generic(a)])
+  const other = { kind: 'pageerror', text: 'x is not a function' }
+  assert.deepEqual(withoutFileFontArtifacts(page, [cors(a), other], yes), [other])
 })

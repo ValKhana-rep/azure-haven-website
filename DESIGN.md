@@ -41,7 +41,7 @@ Colour weight per page is set by its hour (section 8), not by new colours.
 
 Spectral (300, 400, italics) for headings, ledes, prices and figures; Hanken Grotesk (variable) for
 body, labels and controls. Both SIL OFL, self-hosted in `site/assets/fonts/`. The stacks name metric-matched
-fallbacks (`Spectral Fallback`, `Hanken Grotesk Fallback` in 00-tokens.css), so the swap does not move text. Set
+fallbacks (`Spectral Fallback` on Georgia, `Spectral Fallback Times` for Linux, `Hanken Grotesk Fallback` in 00-tokens.css), so the swap does not move text. Set
 heading measures in `em`, not `ch`: `ch` is read from the fallback until the web font lands (17ch of Spectral 300 = 8.5em).
 
 | Step | Size (rem) | Use |

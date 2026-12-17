@@ -130,6 +130,8 @@
   @container spa-menu (inline-size < 12rem) {
     .treatment__name.treatment__name { grid-column: 1 / -1; }
     .treatment__price { grid-column: 1 / -1; grid-row: 2; text-align: start; }
+    /* the rule keeps its scale, and the minutes go under it when a long treatment leaves no room beside it */
+    .treatment__minutes > .duration { flex-wrap: wrap; }
   }
   @container spa-menu (inline-size >= 40rem) {
     .treatment.treatment {
