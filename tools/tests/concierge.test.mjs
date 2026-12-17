@@ -242,6 +242,7 @@ const cases = [
   ].map((q) => [q, 'cancellation-policy']),
   // questions that earlier versions routed to the wrong one of two answers, changes, and words that lead elsewhere on their own
   ...['Can I get a refund for my day booking if I am not staying?', 'Can I change my reception at Blue Mahoe House?', 'What is the cancellation policy for my room next weekend?',
+    'What happens if I miss my massage?', 'I missed my appointment', 'What if I cannot make it?', "What if I can't make it on Friday?", 'We will miss our check-in', 'What if I miss my check in?',
     'Can I back out of my stay?', 'Could you push my massage back an hour?', "Can I move Friday's reservation to Saturday?", 'Can we bring our arrival forward a day?',
     'Is the deposit refundable?', 'I need to change my booking and add a pet', 'Can I change my dates?', 'I need to make changes to my reservation', 'Can I reschedule my massage?',
     'Can we postpone our wedding?', 'Our plans have changed', 'Can I move my booking to Friday?', 'Can I modify my reservation?', 'Is it nonrefundable?', 'We want to call it off', 'refnd please',
@@ -272,6 +273,7 @@ const checks = []
 const check = (name, ok) => checks.push([name, !!ok])
 
 check('at least 40 query cases', total >= 40)
+check('missing out on views or a missed call is not a cancellation', ['Will I miss the sunset from the terrace?', 'I missed your call', 'Do not miss the sound bath', 'Do not miss the spa', 'We do not want to miss the catamaran', 'I cannot make it up the stairs, is there a ground floor room?', 'I cannot make it work on my phone', 'We will not make it by 3 pm, can we check in late?'].every((q) => { const r = wren.search(q); return !(r.type === 'answer' && r.entry.id === 'cancellation-policy') }))
 check('a first-night price question is not the cancellation answer', ['What does the first night cost?', 'How much is the first night?'].every((q) => { const r = wren.search(q); return !(r.type === 'answer' && r.entry.id === 'cancellation-policy') }))
 check('moving furniture or a shuttle leaving is not a cancellation', ['Can you bring a chair forward?', 'Can you push the chair back?', 'When does the shuttle pull out?', 'Can I move to Jamaica?'].every((q) => { const r = wren.search(q); return !(r.type === 'answer' && r.entry.id === 'cancellation-policy') }))
 check('small talk is not an answer', wren.search('hello').type === 'hello' && wren.search('thank you').type === 'thanks')
