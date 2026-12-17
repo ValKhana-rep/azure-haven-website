@@ -339,6 +339,13 @@
   }
   .site-footer__hours dt { color: var(--fg-2); }
   .site-footer__hours dd { margin: 0; font-variant-numeric: lining-nums tabular-nums; }
+  /* A time keeps its am/pm (no-break space, keepTimes in helpers.mjs), so "6:00 pm – 10:30 pm" no longer breaks into
+     four short lines. When the list is narrow for its text (an em query: 200% text at tablet widths), each place
+     takes a line and its hours go under it, instead of the hours running past the screen. */
+  .site-footer__hours { container-type: inline-size; }
+  @container (width < 14em) {
+    .site-footer__hours-row { grid-template-columns: minmax(0, 1fr); row-gap: var(--s1); }
+  }
   .site-footer__legal {
     grid-column: 1 / -1;
     display: flex;

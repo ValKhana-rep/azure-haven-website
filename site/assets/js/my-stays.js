@@ -40,7 +40,8 @@
     var m = /^(\d{2}):(\d{2})$/.exec(str(hm))
     if (!m || +m[1] > 23 || +m[2] > 59) return ''
     var h = +m[1]
-    return (h % 12 || 12) + ':' + m[2] + ' ' + (h < 12 ? 'am' : 'pm')
+    // a no-break space keeps "7:00 pm" on one line
+    return (h % 12 || 12) + ':' + m[2] + '\u00a0' + (h < 12 ? 'am' : 'pm')
   }
   function todayISO() {
     try { if (B && B.today) return B.today() } catch (e) {}

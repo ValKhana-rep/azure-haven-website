@@ -92,7 +92,8 @@
   function toHHMM(min) { return pad(Math.floor(min / 60)) + ':' + pad(min % 60) }
   function formatTime(min) {
     var h = Math.floor(min / 60), m = min % 60
-    return (h % 12 === 0 ? 12 : h % 12) + ':' + pad(m) + ' ' + (h < 12 ? 'am' : 'pm')
+    // a no-break space keeps "7:00 pm" on one line
+    return (h % 12 === 0 ? 12 : h % 12) + ':' + pad(m) + '\u00a0' + (h < 12 ? 'am' : 'pm')
   }
   /** "8:00 am – 8:00 pm" -> {open: 480, close: 1200}. */
   function parseHours(text) {
