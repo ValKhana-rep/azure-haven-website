@@ -104,6 +104,30 @@ const cases = [
   ['honeymoon', 'none'],
   ['do I need a visa', 'none'],
   ['I need to change my booking and add a pet', 'none'],
+  // Wren's own guard topics: smoking and pets are not on the site, so the answer is "ask the front desk", never a menu item.
+  ['Can I smoke?', 'none'],
+  ['Is smoking allowed?', 'none'],
+  ['pimento smoked snapper', 'the-cascade'],
+  // Guest counts: the stays that sleep that many, not a package
+  ['Room for 4 people', 'party-4'],
+  ['I need a room for 2 people', 'party-2'],
+  ['Do you have a family villa for 5?', 'party-5'],
+  ['Do you have a package for 4 people?', 'festive-family-escape'],
+  ["whats the cheapest place for one person", 'driftwood-studio'],
+  // Plausible guest questions, each with a sane top answer
+  ['What time does the cooking class start?', 'yard-cooking-class'],
+  ['How much is the Sea Grape Suite?', 'sea-grape-suite'],
+  ['Can I book a table at The Cascade for dinner?', 'the-cascade'],
+  ['Tell me about the sunrise catamaran', 'sunrise-catamaran'],
+  ['What is the Blue Hole experience?', 'blue-hole-and-falls'],
+  ['Do you have a boardroom for a meeting?', 'events-and-weddings'],
+  ['What is Firefly Beach Kitchen?', 'firefly-beach-kitchen'],
+  ['Is there a pool?', 'grounds'],
+  ['Is breakfast included in the packages?', 'offers'],
+  ['Is the spa open on Sunday at 9 pm?', 'hours'],
+  ['Can I book a table at Sorrel & Sea Moss for lunch?', 'sorrel-and-sea-moss'],
+  ['How do I pay?', 'none'],
+  ['Is parking available?', 'none'],
 ]
 
 let failed = 0
@@ -134,7 +158,15 @@ check('no "concierge" and no "12 spa rituals"', !/concierge/i.test(all) && !/12 
 check('cancellation stated in full', /seven days before arrival/.test(wren.byId['cancellation-policy'].lines.join(' ')) && /first night is retained/.test(wren.byId['cancellation-policy'].lines.join(' ')))
 check('Twelve Days of Haven shows its three nights', /3 nights/.test(wren.byId['twelve-days-of-haven'].title))
 check('"1 guests" never appears', !/\b1 guests\b/.test(all))
-check('Firefly and Sorrel hours are said to be unpublished', /No hours are published/.test(wren.byId.hours.lines.join(' ')))
+check('Firefly and Sorrel hours send the guest to the front desk', /Ask the front desk for the hours at .*Firefly Beach Kitchen/.test(wren.byId.hours.lines.join(' ')))
+check('Wren does not say "published" to guests, outside the treatment caveat owned by another change', !/published/i.test(wren.entries.filter((e) => e.kind !== 'treatment').map((e) => e.lines.join(' ')).join(' ')))
+check('a party answer lists only stays that sleep the number, and never a package', (() => {
+  const t = wren.search('Room for 4 people').entry.lines.join(' ')
+  return /Mango Walk Villa/.test(t) && /Blue Mahoe House/.test(t) && !/Driftwood|Sea Grape|Festive|Twelve Days|Solstice|New Year/.test(t)
+})())
+check('the cooking class gives start times, not a five-hour span', /Starts 8 am, 11 am or 1 pm · takes 4 hours\./.test(wren.byId['yard-cooking-class'].lines.join(' ')))
+check('no smoking or pet question is answered by a menu item', ['Can I smoke?', 'Are dogs allowed?', 'Is smoking allowed?'].every((q) => wren.search(q).type === 'none'))
+check('Wren says the site does not say when it has no answer on smoking', /does not say whether smoking is allowed/.test(wren.noAnswer('smoking is allowed').lines.join(' ')))
 check('every answer has an attribution question and a link', wren.entries.every((e) => e.question && e.links.length))
 check('every bookable item links to reserve.html?item=<id>', ['stays', 'packages', 'treatments', 'outlets', 'experiences'].every((k) => data[k].every((i) => wren.byId[i.id].links.some((l) => l.href === `reserve.html?item=${i.id}`))))
 check('every FAQ answer links to faq.html#<id>', data.faq.items.every((f) => wren.byId[f.id].links.some((l) => l.href === `faq.html#${f.id}`)))

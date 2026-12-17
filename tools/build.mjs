@@ -23,6 +23,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { usesSprite } from '../src/lib/sprite.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = Object.fromEntries(
@@ -358,8 +359,12 @@ for (const f of pageFiles) {
     if (!body.trim()) throw new Error('body returned nothing')
 
     // The sprite is inlined only on pages that reference one, so a page with no icons carries no sprite bytes.
-    const usesSprite = /<use\s[^>]*href="#/.test(body)
-    const doc = layoutMod.layout(page, body, data, { icons: usesSprite ? icons : '', css: hasCss, source: where })
+    // The header and footer are part of the rendered page too: an icon there counts, so render without the sprite
+    // first, then again with it when the body or that rendered chrome uses an icon.
+    const bare = layoutMod.layout(page, body, data, { icons: '', css: hasCss, source: where })
+    const doc = usesSprite(body, bare)
+      ? layoutMod.layout(page, body, data, { icons, css: hasCss, source: where })
+      : bare
     built.push({ slug: page.slug, where, page, doc, body })
   } catch (e) {
     fail(where, e.stack ? e.stack.split('\n').slice(0, 4).join('\n           ') : String(e))
