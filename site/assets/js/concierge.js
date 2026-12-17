@@ -656,7 +656,7 @@
       return w.length > 4 && w !== 'cancer' && (distance(w, 'cancel', 1) <= 1 || distance(w, 'cancellation', 2) <= 2 || distance(w, 'refund', 1) <= 1)
     }
     // 'I can't make our reservation, the form won't submit': trouble with the page, not a cancellation.
-    var FORM_TROUBLE = /\b(forms?|submit\w*|buttons?|web ?page|this page|website|errors?|broken|not working|wont work|doesnt work|wont load|glitch\w*|payments?|pay|paying|cards?|declined|charged?|checkout page|(on|using|with|from|via|in) (my |the |your |a |an )?(mobile|iphone|android|ipad|tablet|phone|app|browser|laptop|computer)|wont go through|didnt go through|doesnt go through|not going through|site is down|site was down|is down|crash\w*|loading)\b/
+    var FORM_TROUBLE = /\b(forms?|submit\w*|buttons?|web ?page|this page|website|errors?|broken|not working|wont work|doesnt work|wont load|glitch\w*|payments? (failed|fails|failing|keeps failing|was declined|is declined|didnt work|doesnt work|wont work|error)|cards? (was |is |got |keeps getting |keeps being )?(declined|rejected|refused)|(cannot|cant|unable to) pay (online|by card|with my card)|checkout page|(on|using|with|from|via|in) (my |the |your |a |an )?(mobile|iphone|android|ipad|tablet|phone|app|browser|laptop|computer|safari|chrome|firefox|edge|mac|macbook|pc|desktop|windows)|froze|frozen|freez\w*|wont go through|didnt go through|doesnt go through|not going through|site is down|site was down|is down|crash\w*|loading)\b/
     function asksToCancel(q) {
       var lower = foldAccents(q.toLowerCase()).replace(/[‘’`']/g, '').replace(/\s+/g, ' ').replace(/\bchanging (rooms?|tables?)\b/g, ' ')
       return CANCEL_RE.test(lower) || CANT_MAKE_IT.test(lower) || (CANT_MAKE_BOOKING.test(lower) && !FORM_TROUBLE.test(lower)) || CHANGE_RE.test(lower) || lower.split(/[^a-z]+/).some(nearCancel)
@@ -689,13 +689,13 @@
     var NUM = '(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)'
     var ADULTS_RE = new RegExp('\\b' + NUM + '\\s*(adults?|grown[- ]?ups?|parents?)\\b')
     // '2 guests and 2 kids': guests or people are the adults only when the children are named right after them
-    var GUESTS_AND_RE = new RegExp('\\b' + NUM + '\\s*(guests?|people|persons?|of us),?\\s+(and|plus)\\s+(\\d|one|two|three|four|five|six|seven|eight|nine|ten|a|an)\\b(?=[a-z0-9 -]{0,30}?\\b(kids?|children|child|bab(y|ies)|infants?|toddlers?|teens?|teenagers?|olds?)\\b)(?![^.?!]*\\b(included|including|among them|of whom)\\b)')
+    var GUESTS_AND_RE = new RegExp('\\b' + NUM + '\\s*(guests?|people|persons?|of us),?\\s+(and|plus)\\s+(\\d|one|two|three|four|five|six|seven|eight|nine|ten|a|an|our|my)\\b(?=[a-z0-9 -]{0,30}?\\b(kids?|children|child|bab(y|ies)|infants?|toddlers?|teens?|teenagers?|olds?)\\b)(?![a-z0-9 -]{0,30}\\b(included|including|among them|of whom)\\b)')
     var AGE_KIDS_RE = new RegExp('\\b(' + NUM.slice(1, -1) + '|a|an)\\s+(?:\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[\\s-]+(?:years?|yrs?|months?|weeks?)[\\s-]+olds?\\b(?![\\s-]+(kids?|children|child|bab(y|ies)|infants?|toddlers?|teens?|teenagers?|sons?|daughters?|boys?|girls?)\\b)', 'g')
     var PARENT_RE = /\b(a|one|single) (parent|adult|mum|mom|dad|grandparent)\b/
     var OUR_KID_RE = /\b(our|my) (baby|child|toddler|infant|newborn|son|daughter|kid|(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[\s-]+(years?|months?)[\s-]+old)\b(?!\s+(menus?|clubs?|pools?))/g
     var COUPLE_RE = /\b(a|one) couple\b(?! of)|\b(my|our) (partner|wife|husband|spouse) and (i|me)\b|\b(me|i) and my (partner|wife|husband|spouse)\b/
     // '2 school-age children' or 'one small child': a number may come before up to two describing words; 'a'/'an' only right before the noun.
-    var KID = '(kids?|children|child|babies|baby|infants?|toddlers?|teens?|teenagers?)\\b(?!\\s+(menus?|clubs?|pools?|areas?|activit\\w*|programs?|programmes?|polic\\w*|friendly))'
+    var KID = '(kids?|children|child|babies|baby|infants?|toddlers?|teens?|teenagers?|sons?|daughters?|boys?|girls?|newborns?)\\b(?!\\s+(menus?|clubs?|pools?|areas?|activit\\w*|programs?|programmes?|polic\\w*|friendly))'
     var KIDS_RE = new RegExp('\\b(?:' + NUM + '\\s+(?:(?!(?:adults?|grown|and|with|plus|or|for|in|of|years?|yrs?|months?|old)\\b)(?:[a-z]+|\\d{1,2}-(?:years?|months?)-old)[\\s-]+){0,2}?|(a|an)\\s+(?:' + NUM + '[\\s-]+(?:years?|yrs?|weeks?|months?)[\\s-]+old\\s+|(?!(?:kids?|child)\\b)(?:small|little|young|newborn|new|toddler|teenage|older|younger)\\s+)?)' + KID, 'g')
     var FAMILY_RE = new RegExp('\\bfamily of\\s*' + NUM + '\\b')
     function count(v) { return /^\d+$/.test(v) ? parseInt(v, 10) : v === 'a' || v === 'an' ? 1 : NUMBER_WORDS[v] }
@@ -765,7 +765,7 @@
       // Topics the site says nothing about are checked on the raw words before any stemmed matching: "smoke" must not
       // find "pimento-smoked snapper" (smoked is a different word, and the regex is whole-word).
       // Children at the spa: the site publishes no rule, so no named treatment, headcount or room answer may say yes.
-      if (/\b(kids?|child(ren)?|toddlers?|teens?|teenagers?|infants?|babies|baby|sons?|daughters?|minors?|under[\s-]?(1[0-8]s?|age)|ages?|age limits?|minimum age|how old|(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)[\s-]?(years?|yrs?)[\s-]?olds?)\b/.test(lower0) && !/\b(near|close to|next to|by|beside|view of|far from) the (spa|bath[\s-]?house)\b/.test(lower0) && /\b(spa|bath[\s-]?house|treatments?|massages?|rituals?|scrubs?|wraps?|sound baths?|deep tissue|facials?)\b/.test(lower0)) return { type: 'none', tokens: [] }
+      if (/\b(kids?|child(ren)?|toddlers?|teens?|teenagers?|infants?|babies|baby|sons?|daughters?|boys?|girls?|minors?|under[\s-]?(1[0-8]s?|age)|ages?|age limits?|minimum age|how old|(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)[\s-]?(years?|yrs?)[\s-]?olds?)\b/.test(lower0) && !/\b(near|close to|next to|by|beside|view of|far from) the (spa|bath[\s-]?house)\b/.test(lower0) && /\b(spa|bath[\s-]?house|treatments?|massages?|rituals?|scrubs?|wraps?|sound[\s-]?baths?|deep[\s-]?tissue|facials?)\b/.test(lower0)) return { type: 'none', tokens: [] }
       for (var u = 0; u < UNKNOWN_TOPICS.length; u++) {
         if (UNKNOWN_TOPICS[u][0].test(lower0)) return { type: 'none', tokens: [], topic: UNKNOWN_TOPICS[u][1] }
       }
@@ -773,6 +773,7 @@
       // "The Cascade for four": a named restaurant, treatment, experience or package with a bare number is about that thing.
       var forN = /\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/.test(lower0) && !ROOM_RE.test(lower0) && namedEntry(q)
       if (forN) return { type: 'answer', entry: forN, score: 99, cov: 1, alts: [], tokens: [] }
+      if (/\b(safe|safety|unsafe|dangerous|crime)\b/.test(lower0) && !/\breef[\s-]?safe\b/.test(lower0)) return { type: 'none', tokens: [] }
       var party = partySize(lower0)
       var whereless = lower0.replace(/\b(our|my) (rooms?|suites?|villas?|stays?|house)\b/g, ' ')
       // 'A wedding for 50 guests', 'a boardroom day for 15 people': an event headcount, not a room search.
