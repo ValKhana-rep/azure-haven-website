@@ -135,6 +135,8 @@ export function layout(page, body, data, { icons = '', css = true, publicData = 
         window.addEventListener('load', function () { if (!r.hasAttribute('data-menu-ready')) r.removeAttribute('data-js'); });
       })();
     </script>
+    <link rel="preload" href="assets/fonts/HankenGrotesk-var.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/fonts/Spectral-300.woff2" as="font" type="font/woff2" crossorigin>
     ${head.html}
     <link rel="icon" href="assets/img/favicon.ico" sizes="any">
     <link rel="icon" href="assets/img/favicon-32.png" type="image/png" sizes="32x32">

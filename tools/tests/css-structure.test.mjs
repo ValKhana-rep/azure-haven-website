@@ -59,7 +59,7 @@ function cleanSite(css, { strict = false } = {}) {
       '',
     ].join('\n'))
   }
-  for (const f of ['img/favicon.ico', 'img/favicon-32.png', 'img/apple-touch-icon.png', 'js/chrome.js', 'js/concierge.js']) {
+  for (const f of ['img/favicon.ico', 'img/favicon-32.png', 'img/apple-touch-icon.png', 'fonts/HankenGrotesk-var.woff2', 'fonts/Spectral-300.woff2', 'js/chrome.js', 'js/concierge.js']) {
     fs.mkdirSync(path.dirname(path.join(dir, 'assets', f)), { recursive: true })
     fs.writeFileSync(path.join(dir, 'assets', f), '')
   }
