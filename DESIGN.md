@@ -1,0 +1,162 @@
+# Azure Haven: design record
+
+The one design record for this site (BRIEF.md and CONTRACT.md still win on facts and build rules).
+Owner: design lead. Page designers read all of it, then work only in `src/styles/50-<page>.css` inside
+`@layer pages`, plus their own page module. Shared files (`00`-`30` styles, `src/layout.mjs`) change only
+through the design lead. `40-chart.css` and `src/lib/chart.mjs` are finished artwork: use, never edit.
+
+## 1. Thesis
+
+**A sea chart of this coast, and an arc that carries the day.** The site reads like an Admiralty chart
+of western Jamaica that someone has lived on: white deep water, pale shallows, hairline contours, one
+magenta course line. The headline "Where the Caribbean keeps its own time" becomes literal through the
+day at the Haven (first light to night), drawn once, large, on the home page (`dayCurve`), and echoed
+elsewhere only as a labelled hour. Calm, dry, specific. The photograph is the room; the chart is the
+frame around it. Boldness is spent in one place per page.
+
+## 2. Palette (tokens in `00-tokens.css`; never write a hex in a page file)
+
+| Token | Hex | Role |
+|---|---|---|
+| `--paper` | #FAFBF9 | page ground (deep water on a chart is white) |
+| `--shoal` / `--shoal-2` | #D5E8EE / #E7F1F3 | shallows: bands, hover, notices |
+| `--sea-blue` | #003F5C | all text, rules that matter (brand) |
+| `--sea-blue-2` | #3D6275 | secondary text, on paper or shoal only |
+| `--contour` | #7FA3B3 | hairlines and contours; decorative, never text |
+| `--magenta` / `--magenta-deep` | #A2245E / #8A1C4F | the course line: primary action, focus, the hour dot. Nothing else |
+| `--land` | #EFE6CC | chart art only, never a page background |
+| `--night` + `--night-*` | #042B3D, ink #E9F1F2, ink-2 #9FBCC6, magenta #E58BB4 | footer, contact and 404 heads, `[data-tone="night"]` |
+| `--day-*` / `--sky-*` | 8 tones | the day chart and page-head skies; read by hour, never by hand |
+
+Measured contrast pairs (WCAG AA needs 4.5 for body text, 3 for large text and UI):
+sea-blue on paper 10.8 · sea-blue-2 on paper 6.3 · sea-blue on shoal 8.9 · sea-blue-2 on shoal 5.2 ·
+white on magenta 7.1 · magenta on paper 6.9 · sea-blue on the palest dawn/evening skies 7.3-7.6 ·
+night-ink on night 12.9 · night-ink-2 on night 7.4 · night on night-magenta 6.1 · error #B3261E on paper 6.3.
+Contour on paper is 2.6: decoration only. Roles (`--bg --fg --fg-2 --accent --rule --tint`) re-map under
+night tone, so write `var(--fg)`, not `var(--sea-blue)`, in anything that may sit on night.
+
+Colour weight per page is set by its hour (section 8), not by new colours.
+
+## 3. Type
+
+Spectral (300, 400, italics) for headings, ledes, prices and figures; Hanken Grotesk (variable) for
+body, labels and controls. Both SIL OFL, self-hosted in `site/assets/fonts/`.
+
+| Step | Size (rem) | Use |
+|---|---|---|
+| `--step--2` | 0.875 (14px) | **the floor.** Help text, captions, chart keys. Nothing smaller anywhere, SVG text included |
+| `--step--1` | 0.9375 | nav, buttons, notes, table headers |
+| `--step-0` | 1.0625 | body (line-height 1.6, measure 33em) |
+| `--step-1` | 1.19-1.375 | ledes (Spectral 300, 1.5), h4 |
+| `--step-2` | 1.375-1.75 | h3, item names |
+| `--step-3` | 1.75-2.5 | sub-section titles, reserve step titles |
+| `--step-4` | 2.25-3.75 | h2; reserve and my-stays h1 |
+| page-head h1 | 2.5-4.75 | one per page, max 14-17ch |
+
+Headings are Spectral 300, sentence case, balanced. No all-caps labels, no tracked eyebrows, no italic
+or coloured single word in a heading. Numbers use lining figures; times and prices tabular.
+
+## 4. Grid and spacing
+
+- Page width `--page-max` 82.5rem; side margin `--inset` = max(`--gutter`, centred). Sections are direct
+  children of `<main>` and carry the inset themselves (no wrappers).
+- Think in 12 columns, used as **7/5** (or 5/7) splits; photographs take the 7. Neighbouring splits
+  alternate sides automatically (media split, section 6).
+- Space scale `--s1`..`--s10` (0.25-9rem). Between sections `--section-y` (3.5-6.5rem). Inside a section:
+  heading, `--s4`, intro, `--s6`, content. Use the tokens, not new numbers.
+- Breakpoints: 40rem (phone: Reserve bar, stacked tables), 60rem (page-head split), 64rem (full nav),
+  80rem (long Reserve label). Test 360, 390, 1024, 1440, 1920.
+
+## 5. Photographs and chart art
+
+**Photos.** Only the files in BRIEF.md, only for their listed use; one photo appears on one page as its
+lead (section 8). Full colour, no filters, duotones, gradients over faces of the photo, or rounded
+corners. Crop with `object-fit: cover` and the `--crop` custom property (`--crop: 50% 70%`), never by
+distorting. Phones: photos run edge to edge (negative gutter) and get shorter (3/2 or 4/5), never tiny.
+Always `img()` from helpers with real `width/height`, `sizes`, and alt that says what is in the frame.
+
+**Chart art** (`src/lib/chart.mjs`, coloured by `40-chart.css`):
+- `coastHero` home hero only. `dayCurve` home only (the signature; never a second copy).
+- `routeMap` the Haven "getting here" only. Labels in it must render at 14px or more (open point).
+- `scaleBar(m2)` stay sizes. `durationMark(min)` spa treatment lengths. These replace bare numbers.
+- `spot(name)` engraved spot drawings, one per page at most, from the list in section 8.
+- `compass`, `contourField` quiet texture for night bands (contact, 404, footer). Never behind body text.
+- Art is `aria-hidden` unless it carries information; when it does, the information is also in text.
+- Never draw soundings, depths, distances or times that are not in the facts.
+
+**The hour.** A page may name its hour with `<p class="page-head__hour"><time>3 pm</time> Check-in</p>`
+inside its page-head (or inside the opener title box). Only then is the arc of the day drawn along the
+band's lower edge, with the magenta dot at that hour and the label beside it. No label, no arc. Use only
+the hours in section 8; they come from the facts.
+
+## 6. Components (shared; class names from `src/STRUCTURE.md`)
+
+| Class | Use when | Notes |
+|---|---|---|
+| `button button--primary` | the one reserve action per item, and the page's main action | magenta pill, 48px. One per item, at most one per view on phones besides the bar |
+| `button button--secondary` | a second action beside a primary | outline pill |
+| `button button--text` | a control that reads as a link (Change, Copy) | 24px min target |
+| `link` | a standalone "see more" line | prose links stay plain `<a>` |
+| `page-head` | first section of every page except index, reserve, my-stays | sky band at the page's hour. Wide: h1 left (7 cols), lede/notes/toc right, bottom-aligned |
+| `page-head__text` + `page-head__aside` | the intro takes a photo or spot drawing on the right | aside holds one `<img>` (4/5 crop) or one `spot()` SVG; on phones it follows the text |
+| `page-head__hour` | the page names its hour (section 5) | draws the arc; otherwise none |
+| opener (automatic) | first block whose direct child is a `<figure>`/`__media` and no aside | full-bleed photo, title box with double neatline overhanging the bottom. Index, spa, haven only |
+| media split (automatic) | a section/article with a figure and a text `<div>` | 7/5, alternates sides, hairline between stacked items. Use this, not cards |
+| `facts` (`<dl>`) | label/value pairs | rule above each pair, label in `--fg-2`, value in Spectral |
+| `compare` (+ `compare__wrap`) | real comparisons on the same rows | stacks to labelled rows under 40rem; never scrolls sideways |
+| `quote` | a guest quote from the original | never as proof of a rating |
+| `closing` | the last section, ending in the reserve action | |
+| `price-note` | "Prices are in Jamaican dollars (JMD)." once per page with prices | |
+| `toc` | in-page jump links (faq, policies) | sits in the page-head right column |
+| `field` | form fields | label above, help, error under; 44px inputs |
+| `reserve-bar` | phone only, JS on | the Reserve action on phones; hides over forms and when the menu is open |
+| `wren__launcher` | Ask Wren | fixed into the header's last slot at every width (never floats over text). The header reserves `--wren-w` for it |
+| `visually-hidden` | names for repeated controls | |
+
+Header on phones (JS on): brand, Menu, Ask Wren; Reserve lives in the bar. Under 26rem the Menu button
+shows only its icon (its name stays). JS off: brand and Reserve, nav wraps below as plain links.
+
+## 7. Motion
+
+- Durations: `--quick` 150ms for colour and state; 180-200ms for menu and panel fades; `--ease-out`.
+- Allowed: the day chart's hour crossfade (artwork), menu and Wren fades, button press scale 0.98,
+  nav underline growing on hover. Motion answers an action; nothing moves on its own except the day chart.
+- Not allowed: fade-up or slide-in on scroll, parallax, hover lifts on cards, animated counters.
+- `prefers-reduced-motion: reduce` removes every animation and smooth scroll; nothing is lost without it.
+
+## 8. What each page owns (siblings, not clones)
+
+Every page has exactly one lead image (photo or spot drawing), one colour weight and one composition.
+Do not borrow another page's lead. "Hour" = optional `page-head__hour` label, exactly as written here.
+
+| Page | Lead image | Spot drawing | Colour weight (hour) | Composition | Hour label |
+|---|---|---|---|---|---|
+| index | photo-01 in `coastHero` | none (the day chart is the art) | first light; the only page with the full day strip | hero, then the day as the centrepiece, stays table, closing | none (the day chart carries it) |
+| offers | photo-09 lead; photo-05 New Year, photo-06 Solstice in rows | none | golden afternoon band | compare table first, then packages as alternating media splits with badge and nights beside the name | none |
+| stay | photo-10 lead (Sea Grape); photo-11 Driftwood, photo-12 Mango Walk, boardroom Blue Mahoe | `sea-grape` in the page-head aside | afternoon | intro with aside, compare table, one media split per stay with `scaleBar`, arrival times as `facts` | `3 pm` Check-in |
+| spa | `treatment` crop (opener) | `soaking-pool` (body, once) | morning | opener, treatment list as a ruled menu with `durationMark` (not cards), visit facts | `8 am` The Bath House opens |
+| dining | `cascade-plate` lead; `verandah` Sorrel & Sea Moss, photo-05 Firefly | `sorrel` | evening, warm | intro with aside (cascade-plate), glance table, three outlets as alternating splits | `6 pm` The Cascade opens |
+| experiences | photo-05 catamaran lead; `verandah` cooking class; photo-08 Blue Hole; `reef` only for snorkel | `catamaran` | first light | three experiences, each staged on its hour of the day | First light: the catamaran |
+| haven | photo-06 (opener) | `almond-tree` | noon, brightest | opener, family, facts, coast, `routeMap` for getting here | none |
+| faq | no photo | `cocoa-coffee` in aside | late morning | type-led: quick facts `dl`, grouped `details`, toc in the head | `11 am` Check-out |
+| contact | `compass` in the page-head aside (no photo) | `compass` | night band head | ways to reach the desk as `facts`, form, find us | Night: the front desk is open 24 hours |
+| policies | none | none | plain noon | the most restrained page: toc, ruled sections, no art | none |
+| reserve | none | none | paper only | task page: small h1, steps lead, estimate beside the form on wide screens | none |
+| my-stays | none | none | paper only, print first | records as ruled entries | none |
+| 404 | none | `contourField` night + `compass` | night | short, two actions, link list | none |
+
+photo-16 (golden wave) is a spare for a sea band on index or experiences, never as "our beach".
+
+## 9. Do not
+
+- Invent any fact, time, price, rating or distance; print "12 spa rituals", a bare "$", or USD.
+- Use `photo-02`, `photo-03`, or any image not in BRIEF.md; use `photo-04`/`boardroom` large.
+- Put identical rounded cards in rows, shadows under content, or gradient washes as decoration.
+- Add a tracked all-caps eyebrow, middle-dot meta strings, "->" on links, or a coloured/italic word in a heading.
+- Use magenta for anything except the primary action, focus and the hour dot.
+- Draw the arc without an hour label, or a second `dayCurve`.
+- Go under 14px, under 24px targets (44px for primary controls), or without a visible focus ring.
+- Float anything over body text; add a sticky element besides the header and the phone Reserve bar.
+- Scroll sideways at 360px; stack long tables by `data-label` instead.
+- Write hex colours, new font sizes or new breakpoints in page files; add a token request to the design lead.
+- Style in markup or JS; state lives in attributes, looks live in CSS.

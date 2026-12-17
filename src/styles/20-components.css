@@ -1,0 +1,839 @@
+/* Azure Haven: shared components. Every selector here is a shared block from src/STRUCTURE.md,
+   or a shared role recognised by its part name (__badge, __price, __amount, __minutes, __media).
+   Page files adjust composition in @layer pages; they should not need to restyle these. */
+@layer components {
+
+  /* ================================================================ buttons */
+  .button,
+  :where(dialog form button, .stay-record__print, .stay-record__withdraw, .my-stays__cta, .reserve-nav button:not(.button)) {
+    --btn-bg: transparent;
+    --btn-fg: var(--fg);
+    --btn-border: currentColor;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s2);
+    min-block-size: 3rem;
+    padding: 0.625rem 1.5rem;
+    border: 1.5px solid var(--btn-border);
+    border-radius: var(--radius-pill);
+    background: var(--btn-bg);
+    color: var(--btn-fg);
+    font: 600 var(--step--1) / 1.2 var(--sans);
+    letter-spacing: 0.01em;
+    text-align: center;
+    text-decoration: none;
+    text-wrap: balance;
+    cursor: pointer;
+    transition: background-color var(--quick) ease, border-color var(--quick) ease, color var(--quick) ease, transform 120ms var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .button:active, :where(dialog form button):active { transform: scale(0.98); }
+  .button--primary, :where(.my-stays__cta) {
+    --btn-bg: var(--accent);
+    --btn-fg: var(--on-accent);
+    --btn-border: var(--accent);
+  }
+  .button--primary:hover, :where(.my-stays__cta):hover { --btn-bg: var(--accent-hover); --btn-border: var(--accent-hover); }
+  .button--secondary:hover, :where(dialog form button, .stay-record__print):hover { --btn-bg: var(--tint); }
+  :where(.stay-record__withdraw, dialog form button[value="withdraw"]) { --btn-fg: var(--error); }
+  :where(.stay-record__withdraw, dialog form button[value="withdraw"]):hover { --btn-bg: color-mix(in srgb, var(--error) 8%, var(--bg)); }
+  .button--text {
+    min-block-size: 1.5rem;
+    padding: 0.125rem 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+  }
+  .button--text:hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  .button:focus-visible { outline-offset: 3px; border-radius: var(--radius-pill); }
+  .button[aria-disabled="true"], :where(.button, dialog form button):disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+  /* groups of actions */
+  :where([class$="__actions"], [class$="__action"], [class$="__cta"]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3) var(--s4);
+  }
+  :where(p[class$="__action"], p[class$="__actions"]) { max-inline-size: none; }
+
+  /* ================================================================ links */
+  .link {
+    display: inline-block;
+    padding-block: 0.25rem;
+    font-weight: 500;
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 1px;
+  }
+  .link:hover { text-decoration-thickness: 2px; }
+
+  /* ================================================================ page-head: the title band
+     Each page sits at one hour (00-tokens): its sky colours the band. The arc of the day is drawn
+     ONLY when the page names its hour in markup (.page-head__hour, DESIGN.md "The hour"): an arc
+     with no label is decoration, so by default there is none.
+     Wide screens: the title takes the left 7 columns and the reading column (lede, notes, jump
+     links) sits on the right, bottom-aligned to the title. With .page-head__text + .page-head__aside
+     the text takes the left and a photograph or spot drawing takes the right. */
+  .page-head {
+    --fg-2: var(--fg);
+    --arc-h: 3.5rem;
+    position: relative;
+    margin-block-start: 0;
+    padding-block: clamp(3rem, 2rem + 4vw, 5.5rem) clamp(2.5rem, 1.5rem + 3vw, 4.5rem);
+    background: var(--hour-low) linear-gradient(to bottom, var(--hour-top), var(--hour-low));
+    border-block-end: var(--hair) solid var(--rule-strong);
+    color: var(--fg);
+  }
+  :where(.site-main) > .page-head:last-child { margin-block-end: 0; }
+  .page-head__title, .page-head > h1, .page-head :where(h1) {
+    font-size: clamp(2.5rem, 1.6rem + 3.6vw, 4.75rem);
+    max-inline-size: 17ch;
+  }
+  .page-head__lede {
+    margin-block-start: var(--s5);
+    max-inline-size: 30em;
+    font: 300 var(--step-1) / 1.5 var(--serif);
+  }
+  .page-head__note {
+    margin-block-start: var(--s4);
+    max-inline-size: 36em;
+    font-size: var(--step--1);
+  }
+  .page-head > :where(p, nav, div, dl, ul) + :where(p, nav, div, dl, ul) { margin-block-start: var(--s5); }
+  .page-head :where(.facts) { margin-block-start: var(--s6); max-inline-size: 52rem; }
+  /* a lone text wrapper (no aside) dissolves, so its children join the split below */
+  .page-head > .page-head__text:only-child { display: contents; }
+
+  @media (width >= 60rem) {
+    .page-head:not(:has(> .page-head__aside, > figure, > [class$="__media"])) {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      grid-template-rows: minmax(0, 1fr) repeat(5, auto);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-items: end;
+    }
+    :is(.page-head, .page-head > .page-head__text:only-child) > :where(h1) ~ * { grid-column: 2; }
+    :is(.page-head, .page-head > .page-head__text:only-child) > :where(h1) + * { margin-block-start: 0; }
+    /* holds the empty top cell of the right column, so the reading column stacks from row 2 down and sits at the bottom */
+    .page-head:not(:has(> .page-head__aside, > figure, > [class$="__media"]))::before { content: ""; grid-column: 2; grid-row: 1; }
+    :is(.page-head, .page-head > .page-head__text:only-child) > :where(h1) { grid-column: 1; grid-row: 1 / -1; max-inline-size: 14ch; }
+    /* the hour label is positioned against the whole band, not a grid cell */
+    :is(.page-head, .page-head > .page-head__text:only-child) > .page-head__hour.page-head__hour { grid-column: auto; grid-row: auto; }
+
+    /* with an aside: text left, photo or drawing right, both full height of the band */
+    .page-head:has(> .page-head__aside) {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-items: center;
+    }
+  }
+  .page-head__aside { margin-block-start: var(--s6); aspect-ratio: auto; overflow: visible; }
+  @media (width >= 60rem) { .page-head__aside { margin-block-start: 0; } }
+  .page-head__aside > img { inline-size: 100%; block-size: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: var(--crop, 50% 50%); }
+  .page-head__aside > svg { inline-size: 100%; block-size: auto; max-block-size: 26rem; }
+  @media (width < 60rem) {
+    /* a photo aside runs edge to edge under the text on narrow screens; drawings keep the gutter */
+    .page-head__aside:has(> img) { margin-inline: calc(var(--gutter) * -1); }
+    .page-head__aside > img { aspect-ratio: 3 / 2; }
+  }
+
+  /* the hour: a labelled point on the arc of the day along the band's lower edge */
+  .page-head:has(> .page-head__hour, > .page-head__text > .page-head__hour) {
+    padding-block-end: calc(var(--arc-h) + var(--s8));
+    background-image:
+      radial-gradient(circle closest-side, var(--accent) 0 70%, transparent 76%),
+      var(--art-arc),
+      linear-gradient(to bottom, var(--hour-top), var(--hour-low));
+    background-size: 0.875rem 0.875rem, 100% var(--arc-h), 100% 100%;
+    background-position:
+      left calc(var(--hour-x) * 100%) bottom calc(var(--hour-y) * var(--arc-h) * 0.925 + var(--arc-h) * 0.05 - 0.4375rem),
+      left bottom,
+      0 0;
+    background-repeat: no-repeat;
+  }
+  .page-head__hour {
+    position: absolute;
+    inset-inline-start: calc(var(--hour-x) * 100%);
+    inset-block-end: calc(var(--hour-y) * var(--arc-h) * 0.925 + var(--arc-h) * 0.05 + 0.875rem);
+    translate: calc(var(--hour-x) * -100%) 0;
+    margin: 0;
+    padding-inline: var(--s3);
+    max-inline-size: none;
+    white-space: nowrap;
+    font: 600 var(--step--1) / 1.3 var(--sans);
+  }
+  .page-head__hour :where(time) { font-weight: 400; font-family: var(--serif); font-size: var(--step-1); margin-inline-end: 0.4em; }
+
+  /* the title of a task page with no page-head band (reserve, my stays): smaller than a page-head
+     title so the step headings below can lead, and no arc */
+  :where(.reserve__intro, .my-stays__head) {
+    padding-block: clamp(2rem, 1rem + 3vw, 3.5rem) var(--s6);
+    margin-block-end: var(--s6);
+    border-block-end: var(--hair) solid var(--rule-strong);
+  }
+  :where(.reserve__intro, .my-stays__head) :where(h1) { font-size: var(--step-4); max-inline-size: 17ch; }
+  :where(.reserve__intro, .my-stays__head) > p:nth-of-type(1) { margin-block-start: var(--s4); font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 34em; }
+  :where(.reserve__intro, .my-stays__head) > p + p { margin-block-start: var(--s3); font-size: var(--step--1); }
+  @media (width >= 60rem) {
+    :where(.reserve__intro) {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-items: end;
+    }
+    :where(.reserve__intro) > :where(h1) { grid-row: 1 / span 2; }
+    :where(.reserve__intro) > p { grid-column: 2; }
+  }
+  /* step headings in a flow are one size below the page title, and say which step in plain type */
+  :where(.reserve-step__title) { font-size: var(--step-3); font-weight: 300; max-inline-size: 24ch; }
+
+  /* ================================================================ opener: a page whose first
+     block holds a photograph. The photograph is the room; the title sits on it as a chart's
+     title block (double neatline), overhanging the lower edge. Index hero, spa, haven. */
+  :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) {
+    --opener-h: min(92svh - var(--header-h), 60rem);
+    display: grid;
+    grid-template-columns: [full-start] var(--inset) [content-start] minmax(0, 1fr) [content-end] var(--inset) [full-end];
+    grid-template-rows: minmax(0, 1fr) auto var(--s8);
+    padding: 0;
+    background: var(--bg);
+    border-block-end: 0;
+    container-type: normal;
+  }
+  :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) {
+    grid-column: full;
+    grid-row: 1 / 3;
+    block-size: max(var(--opener-h), 30rem);
+    aspect-ratio: auto;
+    overflow: hidden;
+    position: relative;
+    margin: 0;
+  }
+  :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) > img {
+    block-size: 100%;
+    inline-size: 100%;
+    object-fit: cover;
+    object-position: var(--crop, 50% 55%);
+  }
+  :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div {
+    --arc-h: 2.75rem;
+    grid-column: content;
+    grid-row: 2 / 4;
+    justify-self: start;
+    align-self: end;
+    position: relative;
+    z-index: 1;
+    inline-size: min(100%, 42rem);
+    --pad: clamp(1.25rem, 1rem + 2vw, 3rem);
+    padding: clamp(1.5rem, 1rem + 2vw, 2.75rem) var(--pad);
+    background-color: var(--bg);
+    border: var(--hair) solid var(--rule-strong);
+    outline: var(--hair) solid var(--rule-strong);
+    outline-offset: 4px;
+    color: var(--fg);
+  }
+  /* the title box draws the arc only when it names its hour */
+  :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div:has(> .page-head__hour) {
+    padding-block-end: calc(var(--arc-h) + var(--s7));
+    background-image:
+      radial-gradient(circle closest-side, var(--accent) 0 70%, transparent 76%),
+      var(--art-arc);
+    background-size: 0.75rem 0.75rem, calc(100% - 2 * var(--pad)) var(--arc-h);
+    background-position:
+      left calc(var(--pad) + var(--hour-x) * (100% - 2 * var(--pad)) - 0.375rem) bottom calc(var(--s3) + var(--hour-y) * var(--arc-h) * 0.925 + var(--arc-h) * 0.05 - 0.375rem),
+      center bottom var(--s3);
+    background-repeat: no-repeat;
+  }
+  :where(.site-main) > :first-child > div > .page-head__hour {
+    inset-inline-start: calc(var(--pad) + var(--hour-x) * (100% - 2 * var(--pad)));
+    inset-block-end: calc(var(--s3) + var(--hour-y) * var(--arc-h) * 0.925 + var(--arc-h) * 0.05 + 0.75rem);
+  }
+  :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div :where(h1) {
+    font-size: clamp(2.5rem, 1.6rem + 3.2vw, 4.25rem);
+    max-inline-size: 15ch;
+  }
+  :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div > * + * { margin-block-start: var(--s4); }
+  :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div > :where(p:not([class$="actions"], [class$="action"])):first-child {
+    font-size: var(--step--1);
+    font-weight: 500;
+  }
+  :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div > :where(ul) {
+    list-style: none;
+    padding: 0;
+    font-size: var(--step--1);
+    color: var(--fg-2);
+  }
+  :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div > :where(ul) li + li { margin-block-start: var(--s1); }
+  :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div > :where([class$="actions"], [class$="action"]) { margin-block-start: var(--s5); }
+  @media (width < 40rem) {
+    :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) {
+      grid-template-columns: [full-start] var(--s3) [content-start] minmax(0, 1fr) [content-end] var(--s3) [full-end];
+      grid-template-rows: auto var(--s8) auto;
+    }
+    :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) {
+      grid-row: 1 / 3;
+      block-size: auto;
+      aspect-ratio: 4 / 5;
+      max-block-size: 72svh;
+    }
+    :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div {
+      grid-row: 2 / 4;
+      inline-size: 100%;
+    }
+  }
+
+  /* ================================================================ media split: a block whose
+     children are one photograph and one text column. Photos are generous (7 of 12 columns) and
+     alternate sides down a page, so neighbours never repeat. */
+  :where(.site-main :is(section, article):has(> :is(figure:not(.quote), [class$="__media"])):has(> div:not([class$="__media"]))) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: row dense;
+    gap: var(--s5) clamp(2rem, 5vw, 5rem);
+    align-items: center;
+  }
+  :where(.site-main :is(section, article):has(> :is(figure:not(.quote), [class$="__media"])):has(> div:not([class$="__media"]))) > :is(figure:not(.quote), [class$="__media"]) {
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+    margin-inline: calc(var(--gutter) * -1);
+  }
+  :where(.site-main section, .site-main article) > :is(figure:not(.quote), [class$="__media"]) > img {
+    block-size: 100%;
+    object-fit: cover;
+    object-position: var(--crop, 50% 50%);
+  }
+  :where(.site-main :is(section, article):has(> :is(figure:not(.quote), [class$="__media"]))) > div > * + * { margin-block-start: var(--s4); }
+  :where(.site-main :is(section, article):has(> :is(figure:not(.quote), [class$="__media"]))) > div > :where(.facts, dl, [class$="action"], [class$="actions"], [class$="__more"]) { margin-block-start: var(--s5); }
+  @media (width >= 56rem) {
+    :where(.site-main :is(section, article):has(> :is(figure:not(.quote), [class$="__media"])):has(> div:not([class$="__media"]))) {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+    :where(.site-main :is(section, article):has(> :is(figure:not(.quote), [class$="__media"])):has(> div:not([class$="__media"]))) > :is(figure:not(.quote), [class$="__media"]) {
+      aspect-ratio: 4 / 3;
+      margin-inline: 0;
+    }
+    :where(.site-main :is(section, article):nth-of-type(even):has(> :is(figure:not(.quote), [class$="__media"])):has(> div:not([class$="__media"]))) {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+    :where(.site-main :is(section, article):nth-of-type(even):has(> :is(figure:not(.quote), [class$="__media"])):has(> div:not([class$="__media"]))) > :is(figure:not(.quote), [class$="__media"]) {
+      grid-column: 2;
+    }
+  }
+  :where(.site-main :is(section, article):has(> :is(figure:not(.quote), [class$="__media"])):has(> div:not([class$="__media"]))) > :is(h2, h3) { grid-column: 1 / -1; }
+
+  /* stacked lists of split blocks: a hairline between them, not a card each */
+  :where(.site-main :is(section, article, div):has(> :is(figure:not(.quote), [class$="__media"])):has(> div:not([class$="__media"]))) + :where(section, article) {
+    margin-block-start: var(--s8);
+    padding-block-start: var(--s8);
+    border-block-start: var(--hair) solid var(--rule);
+  }
+  :where(.site-main section, .site-main article) > :where(div) > :where(h2, h3):not([class*="sub"]) { font-size: var(--step-3); font-weight: 300; }
+
+
+  /* ================================================================ ledger: a list whose items
+     carry their own heading (the day, the season, the treatments). No bullets, no cards: each
+     entry hangs from a hairline, the way entries hang from a chart's legend. */
+  :where(.site-main :is(ul, ol):has(> li > :is(h3, article, section))) {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: var(--s6) var(--s6);
+  }
+  :where(.site-main :is(ul, ol):has(> li > :is(h3, article, section))) > li {
+    margin: 0;
+    padding-block-start: var(--s4);
+    border-block-start: var(--hair) solid var(--rule-strong);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s2);
+  }
+  :where(.site-main :is(ul, ol):has(> li > :is(h3, article, section))) > li > :where(article, section) {
+    display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); block-size: 100%;
+  }
+  :where(.site-main :is(ul, ol):has(> li > :is(h3, article, section))) > li :where(h3) { font-size: var(--step-2); }
+  :where(.site-main :is(ul, ol):has(> li > :is(h3, article, section))) > li :where(.button),
+  :where(.site-main :is(ul, ol):has(> li > :is(h3, article, section))) > li > :where(a:last-child, p:last-child:has(> a)) { margin-block-start: auto; }
+
+  /* ================================================================ facts: label / value pairs */
+  .facts, :where(.stay-record__facts) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 0 var(--s5);
+    max-inline-size: 60rem;
+  }
+  .facts > div, :where(.stay-record__facts) > div {
+    padding-block: var(--s3) var(--s4);
+    border-block-start: var(--hair) solid var(--rule);
+  }
+  .facts dt, :where(.stay-record__facts) dt {
+    font: 500 var(--step--1) / 1.35 var(--sans);
+    color: var(--fg-2);
+  }
+  .facts dd, :where(.stay-record__facts) dd {
+    margin: var(--s1) 0 0;
+    font: 400 var(--step-1) / 1.35 var(--serif);
+    color: var(--fg);
+    text-wrap: pretty;
+  }
+  .facts dd a { white-space: normal; }
+  :where(dl:not(.facts, [class*="site-footer"])) > div > dd { margin-inline-start: 0; }
+
+  /* ================================================================ compare: a real table that
+     reads like a hotel's rate card (serif names, rates set large) and becomes stacked records on
+     narrow screens. */
+  .compare__wrap {
+    container-type: inline-size;
+    overflow-x: auto;
+    max-inline-size: 100%;
+    overscroll-behavior-inline: contain;
+  }
+  .compare__wrap:focus-visible { outline-offset: 6px; }
+  .compare {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  .compare caption {
+    caption-side: top;
+    text-align: start;
+    padding-block-end: var(--s4);
+    font-size: var(--step--1);
+    color: var(--fg-2);
+    text-wrap: pretty;
+  }
+  .compare thead th {
+    padding: 0 var(--s4) var(--s3);
+    border-block-end: var(--hair) solid var(--rule-strong);
+    font: 500 var(--step--1) / 1.3 var(--sans);
+    color: var(--fg-2);
+    text-align: start;
+    vertical-align: bottom;
+    white-space: nowrap;
+  }
+  .compare tbody :is(th, td) {
+    padding: var(--s5) var(--s4);
+    border-block-end: var(--hair) solid var(--rule);
+    text-align: start;
+    vertical-align: baseline;
+  }
+  .compare tbody tr:last-child :is(th, td) { border-block-end-color: var(--rule-strong); }
+  .compare :is(th, td):first-child { padding-inline-start: 0; }
+  .compare :is(th, td):last-child { padding-inline-end: 0; }
+  .compare tbody th {
+    font: 400 var(--step-2) / 1.2 var(--serif);
+    letter-spacing: -0.01em;
+  }
+  .compare tbody th a { text-decoration-color: var(--rule); }
+  .compare tbody th a:hover { text-decoration-color: var(--accent); }
+  /* rates: right-aligned, set in the serif, so the eye reads them as a rate card */
+  .compare :is(td[class$="__price"], td[data-label="Per night"], td[data-label="Rate"], td[data-label="Price"], td[data-label="From"]) {
+    text-align: end;
+    white-space: nowrap;
+  }
+  .compare:has(tbody td:last-child:is([data-label="Per night"], [data-label="Rate"], [data-label="Price"], [data-label="From"])) thead th:last-child,
+  .compare:has(tbody td[class$="__price"] + td:last-child:not([data-label])) thead th:nth-last-child(2) { text-align: end; }
+  .compare td :where(data[value]):only-child,
+  .compare td[class$="__price"] data {
+    font: 400 var(--step-2) / 1 var(--serif);
+    letter-spacing: -0.01em;
+  }
+  .compare td:has(.button) { text-align: end; white-space: nowrap; }
+  .compare tbody tr { transition: background-color var(--quick) ease; }
+  .compare tbody tr:hover { background: color-mix(in srgb, var(--tint) 70%, transparent); }
+
+  @container (width < 40rem) {
+    .compare:has(td[data-label]),
+    .compare:has(td[data-label]) :is(tbody, tr, th, td) { display: block; }
+    .compare:has(td[data-label]) caption { display: block; }
+    .compare:has(td[data-label]) thead { display: none; }
+    .compare:has(td[data-label]) tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--s3) var(--s4);
+      padding-block: var(--s5);
+      border-block-end: var(--hair) solid var(--rule);
+    }
+    .compare:has(td[data-label]) tbody tr:first-child { border-block-start: var(--hair) solid var(--rule-strong); }
+    .compare:has(td[data-label]) tbody tr:last-child { border-block-end-color: var(--rule-strong); }
+    .compare:has(td[data-label]) tbody tr:hover { background: none; }
+    .compare:has(td[data-label]) tbody :is(th, td) { padding: 0; border: 0; text-align: start; white-space: normal; }
+    .compare:has(td[data-label]) tbody th { grid-column: 1 / -1; font-size: var(--step-2); }
+    .compare:has(td[data-label]) td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      margin-block-end: 0.125rem;
+      font: 500 var(--step--2) / 1.3 var(--sans);
+      color: var(--fg-2);
+    }
+    .compare:has(td[data-label]) td:not([data-label]) { grid-column: 1 / -1; margin-block-start: var(--s2); }
+    .compare:has(td[data-label]) td:not([data-label]) .button { inline-size: 100%; }
+  }
+
+  /* ================================================================ price and duration marks */
+  .price-note {
+    margin-block-start: var(--s4);
+    font-size: var(--step--1);
+    color: var(--fg-2);
+  }
+  :where([class$="__price"], [class$="__amount"], [class$="__basis"]) { font-variant-numeric: lining-nums tabular-nums; }
+  :where(:not(td)[class$="__price"]) > data,
+  :where([class$="__amount"]) {
+    font: 400 var(--step-2) / 1.1 var(--serif);
+    letter-spacing: -0.01em;
+    color: var(--fg);
+  }
+  :where([class$="__unit"]) { font-size: var(--step--1); color: var(--fg-2); }
+  :where([class$="__minutes"]) {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3em;
+    font-size: var(--step--1);
+    color: var(--fg-2);
+  }
+  :where([class$="__minutes"]) > span:first-child {
+    font: 400 var(--step-1) / 1 var(--serif);
+    color: var(--fg);
+  }
+
+  /* ================================================================ badges: a light on the chart */
+  :where([class$="__badge"]) {
+    display: inline-block;
+    inline-size: fit-content;
+    padding: 0.125rem 0.625rem 0.1875rem;
+    border: 1px solid currentColor;
+    border-radius: var(--radius-pill);
+    color: var(--accent);
+    font: 600 0.875rem / 1.35 var(--sans);
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  /* ================================================================ quote */
+  .quote { max-inline-size: 46rem; }
+  .quote__text { margin: 0; }
+  .quote__text p {
+    max-inline-size: none;
+    font: 300 var(--step-3) / 1.28 var(--serif);
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+  .quote__text p:first-child::before { content: "\201C"; }
+  .quote__text p:last-child::after { content: "\201D"; }
+  .quote__by {
+    margin-block-start: var(--s4);
+    font-size: var(--step--1);
+    color: var(--fg-2);
+  }
+  :where(.site-main) > :where(section):has(> .quote:only-of-type),
+  :where(.site-main) > :where(section):has(> h2.visually-hidden + .quote) {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+  }
+
+  /* ================================================================ closing: the last word */
+  .closing {
+    margin-block-end: 0;
+    padding-block: var(--section-y) calc(var(--section-y) + 3rem);
+    display: grid;
+    justify-items: center;
+    gap: var(--s4);
+    text-align: center;
+    background: var(--art-contours) center bottom / 100% auto no-repeat;
+    border-block-start: var(--hair) solid var(--rule);
+  }
+  .closing > :where(h2) { max-inline-size: 20ch; font-size: var(--step-4); }
+  .closing > * + * { margin-block-start: 0; }
+  .closing :where([class$="actions"], [class$="action"], [class$="__links"], [class$="__cta"]) { justify-content: center; }
+  .closing > :where(.button, [class$="action"], [class$="actions"], [class$="__primary"]) { margin-block-start: var(--s3); }
+  :where(.site-main) > .closing:last-child { margin-block-end: 0; }
+  .closing :where(ul) { list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--s3) var(--s5); }
+  .closing :where(ul) > li { margin: 0; }
+
+  /* ================================================================ progress: steps of a flow */
+  :where([class$="-progress"]) {
+    list-style: none; padding: 0; margin-block: var(--s5) var(--s6);
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s2);
+    counter-reset: ah-step; max-inline-size: 40rem;
+  }
+  :where([class$="-progress"]) > li {
+    margin: 0; padding-block-start: var(--s2);
+    border-block-start: 3px solid var(--rule);
+    font-size: var(--step--1); color: var(--fg-2); counter-increment: ah-step;
+  }
+  :where([class$="-progress"]) > li::before { content: counter(ah-step) ". "; }
+  :where([class$="-progress"]) > li[aria-current] { border-color: var(--accent); color: var(--fg); font-weight: 600; }
+
+  /* ================================================================ toc: in-page jumps */
+  .toc { margin-block-start: var(--s6); }
+  .toc__list {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2) var(--s5);
+  }
+  .toc__list li { margin: 0; }
+  .toc__list a {
+    display: inline-block;
+    padding-block: 0.375rem;
+    font-weight: 500;
+    font-size: var(--step--1);
+  }
+
+  /* ================================================================ empty states */
+  .empty {
+    padding: var(--s5) 0;
+    font: 300 var(--step-1) / 1.5 var(--serif);
+    color: var(--fg-2);
+  }
+
+  /* ================================================================ details (FAQ and the like) */
+  :where(.site-main) details {
+    border-block-start: var(--hair) solid var(--rule);
+    max-inline-size: 52rem;
+  }
+  :where(.site-main) details:last-of-type { border-block-end: var(--hair) solid var(--rule); }
+  :where(.site-main) summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 1rem;
+    gap: var(--s4);
+    align-items: center;
+    min-block-size: 3rem;
+    padding-block: var(--s4);
+    font: 400 var(--step-1) / 1.35 var(--serif);
+    list-style: none;
+    cursor: pointer;
+  }
+  :where(.site-main) summary::-webkit-details-marker { display: none; }
+  :where(.site-main) summary::after {
+    content: "";
+    inline-size: 1rem;
+    block-size: 1rem;
+    background:
+      linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat,
+      linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat;
+    transition: transform 200ms var(--ease-out);
+  }
+  :where(.site-main) details[open] > summary::after {
+    background: linear-gradient(var(--accent), var(--accent)) center / 100% 1.5px no-repeat;
+    transform: rotate(180deg);
+  }
+  :where(.site-main) summary:hover { color: var(--fg); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
+  :where(.site-main) summary:focus-visible { outline-offset: 2px; }
+  :where(.site-main) details > :not(summary) { padding-block-end: var(--s5); max-inline-size: var(--measure); }
+  :where(.site-main) details > :not(summary) > * + * { margin-block-start: var(--s3); }
+
+  /* ================================================================ forms */
+  .field {
+    display: grid;
+    gap: var(--s2);
+    max-inline-size: 34rem;
+  }
+  :where(.field) + :where(.field, fieldset, p) { margin-block-start: var(--s5); }
+  :where(p, div) + :where(.field) { margin-block-start: var(--s5); }
+  .field__label, :where(.field) > legend, :where(.field) > label {
+    font: 500 var(--step--1) / 1.35 var(--sans);
+    color: var(--fg);
+  }
+  :where(.field) > legend { margin-block-end: var(--s2); }
+  :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)) {
+    inline-size: 100%;
+    min-block-size: 3rem;
+    padding: 0.625rem 0.875rem;
+    border: var(--hair) solid var(--field-border);
+    border-radius: var(--radius-field);
+    background: var(--field-bg);
+    color: var(--fg);
+    font: 400 var(--step-0) / 1.4 var(--sans);
+    transition: border-color var(--quick) ease, box-shadow var(--quick) ease;
+  }
+  :is(textarea.field__input, .field > textarea), .field__input--area { min-block-size: 9rem; }
+  :is(select.field__input, .field > select) {
+    appearance: none;
+    padding-inline-end: 2.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23003F5C' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 1rem center;
+    background-size: 0.75rem;
+  }
+  :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):hover:not(:disabled) { border-color: var(--fg); }
+  :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+    border-color: var(--fg);
+  }
+  :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):is(:user-invalid, [aria-invalid="true"]) {
+    border-color: var(--error);
+    box-shadow: inset 3px 0 0 var(--error);
+  }
+  :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):disabled, :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea))[readonly] {
+    border-style: dashed;
+    background: var(--tint);
+    color: var(--fg-2);
+    cursor: not-allowed;
+  }
+  .field__help, .field__readback, .field__fixed {
+    font-size: var(--step--1);
+    color: var(--fg-2);
+  }
+  .field__readback:empty, .field__error:empty { display: none; }
+  .field__error {
+    display: flex;
+    gap: var(--s2);
+    align-items: baseline;
+    font: 600 var(--step--1) / 1.4 var(--sans);
+    color: var(--error);
+  }
+  .field__error::before {
+    content: "";
+    flex: none;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    translate: 0 -0.05em;
+    background: currentColor;
+    transform: rotate(45deg);
+  }
+  /* checkbox row: box, then label, then help */
+  .field--check {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--s3);
+    align-items: start;
+  }
+  .field--check > :not(.field__check) { grid-column: 2; }
+  .field--check > .field__error { grid-column: 1 / -1; }
+  .field--check .field__label { font-weight: 500; font-size: var(--step-0); padding-block-start: 0.05rem; cursor: pointer; }
+  .field__check, .choice__input {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    margin: 0.15rem 0 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  /* choices: radio rows that read as a list of options, the chosen one marked in magenta */
+  .choice {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--s3);
+    row-gap: 0.125rem;
+    align-items: baseline;
+    padding: var(--s3) var(--s4);
+    border: var(--hair) solid var(--rule);
+    background: var(--field-bg);
+    max-inline-size: 40rem;
+    transition: border-color var(--quick) ease, background-color var(--quick) ease;
+  }
+  .choice + .choice { margin-block-start: -1px; }
+  .choice__input { align-self: center; grid-row: 1; }
+  .choice__label { grid-column: 2; font: 400 var(--step-1) / 1.3 var(--serif); cursor: pointer; }
+  .choice__label::after { content: ""; position: absolute; inset: 0; }
+  .choice__detail { grid-column: 2; font-size: var(--step--1); color: var(--fg-2); }
+  .choice:hover { border-color: var(--fg-2); z-index: 1; }
+  .choice:has(:checked) {
+    z-index: 2;
+    border-color: var(--fg);
+    background: var(--tint);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .choice:has(:focus-visible) { border-color: var(--fg); z-index: 3; }
+  .choice__input:focus-visible { outline-offset: 2px; border-radius: 50%; }
+  :where(fieldset) > legend:not(.field__label) {
+    margin-block-end: var(--s4);
+    font: 400 var(--step-2) / 1.2 var(--serif);
+  }
+
+  /* ================================================================ notices: a boxed note, like
+     a chart's caution panel. Errors carry the error red; everything else the sea blue. */
+  :where(.notice, [class$="__notice"], .reserve-notice, .reserve-honesty, [class$="__storage-banner"],
+         [class$="__unavailable"], .reserve-errors, .reserve-direct, noscript > p) {
+    display: block;
+    max-inline-size: 46rem;
+    padding: var(--s4) var(--s5);
+    border: var(--hair) solid var(--rule-strong);
+    border-inline-start-width: 4px;
+    background: var(--tint);
+    color: var(--fg);
+  }
+  :where(.notice, [class$="__notice"], .reserve-notice, .reserve-honesty, [class$="__storage-banner"], [class$="__unavailable"], .reserve-errors) > * + * { margin-block-start: var(--s3); }
+  :where(.notice, [class$="__notice"], .reserve-notice, .reserve-honesty, [class$="__storage-banner"], [class$="__unavailable"], .reserve-errors, .reserve-direct) :where(h2, h3) { font-size: var(--step-2); font-weight: 400; max-inline-size: none; }
+  :where(.notice, [class$="__notice"], .reserve-notice, .reserve-honesty, [class$="__storage-banner"], [class$="__unavailable"], .reserve-errors, .reserve-direct) > * + * { margin-block-start: var(--s3); }
+  :where(.reserve-errors) {
+    border-color: var(--error);
+    background: color-mix(in srgb, var(--error) 6%, var(--bg));
+  }
+  :where(.reserve-errors) :where(h2, h3) { font-size: var(--step-2); font-weight: 400; color: var(--error); }
+  :where(.reserve-errors) ul { padding-inline-start: 1.1em; }
+  :where(.reserve-errors) a { color: var(--error); font-weight: 500; }
+  :where([role="status"]:not(:empty, .visually-hidden)) {
+    font-weight: 500;
+  }
+
+  /* ================================================================ dialog (withdraw on My stays) */
+  :where(dialog:not(.wren)) {
+    max-inline-size: min(34rem, 100vw - 2 * var(--gutter));
+    padding: var(--s6);
+    border: var(--hair) solid var(--rule-strong);
+    outline: var(--hair) solid var(--rule-strong);
+    outline-offset: -6px;
+    background: var(--bg);
+    color: var(--fg);
+  }
+  :where(dialog:not(.wren))::backdrop { background: color-mix(in srgb, var(--night) 60%, transparent); }
+  :where(dialog:not(.wren)) :where(h2) { font-size: var(--step-3); }
+  :where(dialog:not(.wren)) form > * + * { margin-block-start: var(--s4); }
+  :where(dialog:not(.wren)) :where([class$="actions"]) { margin-block-start: var(--s6); }
+  @media (prefers-reduced-motion: no-preference) {
+    :where(dialog:not(.wren))[open] { animation: ah-dialog-in 180ms var(--ease-out); }
+    @keyframes ah-dialog-in { from { opacity: 0; translate: 0 6px; } }
+  }
+
+  /* ================================================================ saved requests (My stays) */
+  :where(.my-stays__list) { list-style: none; padding: 0; }
+  :where(.my-stays__list) > li { margin: 0; }
+  .stay-record {
+    padding-block: var(--s5) var(--s6);
+    border-block-start: var(--hair) solid var(--rule);
+    display: grid;
+    gap: var(--s3);
+  }
+  .stay-record__title { font-size: var(--step-3); font-weight: 300; }
+  .stay-record__kind { font-size: var(--step--1); color: var(--fg-2); }
+  .stay-record__actions { display: flex; flex-wrap: wrap; gap: var(--s3); margin-block-start: var(--s3); }
+}
+
+/* ================================================================ utilities (win over everything) */
+@layer utilities {
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    inline-size: 1px !important;
+    block-size: 1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+  }
+  .skip-link {
+    position: absolute;
+    inset-inline-start: var(--s4);
+    inset-block-start: var(--s3);
+    z-index: 100;
+    padding: var(--s3) var(--s5);
+    background: var(--sea-blue);
+    color: var(--white);
+    font-weight: 600;
+    text-decoration: none;
+    translate: 0 -200%;
+  }
+  .skip-link:focus { translate: 0 0; outline-color: var(--magenta); }
+}

@@ -1,0 +1,6 @@
+node_modules/
+design/shots/
+# Copies of the original Base44 site (its page, scripts, screenshots, logo) stay local: not ours to republish.
+reference/
+.env*
+*.log

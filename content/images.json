@@ -1,0 +1,866 @@
+{
+  "boardroom-1150.webp": {
+    "width": 1150,
+    "height": 1100,
+    "bytes": 68380,
+    "alt": "Glass-walled interior with black metal frames, a grey sofa with blue cushions and a white standing lamp.",
+    "focal": {
+      "x": 45,
+      "y": 55
+    },
+    "dominantColour": "#6e6f6f"
+  },
+  "boardroom-800.webp": {
+    "width": 800,
+    "height": 766,
+    "bytes": 29068,
+    "alt": "Glass-walled interior with black metal frames, a grey sofa with blue cushions and a white standing lamp.",
+    "focal": {
+      "x": 45,
+      "y": 55
+    },
+    "dominantColour": "#6e6f70"
+  },
+  "cascade-plate-1300.webp": {
+    "width": 1300,
+    "height": 880,
+    "bytes": 71176,
+    "alt": "Close view of a plated dish of seared fish with herbs and a dark sauce, with a hand at the edge of the frame.",
+    "focal": {
+      "x": 24,
+      "y": 20
+    },
+    "dominantColour": "#75675e"
+  },
+  "cascade-plate-800.webp": {
+    "width": 800,
+    "height": 542,
+    "bytes": 29282,
+    "alt": "Close view of a plated dish of seared fish with herbs and a dark sauce, with a hand at the edge of the frame.",
+    "focal": {
+      "x": 24,
+      "y": 20
+    },
+    "dominantColour": "#75675f"
+  },
+  "photo-01-1600.webp": {
+    "width": 1600,
+    "height": 1064,
+    "bytes": 221760,
+    "alt": "Pale sunrise over a calm turquoise sea, with foam on the pale sand of a shoreline.",
+    "focal": {
+      "x": 50,
+      "y": 45
+    },
+    "dominantColour": "#bbbab4"
+  },
+  "photo-01-2400.webp": {
+    "width": 2400,
+    "height": 1595,
+    "bytes": 403336,
+    "alt": "Pale sunrise over a calm turquoise sea, with foam on the pale sand of a shoreline.",
+    "focal": {
+      "x": 50,
+      "y": 45
+    },
+    "dominantColour": "#bbbab4"
+  },
+  "photo-01-800.webp": {
+    "width": 800,
+    "height": 532,
+    "bytes": 70456,
+    "alt": "Pale sunrise over a calm turquoise sea, with foam on the pale sand of a shoreline.",
+    "focal": {
+      "x": 50,
+      "y": 45
+    },
+    "dominantColour": "#bcbab5"
+  },
+  "photo-01-portrait-1276.webp": {
+    "width": 1276,
+    "height": 1594,
+    "bytes": 108118,
+    "alt": "Pale sunrise over a calm turquoise sea, with foam on the pale sand of a shoreline.",
+    "focal": {
+      "x": 50,
+      "y": 45
+    },
+    "dominantColour": "#d0c1b6"
+  },
+  "photo-01-portrait-800.webp": {
+    "width": 800,
+    "height": 1000,
+    "bytes": 51712,
+    "alt": "Pale sunrise over a calm turquoise sea, with foam on the pale sand of a shoreline.",
+    "focal": {
+      "x": 50,
+      "y": 45
+    },
+    "dominantColour": "#d0c2b6"
+  },
+  "photo-01-wide-1600.webp": {
+    "width": 1600,
+    "height": 686,
+    "bytes": 88834,
+    "alt": "Pale sunrise over a calm turquoise sea, with foam on the pale sand of a shoreline.",
+    "focal": {
+      "x": 32,
+      "y": 31
+    },
+    "dominantColour": "#bab8b0"
+  },
+  "photo-01-wide-800.webp": {
+    "width": 800,
+    "height": 342,
+    "bytes": 28242,
+    "alt": "Pale sunrise over a calm turquoise sea, with foam on the pale sand of a shoreline.",
+    "focal": {
+      "x": 32,
+      "y": 31
+    },
+    "dominantColour": "#b9b8b0"
+  },
+  "photo-02-1600.webp": {
+    "width": 1600,
+    "height": 1067,
+    "bytes": 288346,
+    "alt": "Plated seared fish with a small herb garnish and dark sauce on a wooden table; hands and cutlery at the edge of the frame.",
+    "focal": {
+      "x": 54,
+      "y": 56
+    },
+    "dominantColour": "#7e756f",
+    "use": false,
+    "note": "Do not use: shows wine glasses; the kitchen is alcohol-free. Use cascade-plate (cropped to the plate) instead."
+  },
+  "photo-02-2400.webp": {
+    "width": 2400,
+    "height": 1600,
+    "bytes": 286180,
+    "alt": "Plated seared fish with a small herb garnish and dark sauce on a wooden table; hands and cutlery at the edge of the frame.",
+    "focal": {
+      "x": 54,
+      "y": 56
+    },
+    "dominantColour": "#7d756e",
+    "use": false,
+    "note": "Do not use: shows wine glasses; the kitchen is alcohol-free. Use cascade-plate (cropped to the plate) instead."
+  },
+  "photo-02-800.webp": {
+    "width": 800,
+    "height": 533,
+    "bytes": 81516,
+    "alt": "Plated seared fish with a small herb garnish and dark sauce on a wooden table; hands and cutlery at the edge of the frame.",
+    "focal": {
+      "x": 54,
+      "y": 56
+    },
+    "dominantColour": "#7e7670",
+    "use": false,
+    "note": "Do not use: shows wine glasses; the kitchen is alcohol-free. Use cascade-plate (cropped to the plate) instead."
+  },
+  "photo-04-1600.webp": {
+    "width": 1600,
+    "height": 1068,
+    "bytes": 184084,
+    "alt": "Glass-walled interior with black metal frames, a grey sofa with blue cushions and a white standing lamp.",
+    "focal": {
+      "x": 25,
+      "y": 50
+    },
+    "dominantColour": "#6e6966"
+  },
+  "photo-04-2400.webp": {
+    "width": 2301,
+    "height": 1536,
+    "bytes": 519754,
+    "alt": "Glass-walled interior with black metal frames, a grey sofa with blue cushions and a white standing lamp.",
+    "focal": {
+      "x": 25,
+      "y": 50
+    },
+    "dominantColour": "#6e6966"
+  },
+  "photo-04-800.webp": {
+    "width": 800,
+    "height": 534,
+    "bytes": 55764,
+    "alt": "Glass-walled interior with black metal frames, a grey sofa with blue cushions and a white standing lamp.",
+    "focal": {
+      "x": 25,
+      "y": 50
+    },
+    "dominantColour": "#6f6967"
+  },
+  "photo-05-1600.webp": {
+    "width": 1600,
+    "height": 1067,
+    "bytes": 297954,
+    "alt": "White-sand beach with a palm tree, a white sailboat on the sand, a thatched umbrella and turquoise sea under a blue sky.",
+    "focal": {
+      "x": 63,
+      "y": 60
+    },
+    "dominantColour": "#97bec6"
+  },
+  "photo-05-2400.webp": {
+    "width": 2400,
+    "height": 1600,
+    "bytes": 594510,
+    "alt": "White-sand beach with a palm tree, a white sailboat on the sand, a thatched umbrella and turquoise sea under a blue sky.",
+    "focal": {
+      "x": 63,
+      "y": 60
+    },
+    "dominantColour": "#97bec4"
+  },
+  "photo-05-800.webp": {
+    "width": 800,
+    "height": 533,
+    "bytes": 86368,
+    "alt": "White-sand beach with a palm tree, a white sailboat on the sand, a thatched umbrella and turquoise sea under a blue sky.",
+    "focal": {
+      "x": 63,
+      "y": 60
+    },
+    "dominantColour": "#99bfc7"
+  },
+  "photo-05-portrait-1280.webp": {
+    "width": 1280,
+    "height": 1600,
+    "bytes": 155496,
+    "alt": "White-sand beach with a palm tree, a white sailboat on the sand, a thatched umbrella and turquoise sea under a blue sky.",
+    "focal": {
+      "x": 50,
+      "y": 62
+    },
+    "dominantColour": "#9cc5ce"
+  },
+  "photo-05-portrait-800.webp": {
+    "width": 800,
+    "height": 1000,
+    "bytes": 72016,
+    "alt": "White-sand beach with a palm tree, a white sailboat on the sand, a thatched umbrella and turquoise sea under a blue sky.",
+    "focal": {
+      "x": 50,
+      "y": 62
+    },
+    "dominantColour": "#9cc6cf"
+  },
+  "photo-05-wide-1600.webp": {
+    "width": 1600,
+    "height": 686,
+    "bytes": 152976,
+    "alt": "White-sand beach with a palm tree, a white sailboat on the sand, a thatched umbrella and turquoise sea under a blue sky.",
+    "focal": {
+      "x": 63,
+      "y": 80
+    },
+    "dominantColour": "#7cb4c0"
+  },
+  "photo-05-wide-800.webp": {
+    "width": 800,
+    "height": 342,
+    "bytes": 44076,
+    "alt": "White-sand beach with a palm tree, a white sailboat on the sand, a thatched umbrella and turquoise sea under a blue sky.",
+    "focal": {
+      "x": 63,
+      "y": 80
+    },
+    "dominantColour": "#7ab4c0"
+  },
+  "photo-06-1600.webp": {
+    "width": 1600,
+    "height": 1067,
+    "bytes": 437408,
+    "alt": "Infinity-edge swimming pool above a deep blue sea, with palm trees, white parasols and loungers on the terrace.",
+    "focal": {
+      "x": 66,
+      "y": 62
+    },
+    "dominantColour": "#61949d"
+  },
+  "photo-06-2400.webp": {
+    "width": 2400,
+    "height": 1601,
+    "bytes": 499468,
+    "alt": "Infinity-edge swimming pool above a deep blue sea, with palm trees, white parasols and loungers on the terrace.",
+    "focal": {
+      "x": 66,
+      "y": 62
+    },
+    "dominantColour": "#61949e"
+  },
+  "photo-06-800.webp": {
+    "width": 800,
+    "height": 534,
+    "bytes": 127482,
+    "alt": "Infinity-edge swimming pool above a deep blue sea, with palm trees, white parasols and loungers on the terrace.",
+    "focal": {
+      "x": 66,
+      "y": 62
+    },
+    "dominantColour": "#63949d"
+  },
+  "photo-06-portrait-1280.webp": {
+    "width": 1280,
+    "height": 1600,
+    "bytes": 200230,
+    "alt": "Infinity-edge swimming pool above a deep blue sea, with palm trees, white parasols and loungers on the terrace.",
+    "focal": {
+      "x": 50,
+      "y": 70
+    },
+    "dominantColour": "#4e91a1"
+  },
+  "photo-06-portrait-800.webp": {
+    "width": 800,
+    "height": 1000,
+    "bytes": 95926,
+    "alt": "Infinity-edge swimming pool above a deep blue sea, with palm trees, white parasols and loungers on the terrace.",
+    "focal": {
+      "x": 50,
+      "y": 70
+    },
+    "dominantColour": "#4e91a1"
+  },
+  "photo-06-wide-1600.webp": {
+    "width": 1600,
+    "height": 686,
+    "bytes": 245432,
+    "alt": "Infinity-edge swimming pool above a deep blue sea, with palm trees, white parasols and loungers on the terrace.",
+    "focal": {
+      "x": 67,
+      "y": 70
+    },
+    "dominantColour": "#497573"
+  },
+  "photo-06-wide-800.webp": {
+    "width": 800,
+    "height": 342,
+    "bytes": 71956,
+    "alt": "Infinity-edge swimming pool above a deep blue sea, with palm trees, white parasols and loungers on the terrace.",
+    "focal": {
+      "x": 67,
+      "y": 70
+    },
+    "dominantColour": "#4a746f"
+  },
+  "photo-07-1600.webp": {
+    "width": 1600,
+    "height": 1067,
+    "bytes": 155042,
+    "alt": "Hands pouring golden oil from a small glass into a palm above a guest’s bare back on a white towel.",
+    "focal": {
+      "x": 42,
+      "y": 50
+    },
+    "dominantColour": "#bfa798"
+  },
+  "photo-07-2400.webp": {
+    "width": 2400,
+    "height": 1600,
+    "bytes": 384210,
+    "alt": "Hands pouring golden oil from a small glass into a palm above a guest’s bare back on a white towel.",
+    "focal": {
+      "x": 42,
+      "y": 50
+    },
+    "dominantColour": "#bfa697"
+  },
+  "photo-07-800.webp": {
+    "width": 800,
+    "height": 533,
+    "bytes": 50360,
+    "alt": "Hands pouring golden oil from a small glass into a palm above a guest’s bare back on a white towel.",
+    "focal": {
+      "x": 42,
+      "y": 50
+    },
+    "dominantColour": "#c0a799"
+  },
+  "photo-08-1600.webp": {
+    "width": 1600,
+    "height": 1067,
+    "bytes": 257760,
+    "alt": "A deep-blue wave curling and breaking under a pink-tinged evening sky.",
+    "focal": {
+      "x": 33,
+      "y": 45
+    },
+    "dominantColour": "#6c6469"
+  },
+  "photo-08-2400.webp": {
+    "width": 2400,
+    "height": 1600,
+    "bytes": 478084,
+    "alt": "A deep-blue wave curling and breaking under a pink-tinged evening sky.",
+    "focal": {
+      "x": 33,
+      "y": 45
+    },
+    "dominantColour": "#6b6469"
+  },
+  "photo-08-800.webp": {
+    "width": 800,
+    "height": 533,
+    "bytes": 67972,
+    "alt": "A deep-blue wave curling and breaking under a pink-tinged evening sky.",
+    "focal": {
+      "x": 33,
+      "y": 45
+    },
+    "dominantColour": "#6c6469"
+  },
+  "photo-08-portrait-1280.webp": {
+    "width": 1280,
+    "height": 1600,
+    "bytes": 275520,
+    "alt": "A deep-blue wave curling and breaking under a pink-tinged evening sky.",
+    "focal": {
+      "x": 50,
+      "y": 45
+    },
+    "dominantColour": "#686064"
+  },
+  "photo-08-portrait-800.webp": {
+    "width": 800,
+    "height": 1000,
+    "bytes": 62472,
+    "alt": "A deep-blue wave curling and breaking under a pink-tinged evening sky.",
+    "focal": {
+      "x": 50,
+      "y": 45
+    },
+    "dominantColour": "#686064"
+  },
+  "photo-08-wide-1600.webp": {
+    "width": 1600,
+    "height": 686,
+    "bytes": 89562,
+    "alt": "A deep-blue wave curling and breaking under a pink-tinged evening sky.",
+    "focal": {
+      "x": 33,
+      "y": 50
+    },
+    "dominantColour": "#706366"
+  },
+  "photo-08-wide-800.webp": {
+    "width": 800,
+    "height": 342,
+    "bytes": 28444,
+    "alt": "A deep-blue wave curling and breaking under a pink-tinged evening sky.",
+    "focal": {
+      "x": 33,
+      "y": 50
+    },
+    "dominantColour": "#706265"
+  },
+  "photo-09-1600.webp": {
+    "width": 1600,
+    "height": 1067,
+    "bytes": 409246,
+    "alt": "Timber lodge with a steep shingled roof beside a pool at dusk, with striped lounge chairs along the deck.",
+    "focal": {
+      "x": 53,
+      "y": 45
+    },
+    "dominantColour": "#87786b"
+  },
+  "photo-09-2400.webp": {
+    "width": 2400,
+    "height": 1600,
+    "bytes": 463498,
+    "alt": "Timber lodge with a steep shingled roof beside a pool at dusk, with striped lounge chairs along the deck.",
+    "focal": {
+      "x": 53,
+      "y": 45
+    },
+    "dominantColour": "#86786a"
+  },
+  "photo-09-800.webp": {
+    "width": 800,
+    "height": 533,
+    "bytes": 126894,
+    "alt": "Timber lodge with a steep shingled roof beside a pool at dusk, with striped lounge chairs along the deck.",
+    "focal": {
+      "x": 53,
+      "y": 45
+    },
+    "dominantColour": "#88786a"
+  },
+  "photo-09-portrait-1280.webp": {
+    "width": 1280,
+    "height": 1600,
+    "bytes": 269062,
+    "alt": "Timber lodge with a steep shingled roof beside a pool at dusk, with striped lounge chairs along the deck.",
+    "focal": {
+      "x": 50,
+      "y": 42
+    },
+    "dominantColour": "#7c6656"
+  },
+  "photo-09-portrait-800.webp": {
+    "width": 800,
+    "height": 1000,
+    "bytes": 145734,
+    "alt": "Timber lodge with a steep shingled roof beside a pool at dusk, with striped lounge chairs along the deck.",
+    "focal": {
+      "x": 50,
+      "y": 42
+    },
+    "dominantColour": "#7c6655"
+  },
+  "photo-09-wide-1600.webp": {
+    "width": 1600,
+    "height": 686,
+    "bytes": 176418,
+    "alt": "Timber lodge with a steep shingled roof beside a pool at dusk, with striped lounge chairs along the deck.",
+    "focal": {
+      "x": 50,
+      "y": 60
+    },
+    "dominantColour": "#816f62"
+  },
+  "photo-09-wide-800.webp": {
+    "width": 800,
+    "height": 342,
+    "bytes": 58660,
+    "alt": "Timber lodge with a steep shingled roof beside a pool at dusk, with striped lounge chairs along the deck.",
+    "focal": {
+      "x": 50,
+      "y": 60
+    },
+    "dominantColour": "#806e5f"
+  },
+  "photo-10-1600.webp": {
+    "width": 1600,
+    "height": 1067,
+    "bytes": 257864,
+    "alt": "Bedroom with a white bed, dark timber floor and sunlight falling through glass doors and sheer curtains.",
+    "focal": {
+      "x": 35,
+      "y": 55
+    },
+    "dominantColour": "#776b62"
+  },
+  "photo-10-2400.webp": {
+    "width": 2400,
+    "height": 1600,
+    "bytes": 548502,
+    "alt": "Bedroom with a white bed, dark timber floor and sunlight falling through glass doors and sheer curtains.",
+    "focal": {
+      "x": 35,
+      "y": 55
+    },
+    "dominantColour": "#766a61"
+  },
+  "photo-10-800.webp": {
+    "width": 800,
+    "height": 533,
+    "bytes": 82616,
+    "alt": "Bedroom with a white bed, dark timber floor and sunlight falling through glass doors and sheer curtains.",
+    "focal": {
+      "x": 35,
+      "y": 55
+    },
+    "dominantColour": "#786c63"
+  },
+  "photo-10-portrait-1280.webp": {
+    "width": 1280,
+    "height": 1600,
+    "bytes": 104230,
+    "alt": "Bedroom with a white bed, dark timber floor and sunlight falling through glass doors and sheer curtains.",
+    "focal": {
+      "x": 56,
+      "y": 50
+    },
+    "dominantColour": "#61554d"
+  },
+  "photo-10-portrait-800.webp": {
+    "width": 800,
+    "height": 1000,
+    "bytes": 51902,
+    "alt": "Bedroom with a white bed, dark timber floor and sunlight falling through glass doors and sheer curtains.",
+    "focal": {
+      "x": 56,
+      "y": 50
+    },
+    "dominantColour": "#61564e"
+  },
+  "photo-10-wide-1600.webp": {
+    "width": 1600,
+    "height": 686,
+    "bytes": 103426,
+    "alt": "Bedroom with a white bed, dark timber floor and sunlight falling through glass doors and sheer curtains.",
+    "focal": {
+      "x": 40,
+      "y": 55
+    },
+    "dominantColour": "#73665f"
+  },
+  "photo-10-wide-800.webp": {
+    "width": 800,
+    "height": 342,
+    "bytes": 35494,
+    "alt": "Bedroom with a white bed, dark timber floor and sunlight falling through glass doors and sheer curtains.",
+    "focal": {
+      "x": 40,
+      "y": 55
+    },
+    "dominantColour": "#726660"
+  },
+  "photo-11-1600.webp": {
+    "width": 1600,
+    "height": 1200,
+    "bytes": 298506,
+    "alt": "Classic hotel room with a tufted cream sofa with red cushions, a green-covered bed and a standing lamp.",
+    "focal": {
+      "x": 45,
+      "y": 60
+    },
+    "dominantColour": "#6c5743"
+  },
+  "photo-11-2400.webp": {
+    "width": 2400,
+    "height": 1800,
+    "bytes": 284222,
+    "alt": "Classic hotel room with a tufted cream sofa with red cushions, a green-covered bed and a standing lamp.",
+    "focal": {
+      "x": 45,
+      "y": 60
+    },
+    "dominantColour": "#6c5743"
+  },
+  "photo-11-800.webp": {
+    "width": 800,
+    "height": 600,
+    "bytes": 87768,
+    "alt": "Classic hotel room with a tufted cream sofa with red cushions, a green-covered bed and a standing lamp.",
+    "focal": {
+      "x": 45,
+      "y": 60
+    },
+    "dominantColour": "#6c5642"
+  },
+  "photo-11-portrait-1440.webp": {
+    "width": 1440,
+    "height": 1800,
+    "bytes": 162782,
+    "alt": "Classic hotel room with a tufted cream sofa with red cushions, a green-covered bed and a standing lamp.",
+    "focal": {
+      "x": 50,
+      "y": 70
+    },
+    "dominantColour": "#745b46"
+  },
+  "photo-11-portrait-800.webp": {
+    "width": 800,
+    "height": 1000,
+    "bytes": 65392,
+    "alt": "Classic hotel room with a tufted cream sofa with red cushions, a green-covered bed and a standing lamp.",
+    "focal": {
+      "x": 50,
+      "y": 70
+    },
+    "dominantColour": "#755c46"
+  },
+  "photo-11-wide-1600.webp": {
+    "width": 1600,
+    "height": 686,
+    "bytes": 102254,
+    "alt": "Classic hotel room with a tufted cream sofa with red cushions, a green-covered bed and a standing lamp.",
+    "focal": {
+      "x": 45,
+      "y": 50
+    },
+    "dominantColour": "#65503f"
+  },
+  "photo-11-wide-800.webp": {
+    "width": 800,
+    "height": 342,
+    "bytes": 36516,
+    "alt": "Classic hotel room with a tufted cream sofa with red cushions, a green-covered bed and a standing lamp.",
+    "focal": {
+      "x": 45,
+      "y": 50
+    },
+    "dominantColour": "#644f3d"
+  },
+  "photo-12-1600.webp": {
+    "width": 1600,
+    "height": 1067,
+    "bytes": 385974,
+    "alt": "Warm timber-lined room with a bed and a tall window onto green foliage, with light across the floor.",
+    "focal": {
+      "x": 55,
+      "y": 50
+    },
+    "dominantColour": "#5d3b1f"
+  },
+  "photo-12-2400.webp": {
+    "width": 2400,
+    "height": 1600,
+    "bytes": 439546,
+    "alt": "Warm timber-lined room with a bed and a tall window onto green foliage, with light across the floor.",
+    "focal": {
+      "x": 55,
+      "y": 50
+    },
+    "dominantColour": "#5d3b1e"
+  },
+  "photo-12-800.webp": {
+    "width": 800,
+    "height": 533,
+    "bytes": 93460,
+    "alt": "Warm timber-lined room with a bed and a tall window onto green foliage, with light across the floor.",
+    "focal": {
+      "x": 55,
+      "y": 50
+    },
+    "dominantColour": "#5d3c20"
+  },
+  "photo-12-portrait-1280.webp": {
+    "width": 1280,
+    "height": 1600,
+    "bytes": 214456,
+    "alt": "Warm timber-lined room with a bed and a tall window onto green foliage, with light across the floor.",
+    "focal": {
+      "x": 50,
+      "y": 55
+    },
+    "dominantColour": "#5b4024"
+  },
+  "photo-12-portrait-800.webp": {
+    "width": 800,
+    "height": 1000,
+    "bytes": 82838,
+    "alt": "Warm timber-lined room with a bed and a tall window onto green foliage, with light across the floor.",
+    "focal": {
+      "x": 50,
+      "y": 55
+    },
+    "dominantColour": "#5b4025"
+  },
+  "photo-12-wide-1600.webp": {
+    "width": 1600,
+    "height": 686,
+    "bytes": 135384,
+    "alt": "Warm timber-lined room with a bed and a tall window onto green foliage, with light across the floor.",
+    "focal": {
+      "x": 50,
+      "y": 48
+    },
+    "dominantColour": "#604024"
+  },
+  "photo-12-wide-800.webp": {
+    "width": 800,
+    "height": 342,
+    "bytes": 37032,
+    "alt": "Warm timber-lined room with a bed and a tall window onto green foliage, with light across the floor.",
+    "focal": {
+      "x": 50,
+      "y": 48
+    },
+    "dominantColour": "#604125"
+  },
+  "photo-16-1600.webp": {
+    "width": 1600,
+    "height": 2397,
+    "bytes": 280738,
+    "alt": "A small wave breaking close to the camera at low light, spray catching the sun, with a pale blue and pink sky and a hazy headland on the right.",
+    "focal": {
+      "x": 45,
+      "y": 72
+    },
+    "dominantColour": "#9f9da1"
+  },
+  "photo-16-2400.webp": {
+    "width": 2400,
+    "height": 3595,
+    "bytes": 515550,
+    "alt": "A small wave breaking close to the camera at low light, spray catching the sun, with a pale blue and pink sky and a hazy headland on the right.",
+    "focal": {
+      "x": 45,
+      "y": 72
+    },
+    "dominantColour": "#9d9e9f"
+  },
+  "photo-16-800.webp": {
+    "width": 800,
+    "height": 1198,
+    "bytes": 107656,
+    "alt": "A small wave breaking close to the camera at low light, spray catching the sun, with a pale blue and pink sky and a hazy headland on the right.",
+    "focal": {
+      "x": 45,
+      "y": 72
+    },
+    "dominantColour": "#9f9ea0"
+  },
+  "reef-800.webp": {
+    "width": 800,
+    "height": 1067,
+    "bytes": 95210,
+    "alt": "A dense shoal of yellow-striped snapper swimming together past dark, coral-encrusted rock, seen from underwater.",
+    "focal": {
+      "x": 55,
+      "y": 55
+    },
+    "dominantColour": "#535022"
+  },
+  "reef-900.webp": {
+    "width": 960,
+    "height": 1280,
+    "bytes": 141310,
+    "alt": "A dense shoal of yellow-striped snapper swimming together past dark, coral-encrusted rock, seen from underwater.",
+    "focal": {
+      "x": 55,
+      "y": 55
+    },
+    "dominantColour": "#535023"
+  },
+  "treatment-1333.webp": {
+    "width": 1332,
+    "height": 1600,
+    "bytes": 101800,
+    "alt": "Hands pouring golden oil from a small glass into a palm above a guest’s bare back on a white towel.",
+    "focal": {
+      "x": 62,
+      "y": 45
+    },
+    "dominantColour": "#ba9f90"
+  },
+  "treatment-800.webp": {
+    "width": 800,
+    "height": 960,
+    "bytes": 41128,
+    "alt": "Hands pouring golden oil from a small glass into a palm above a guest’s bare back on a white towel.",
+    "focal": {
+      "x": 62,
+      "y": 45
+    },
+    "dominantColour": "#ba9e90"
+  },
+  "verandah-1024.webp": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 138936,
+    "alt": "Wooden verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, a bowl of dried sea moss and fresh ginger, with palms and sea behind.",
+    "focal": {
+      "x": 45,
+      "y": 55
+    },
+    "dominantColour": "#937e5e"
+  },
+  "verandah-800.webp": {
+    "width": 800,
+    "height": 800,
+    "bytes": 96064,
+    "alt": "Wooden verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, a bowl of dried sea moss and fresh ginger, with palms and sea behind.",
+    "focal": {
+      "x": 45,
+      "y": 55
+    },
+    "dominantColour": "#937e5d"
+  }
+}

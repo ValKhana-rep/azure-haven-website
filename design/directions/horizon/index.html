@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.classList.add("js")</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Azure Haven: coastal wellness retreat, Negril, Jamaica</title>
+<meta name="description" content="A boutique coastal hotel and wellness retreat in Negril, Jamaica. Holiday packages, oceanfront suites, the Bath House spa and dining on the water's edge.">
+<link rel="stylesheet" href="horizon.css">
+<script src="horizon.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead" id="top">
+  <a class="wordmark" href="#top" aria-label="Azure Haven, home">Azure Haven</a>
+  <nav class="nav" id="site-nav" aria-label="Main">
+    <ul>
+      <li><a href="#day">The day</a></li>
+      <li><a href="#stays">Stays</a></li>
+      <li><a href="#offers">Holiday offers</a></li>
+      <li><a href="#bath-house">Bath House</a></li>
+      <li><a href="#questions">Questions</a></li>
+    </ul>
+  </nav>
+  <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+  <a class="btn btn-solid reserve" href="#request">Reserve</a>
+</header>
+
+<main id="main">
+
+  <!-- 1. First light -->
+  <section class="frame hero" data-bar="dawn" aria-labelledby="hero-title">
+    <div class="hero-sky frame-sky">
+      <h1 id="hero-title" class="display on-line">Where the Caribbean keeps its own time.</h1>
+    </div>
+    <figure class="horizon-photo hero-photo" style="--h:.31">
+      <img src="../../../site/assets/img/photo-06-1600.webp"
+           srcset="../../../site/assets/img/photo-06-800.webp 800w, ../../../site/assets/img/photo-06-1600.webp 1600w, ../../../site/assets/img/photo-06-2400.webp 2400w"
+           sizes="(max-width: 760px) 100vw, 44vw" width="1600" height="1067"
+           alt="The Haven's infinity pool among palms, above a deep blue sea.">
+    </figure>
+    <div class="hero-sea frame-sea">
+      <p class="lede">A boutique coastal retreat of thirty-one suites in Negril, Jamaica, with a salt-water spa and a kitchen that cooks whatever the boats bring in that morning.</p>
+      <div class="actions">
+        <a class="btn btn-solid" href="#request">Request a reservation</a>
+        <a class="btn btn-line" href="#stays">Compare the stays</a>
+      </div>
+      <dl class="hero-facts">
+        <div><dt>Where</dt><dd>Norman Manley Boulevard, Negril. 35 minutes from Montego Bay.</dd></div>
+        <div><dt>Cancelling</dt><dd>Free up to seven days before arrival. Inside seven days, the first night is retained.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- 2. The day at the Haven -->
+  <section class="day" data-bar="day" id="day" aria-labelledby="day-title" data-hour="0">
+    <div class="day-sky">
+      <div class="sun" aria-hidden="true"></div>
+      <div class="moon" aria-hidden="true"></div>
+      <div class="day-intro">
+        <h2 id="day-title" class="h2">A day at the Haven</h2>
+        <p>Thirty-one suites on a half-mile of quiet coast, and a day that keeps a few fixed points. Choose an hour.</p>
+      </div>
+      <div class="day-photos" aria-hidden="true">
+        <img data-for="0" src="../../../site/assets/img/photo-01-800.webp" alt="" style="--x:50%;--y:40%">
+        <img data-for="1" src="../../../site/assets/img/photo-07-800.webp" alt="" style="--x:60%;--y:50%">
+        <img data-for="2" src="../../../site/assets/img/generated-13.png" alt="" style="--x:50%;--y:50%">
+        <img data-for="3" src="../../../site/assets/img/photo-05-800.webp" alt="" style="--x:62%;--y:55%">
+        <img data-for="4" src="../../../site/assets/img/photo-10-800.webp" alt="" style="--x:40%;--y:50%">
+        <img data-for="5" src="../../../site/assets/img/photo-02-800.webp" alt="" style="--x:72%;--y:78%">
+        <img data-for="6" src="../../../site/assets/img/photo-08-800.webp" alt="" style="--x:50%;--y:55%">
+      </div>
+    </div>
+    <div class="day-sea">
+      <div class="glint" aria-hidden="true"></div>
+      <div class="hours" role="tablist" aria-label="Hours of the day">
+        <button role="tab" id="t0" aria-controls="p0" aria-selected="true">First light</button>
+        <button role="tab" id="t1" aria-controls="p1" aria-selected="false" tabindex="-1">8 am</button>
+        <button role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1">11 am</button>
+        <button role="tab" id="t3" aria-controls="p3" aria-selected="false" tabindex="-1">1 pm</button>
+        <button role="tab" id="t4" aria-controls="p4" aria-selected="false" tabindex="-1">3 pm</button>
+        <button role="tab" id="t5" aria-controls="p5" aria-selected="false" tabindex="-1">6 pm</button>
+        <button role="tab" id="t6" aria-controls="p6" aria-selected="false" tabindex="-1">8 pm</button>
+        <button role="tab" id="t7" aria-controls="p7" aria-selected="false" tabindex="-1">Night</button>
+      </div>
+
+      <div class="panels">
+        <article class="panel" id="p0" role="tabpanel" aria-labelledby="t0">
+          <p class="when">First light</p>
+          <ul class="events">
+            <li><h3>Sunrise Catamaran</h3><p>Leave at first light for the reef, back in time for breakfast.</p><p class="terms"><span>3 hours</span><span>$145</span><a href="#request">Request</a></p></li>
+            <li><h3>Sunrise Sound Bath</h3><p>Bowls and chimes on the upper deck as the light comes up.</p><p class="terms"><span>45 min</span><span>$90</span><a href="#request">Request</a></p></li>
+          </ul>
+        </article>
+        <article class="panel" id="p1" role="tabpanel" aria-labelledby="t1">
+          <p class="when">8 am</p>
+          <ul class="events">
+            <li><h3>The Bath House opens</h3><p>Six treatment rooms and an outdoor soaking pool, open until 8 pm.</p><p class="terms"><a href="#bath-house">See the treatments</a></p></li>
+            <li><h3>Market with Chef Orville</h3><p>The Yard Cooking Class starts at the market at eight.</p><p class="terms"><span>4 hours</span><span>$110</span><a href="#request">Request</a></p></li>
+          </ul>
+        </article>
+        <article class="panel" id="p2" role="tabpanel" aria-labelledby="t2">
+          <p class="when">11 am</p>
+          <ul class="events">
+            <li><h3>Check-out</h3><p>Check-out is by 11:00 am. A late departure can usually be arranged: write to the concierge the day before.</p></li>
+            <li><h3>The class cooks</h3><p>Back from the market, the Yard Cooking Class starts cooking.</p></li>
+          </ul>
+        </article>
+        <article class="panel" id="p3" role="tabpanel" aria-labelledby="t3">
+          <p class="when">1 pm</p>
+          <ul class="events">
+            <li><h3>The class eats</h3><p>What was bought at eight and cooked at eleven.</p></li>
+            <li><h3>Firefly Beach Kitchen</h3><p>Lunch in the sand: grilled snapper with coconut rice, roast breadfruit, and mango and pineapple cut to order. No shoes required.</p><p class="terms"><span>From $85</span><span>5.0 from 143 reviews</span><a href="#request">Request a table</a></p></li>
+          </ul>
+        </article>
+        <article class="panel" id="p4" role="tabpanel" aria-labelledby="t4">
+          <p class="when">3 pm</p>
+          <ul class="events">
+            <li><h3>Check-in</h3><p>Rooms are ready from 3:00 pm. An early arrival can usually be arranged: write to the concierge the day before you travel.</p><p class="terms"><a href="#stays">Compare the stays</a></p></li>
+          </ul>
+        </article>
+        <article class="panel" id="p5" role="tabpanel" aria-labelledby="t5">
+          <p class="when">6 pm</p>
+          <ul class="events">
+            <li><h3>The Cascade opens</h3><p>Seven courses of Jamaican farm and sea: ackee and callaloo, pimento-smoked snapper, breadfruit roasted over wood. Until 10:30 pm.</p><p class="terms"><span>From $145</span><span>5.0 from 214 reviews</span><a href="#request">Request a table</a></p></li>
+          </ul>
+        </article>
+        <article class="panel" id="p6" role="tabpanel" aria-labelledby="t6">
+          <p class="when">8 pm</p>
+          <ul class="events">
+            <li><h3>The Bath House closes</h3><p>Before it does, the Twilight Couples' Massage: two therapists, louvered shadows and the sound of the sea.</p><p class="terms"><span>90 min</span><span>$340</span><a href="#request">Request</a></p></li>
+          </ul>
+        </article>
+        <article class="panel" id="p7" role="tabpanel" aria-labelledby="t7">
+          <p class="when">Night</p>
+          <ul class="events">
+            <li><h3>The front desk is open</h3><p>All night, every night. Call +1 (876) 000-0000.</p></li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Stays: noon. The rooms stand on the horizon, drawn to scale. -->
+  <section class="frame stays" id="stays" data-bar="noon" aria-labelledby="stays-title">
+    <div class="frame-sky">
+      <div class="wrap stays-sky">
+        <header class="section-head">
+          <h2 id="stays-title" class="h2">Four ways to stay</h2>
+          <p>Thirty-one suites and villas in four kinds: for one, for two, for a family, for a team. Each picture is drawn to the room, its area in proportion to the floor area.</p>
+        </header>
+        <ul class="skyline">
+          <li class="stay" style="--a:38">
+            <div class="plot"><img src="../../../site/assets/img/photo-11-800.webp" alt="Driftwood Studio: a room with a sofa and a writing desk by the window." style="object-position:30% 70%" loading="lazy"></div>
+          </li>
+          <li class="stay" style="--a:62">
+            <div class="plot"><img src="../../../site/assets/img/photo-10-800.webp" alt="Sea Grape Suite: a white bed on a timber floor, sun through the terrace doors." style="object-position:55% 50%" loading="lazy"></div>
+          </li>
+          <li class="stay" style="--a:110">
+            <div class="plot"><img src="../../../site/assets/img/photo-12-800.webp" alt="Mango Walk Villa: a warm timber room with a garden view." style="object-position:45% 55%" loading="lazy"></div>
+          </li>
+          <li class="stay" style="--a:180">
+            <div class="plot"><img src="../../../site/assets/img/photo-04-800.webp" alt="Blue Mahoe House: the glass-walled boardroom." style="object-position:72% 45%" loading="lazy"></div>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <div class="frame-sea">
+      <div class="wrap">
+        <ul class="skyline-m">
+          <li style="--a:38">
+            <div class="plot"><img src="../../../site/assets/img/photo-11-800.webp" alt="" style="object-position:30% 70%" loading="lazy"></div>
+            <div class="m-facts">
+              <h3>Driftwood Studio</h3>
+              <dl><dt>For</dt><dd>One</dd><dt>Sleeps</dt><dd>1 guest</dd><dt>Floor area</dt><dd>38 m²</dd><dt>Per night</dt><dd class="m-price">$420</dd></dl>
+              <p class="m-desc">A quiet studio for one, with a writing desk facing the water, a record player and a garden shower.</p>
+              <a class="btn btn-line" href="#request">Request<span class="vh"> Driftwood Studio</span></a>
+            </div>
+          </li>
+          <li style="--a:62">
+            <div class="plot"><img src="../../../site/assets/img/photo-10-800.webp" alt="" style="object-position:55% 50%" loading="lazy"></div>
+            <div class="m-facts">
+              <h3>Sea Grape Suite</h3>
+              <dl><dt>For</dt><dd>Couples</dd><dt>Sleeps</dt><dd>2 guests</dd><dt>Floor area</dt><dd>62 m²</dd><dt>Per night</dt><dd class="m-price">$680</dd></dl>
+              <p class="m-desc">Oceanfront king suite with a private terrace, an outdoor rain shower and a hammock strung between two sea grape trees.</p>
+              <a class="btn btn-line" href="#request">Request<span class="vh"> Sea Grape Suite</span></a>
+            </div>
+          </li>
+          <li style="--a:110">
+            <div class="plot"><img src="../../../site/assets/img/photo-12-800.webp" alt="" style="object-position:45% 55%" loading="lazy"></div>
+            <div class="m-facts">
+              <h3>Mango Walk Villa</h3>
+              <dl><dt>For</dt><dd>Families</dd><dt>Sleeps</dt><dd>5 guests</dd><dt>Floor area</dt><dd>110 m²</dd><dt>Per night</dt><dd class="m-price">$1,240</dd></dl>
+              <p class="m-desc">Two bedrooms, a shaded verandah and a plunge pool the children will not want to leave. Steps from the family beach.</p>
+              <a class="btn btn-line" href="#request">Request<span class="vh"> Mango Walk Villa</span></a>
+            </div>
+          </li>
+          <li style="--a:180">
+            <div class="plot"><img src="../../../site/assets/img/photo-04-800.webp" alt="" style="object-position:72% 45%" loading="lazy"></div>
+            <div class="m-facts">
+              <h3>Blue Mahoe House</h3>
+              <dl><dt>For</dt><dd>Teams and retreats</dd><dt>Sleeps</dt><dd>8 guests</dd><dt>Floor area</dt><dd>180 m²</dd><dt>Per night</dt><dd class="m-price">$1,960</dd></dl>
+              <p class="m-desc">A private residence with a boardroom, fibre connection and a chef on request, built for retreats and off-sites.</p>
+              <a class="btn btn-line" href="#request">Request<span class="vh"> Blue Mahoe House</span></a>
+            </div>
+          </li>
+        </ul>
+        <table class="compare">
+          <caption class="vh">The four stays compared: who each is for, how many it sleeps, floor area and price per night</caption>
+          <thead>
+            <tr><td class="c-label"></td><th scope="col">Driftwood Studio</th><th scope="col">Sea Grape Suite</th><th scope="col">Mango Walk Villa</th><th scope="col">Blue Mahoe House</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row" class="c-label">For</th><td>One</td><td>Couples</td><td>Families</td><td>Teams and retreats</td></tr>
+            <tr class="c-num"><th scope="row" class="c-label">Sleeps</th><td>1 guest</td><td>2 guests</td><td>5 guests</td><td>8 guests</td></tr>
+            <tr class="c-num"><th scope="row" class="c-label">Floor area</th><td>38 m²</td><td>62 m²</td><td>110 m²</td><td>180 m²</td></tr>
+            <tr class="c-num c-price"><th scope="row" class="c-label">Per night</th><td>$420</td><td>$680</td><td>$1,240</td><td>$1,960</td></tr>
+            <tr class="c-desc"><th scope="row" class="c-label">What it is</th><td>A quiet studio for one, with a writing desk facing the water, a record player and a garden shower.</td><td>Oceanfront king suite with a private terrace, an outdoor rain shower and a hammock strung between two sea grape trees.</td><td>Two bedrooms, a shaded verandah and a plunge pool the children will not want to leave. Steps from the family beach.</td><td>A private residence with a boardroom, fibre connection and a chef on request, built for retreats and off-sites.</td></tr>
+            <tr class="c-act"><td class="c-label"></td><td><a class="btn btn-line" href="#request">Request<span class="vh"> Driftwood Studio</span></a></td><td><a class="btn btn-line" href="#request">Request<span class="vh"> Sea Grape Suite</span></a></td><td><a class="btn btn-line" href="#request">Request<span class="vh"> Mango Walk Villa</span></a></td><td><a class="btn btn-line" href="#request">Request<span class="vh"> Blue Mahoe House</span></a></td></tr>
+          </tbody>
+        </table>
+        <p class="aside">Blue Mahoe House holds twenty for a boardroom day and sixty for a reception. For an events pack, write to <a href="mailto:events@azurehaven.example">events@azurehaven.example</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Offers -->
+  <section class="frame offers" id="offers" data-bar="afternoon" aria-labelledby="offers-title">
+    <div class="frame-sky">
+      <div class="wrap offers-sky">
+        <header class="offers-head">
+          <h2 id="offers-title" class="h2">Holiday offers</h2>
+          <p>Rates are for two unless the package says otherwise. Breakfast on the terrace is included in every package.</p>
+        </header>
+      </div>
+      <figure class="horizon-photo offers-photo" style="--h:.5">
+        <img src="../../../site/assets/img/photo-09-1600.webp" srcset="../../../site/assets/img/photo-09-800.webp 800w, ../../../site/assets/img/photo-09-1600.webp 1600w" sizes="(max-width: 900px) 100vw, 44vw" width="1600" height="1067" alt="A timber lodge with a pool and loungers at dusk, the sea beyond." loading="lazy">
+      </figure>
+    </div>
+    <div class="frame-sea">
+    <div class="wrap">
+      <ol class="offer-list">
+        <li>
+          <h3>New Year on the Terrace <span class="nights">2 nights</span></h3>
+          <p>A terrace dinner, a live mento band, and a midnight swim to open the year in the warmest water of the season.</p>
+          <p class="o-terms"><span class="badge">Two nights only</span><span>For two</span><span class="o-price">From $1,680</span></p>
+        </li>
+        <li>
+          <h3>Twelve Days of Haven <span class="nights">3 nights</span></h3>
+          <p>Three nights for two with a twilight couples' massage and a Jamaican cocoa, sorrel and Blue Mountain coffee tasting led by our culinary host.</p>
+          <p class="o-terms"><span class="badge">Save 15%</span><span>For two</span><span class="o-price">From $2,140</span></p>
+        </li>
+        <li>
+          <h3>Festive Family Escape <span class="nights">4 nights</span></h3>
+          <p>A two-bedroom villa, the Little Turtle programme every morning, and Christmas Eve dinner beneath the almond trees.</p>
+          <p class="o-terms"><span class="badge">Holiday favourite</span><span>Family villa</span><span class="o-price">From $4,180</span></p>
+        </li>
+        <li>
+          <h3>The Solstice Wellness Package <span class="nights">5 nights</span></h3>
+          <p>Five nights of salt, cedar and slow mornings, with a daily ritual at the Bath House and sunrise yoga on the upper deck.</p>
+          <p class="o-terms"><span class="badge">Save 20%</span><span>For two</span><span class="o-price">From $2,950</span></p>
+        </li>
+      </ol>
+    </div>
+    </div>
+  </section>
+
+  <!-- 4. Bath House: dusk -->
+  <section class="frame bath" data-bar="dusk" id="bath-house" aria-labelledby="bath-title">
+    <div class="bath-sky">
+      <div class="wrap bath-top">
+        <div class="bath-intro">
+          <h2 id="bath-title" class="h2">The Bath House</h2>
+          <p class="sub">Salt, cedar and the sound of the sea.</p>
+          <p>Six treatment rooms behind louvered shutters in the old cistern, an outdoor soaking pool, and a team that works with what the island grows: sea moss, Blue Mountain coffee, cedar and salt.</p>
+        </div>
+        <figure class="bath-photo">
+          <img src="../../../site/assets/img/photo-07-1600.webp" srcset="../../../site/assets/img/photo-07-800.webp 800w, ../../../site/assets/img/photo-07-1600.webp 1600w" sizes="(max-width: 760px) 100vw, 40vw" width="1600" height="1067" alt="Warm oil poured over a guest's back during a massage." loading="lazy">
+        </figure>
+      </div>
+    </div>
+    <div class="bath-sea">
+      <div class="wrap">
+        <table class="treatments">
+          <caption class="vh">The six treatments, with duration and price</caption>
+          <thead>
+            <tr><th scope="col">Treatment</th><th scope="col">Duration</th><th scope="col">Price</th><th scope="col"><span class="vh">Request</span></th></tr>
+          </thead>
+          <tbody>
+            <tr style="--m:45"><th scope="row"><span class="t-name">Sunrise Sound Bath</span><span class="t-desc">Bowls and chimes on the upper deck as the light comes up.</span></th><td class="t-dur"><span class="dur-line" aria-hidden="true"></span>45 min</td><td class="t-price">$90</td><td><a href="#request">Request<span class="vh"> Sunrise Sound Bath</span></a></td></tr>
+            <tr style="--m:60"><th scope="row"><span class="t-name">Blue Mountain Coffee Scrub</span><span class="t-desc">Island-grown grounds, cane sugar and coconut oil to wake the skin.</span></th><td class="t-dur"><span class="dur-line" aria-hidden="true"></span>60 min</td><td class="t-price">$120</td><td><a href="#request">Request<span class="vh"> Blue Mountain Coffee Scrub</span></a></td></tr>
+            <tr style="--m:60"><th scope="row"><span class="t-name">Sea Moss Body Wrap</span><span class="t-desc">Sea moss, aloe and cool linen: the island's oldest remedy.</span></th><td class="t-dur"><span class="dur-line" aria-hidden="true"></span>60 min</td><td class="t-price">$140</td><td><a href="#request">Request<span class="vh"> Sea Moss Body Wrap</span></a></td></tr>
+            <tr style="--m:75"><th scope="row"><span class="t-name">Bamboo Deep Tissue</span><span class="t-desc">Warm bamboo rolling and firm pressure for travel-tired shoulders.</span></th><td class="t-dur"><span class="dur-line" aria-hidden="true"></span>75 min</td><td class="t-price">$160</td><td><a href="#request">Request<span class="vh"> Bamboo Deep Tissue</span></a></td></tr>
+            <tr style="--m:90"><th scope="row"><span class="t-name">Salt &amp; Cedar Ritual</span><span class="t-desc">Warm salt poultice, cedar steam and a slow full-body massage.</span></th><td class="t-dur"><span class="dur-line" aria-hidden="true"></span>90 min</td><td class="t-price">$185</td><td><a href="#request">Request<span class="vh"> Salt and Cedar Ritual</span></a></td></tr>
+            <tr style="--m:90"><th scope="row"><span class="t-name">Twilight Couples' Massage</span><span class="t-desc">Two therapists, louvered shadows and the sound of the sea.</span></th><td class="t-dur"><span class="dur-line" aria-hidden="true"></span>90 min</td><td class="t-price">$340</td><td><a href="#request">Request<span class="vh"> Twilight Couples' Massage</span></a></td></tr>
+          </tbody>
+        </table>
+        <div class="bath-notes">
+          <p>Open 8:00 am to 8:00 pm. Day guests are welcome by appointment, subject to availability; in holiday season, request at least a day ahead.</p>
+          <a class="btn btn-pale" href="#request">Request a treatment</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Night: request and practical questions -->
+  <section class="frame night" id="request" data-bar="night" aria-labelledby="request-title">
+    <div class="frame-sky">
+      <div class="wrap request">
+        <h2 id="request-title" class="h2">Request a reservation</h2>
+        <p>Tell us when, and we will hold the room. Stays, packages, treatments, tables and experiences are all requested the same way. We ask for a name, an email and a phone number, and nothing more.</p>
+        <p class="contact-lines"><a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a><br><a href="tel:+18760000000">+1 (876) 000-0000</a></p>
+      </div>
+    </div>
+    <div class="frame-sea">
+      <div class="wrap questions" id="questions">
+        <h2 class="h3">Before you arrive</h2>
+        <dl>
+          <div><dt>Check-in and check-out</dt><dd>Check-in from 3:00 pm, check-out by 11:00 am. Early arrival and late departure can usually be arranged: write to the concierge the day before you travel.</dd></div>
+          <div><dt>Cancelling</dt><dd>Free cancellation up to seven days before arrival. Inside seven days, the first night is retained.</dd></div>
+          <div><dt>Getting here</dt><dd>We meet guests at Montego Bay (MBJ) and drive you to the Haven in about thirty-five minutes. Add a transfer when you request your stay.</dd></div>
+          <div><dt>Children</dt><dd>Very welcome. The Little Turtle programme runs every morning in holiday season, and family villas sleep up to five.</dd></div>
+          <div><dt>What to pack</dt><dd>Linen, sandals and one collared shirt for dinner. Towels, reef-safe sunscreen and hats are at the pool.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot" data-bar="night">
+  <div class="wrap foot-grid">
+    <div class="foot-brand">
+      <p class="wordmark foot-mark">Azure Haven</p>
+      <p>Thirty-one suites on a half-mile of quiet Jamaican coast. A salt-water spa, a kitchen that cooks what the island gives, and very little else asked of you.</p>
+    </div>
+    <div>
+      <h2 class="foot-h">Find us</h2>
+      <p>Norman Manley Boulevard<br>Negril, Jamaica</p>
+      <p><a href="tel:+18760000000">+1 (876) 000-0000</a><br><a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a></p>
+    </div>
+    <div>
+      <h2 class="foot-h">Hours</h2>
+      <dl class="foot-hours">
+        <div><dt>Front desk</dt><dd>Open 24 hours</dd></div>
+        <div><dt>The Bath House</dt><dd>8:00 am to 8:00 pm</dd></div>
+        <div><dt>The Cascade</dt><dd>6:00 pm to 10:30 pm</dd></div>
+      </dl>
+    </div>
+    <nav aria-label="Footer">
+      <h2 class="foot-h">The Haven</h2>
+      <ul>
+        <li><a href="#stays">Stays</a></li>
+        <li><a href="#offers">Holiday offers</a></li>
+        <li><a href="#bath-house">The Bath House</a></li>
+        <li><a href="#questions">Cancellation policy</a></li>
+      </ul>
+    </nav>
+  </div>
+  <p class="wrap copy">© 2026 Azure Haven. All rights reserved.</p>
+</footer>
+</body>
+</html>

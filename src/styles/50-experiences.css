@@ -1,0 +1,184 @@
+/* Experiences: three outings, each drawn as its shape in time.
+   Catamaran: the reef photo large, the boat drawn on an out-and-back course line.
+   Cooking class: a shoal band with a clock line, stops placed by their real hours (--at from the data).
+   Blue Hole & Falls: the falls drawing, a half day in two parts.
+   Scoped to [data-page="experiences"]; tokens only. */
+@layer pages {
+  [data-page="experiences"] {
+
+    /* ---- head: the hour label is not a clock time, so it is a span styled like the shared <time> */
+    & .page-head__hour-name { font-weight: 400; font-family: var(--serif); font-size: var(--step-1); margin-inline-end: 0.4em; }
+
+    /* ---- the list wrapper carries no inset of its own rhythm; each article sets its own */
+    & .experiences { margin-block: 0; }
+    & .experiences-head { margin-block-end: 0; }
+    & .experience { margin-block: 0; }
+    & .experience + .experience { margin-block-start: 0; border-block-start: 0; }
+    & .experience--blue-hole-and-falls { border-block-start: 0; }
+
+    & .experience__title { font-size: var(--step-4); font-weight: 300; }
+    & .experience__body > .experience__title { font-size: var(--step-4); }
+    & .experience__lede { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 26em; }
+    & .experience__body > * + * { margin-block-start: var(--s5); }
+    & .experience__body > .experience__facts { margin-block-start: var(--s6); }
+    & .experience__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 12rem)); gap: var(--s4) var(--s6); }
+
+    & .experience__shape { list-style: none; padding: 0; margin-inline: 0; }
+    & .experience__stage { margin: 0; }
+    & .experience__verb { display: block; font: 400 var(--step-2) / 1.2 var(--serif); }
+    & .experience__note { display: block; color: var(--fg-2); }
+
+    /* ---- 1. the sail: a course line from first light to breakfast, the boat at its start */
+    & .experience--sunrise-catamaran { padding-block: var(--section-y); }
+    @media (width < 56rem) {
+      & .experience--sunrise-catamaran { padding-block-start: 0; }
+      & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 4 / 5; max-block-size: 34rem; }
+    }
+    & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 4 / 5; --crop: 55% 50%; }
+    & .experience__course { margin-block-start: var(--s7); }
+    & .experience__boat { --spot: 6.5rem; color: var(--fg); margin-block-end: calc(var(--s2) * -1); }
+    & .experience__shape--sail {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--s4);
+      border-block-start: var(--hair) solid var(--rule-strong);
+    }
+    & .experience__shape--sail > .experience__stage { position: relative; padding-block-start: var(--s4); }
+    & .experience__shape--sail > .experience__stage::before {
+      content: "";
+      position: absolute;
+      inset-block-start: calc(var(--s2) * -1 - 0.5px);
+      inset-inline-start: 0;
+      inline-size: var(--s4);
+      block-size: var(--s4);
+      border: var(--hair) solid var(--rule-strong);
+      border-radius: 50%;
+      background: var(--bg);
+    }
+    & .experience__shape--sail > .experience__stage:nth-child(2)::before { background: var(--rule-strong); }
+    @media (width >= 56rem) {
+      & .experience--sunrise-catamaran {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        align-items: center;
+      }
+      & .experience--sunrise-catamaran { padding-block-start: var(--s8); }
+      & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 1; }
+    }
+
+    /* ---- 2. the class: a shoal band, the clock line full width, stops at their real hours */
+    & .experience--yard-cooking-class {
+      margin-inline: calc(var(--inset) * -1);
+      padding: var(--section-y) var(--inset);
+      background: var(--shoal-2);
+      border-block: var(--hair) solid var(--rule);
+    }
+    & .experience--yard-cooking-class .experience__intro > * + * { margin-block-start: var(--s4); }
+    & .experience__shape--day { margin-block-start: var(--s8); }
+    & .experience__at {
+      display: block;
+      font: 300 var(--step-5) / 1 var(--serif);
+      font-variant-numeric: lining-nums tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    & .experience--yard-cooking-class .experience__close { margin-block-start: var(--s7); }
+    & .experience--yard-cooking-class .experience__close > * + * { margin-block-start: var(--s5); }
+
+    /* phone: a vertical rule with the three times hanging from it */
+    & .experience__shape--day {
+      display: grid;
+      gap: var(--s6);
+      padding-inline-start: var(--s5);
+      border-inline-start: var(--hair) solid var(--rule-strong);
+    }
+    & .experience__shape--day > .experience__stage { position: relative; }
+    & .experience__shape--day > .experience__stage::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: calc(var(--s5) * -1 - var(--s2) - 0.5px);
+      inset-block-start: 1.6rem;
+      inline-size: var(--s4);
+      block-size: var(--s4);
+      border-radius: 50%;
+      border: var(--hair) solid var(--rule-strong);
+      background: var(--shoal-2);
+    }
+    & .experience__shape--day .experience__verb { margin-block-start: var(--s2); }
+
+    @media (width >= 56rem) {
+      & .experience--yard-cooking-class .experience__body {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        grid-template-areas: "intro close" "shape shape";
+        column-gap: clamp(2.5rem, 6vw, 6rem);
+        align-items: end;
+      }
+      & .experience--yard-cooking-class .experience__intro { grid-area: intro; }
+      & .experience--yard-cooking-class .experience__close { grid-area: close; margin-block-start: 0; justify-self: end; }
+      & .experience--yard-cooking-class .experience__shape--day { grid-area: shape; }
+
+      /* the clock line: a rule across the band; each stop sits at (hour - first) / (last - first) */
+      & .experience__shape--day {
+        position: relative;
+        display: block;
+        block-size: 12rem;
+        margin-block-start: var(--s9);
+        padding: 0;
+        border-inline-start: 0;
+        border-block-start: var(--hair) solid var(--rule-strong);
+      }
+      & .experience__shape--day > .experience__stage {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-start: calc(var(--at) * 100%);
+        translate: calc(var(--at) * -100%) 0;
+        padding-block-start: var(--s5);
+        text-align: start;
+        inline-size: max-content;
+        max-inline-size: 18rem;
+      }
+      & .experience__shape--day > .experience__stage:last-child { text-align: end; }
+      & .experience__shape--day > .experience__stage::before {
+        inset-block-start: calc(var(--s2) * -1 - 0.5px);
+        inset-inline-start: 0;
+      }
+      & .experience__shape--day > .experience__stage:last-child::before { inset-inline-start: auto; inset-inline-end: 0; }
+    }
+
+    /* ---- 3. the falls: drawing at right, a half day in two parts */
+    & .experience--blue-hole-and-falls { padding-block: var(--section-y); }
+    & .experience__media--art {
+      display: grid;
+      place-items: center;
+      aspect-ratio: auto;
+      overflow: visible;
+      margin-inline: 0;
+      padding-block: var(--s5);
+    }
+    & .experience__falls { --spot: 100%; max-inline-size: 22rem; color: var(--fg); }
+    & .experience__shape--half {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--s4);
+      border-block-start: var(--hair) solid var(--rule-strong);
+    }
+    & .experience__shape--half > .experience__stage { padding-block-start: var(--s4); }
+    & .experience__shape--half > .experience__stage + .experience__stage { padding-inline-start: var(--s4); border-inline-start: var(--hair) solid var(--rule); }
+    @media (width >= 56rem) {
+      & .experience--blue-hole-and-falls { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(2.5rem, 6vw, 6rem); align-items: center; }
+      & .experience--blue-hole-and-falls > .experience__media { grid-column: 2; grid-row: 1; }
+      & .experience--blue-hole-and-falls > .experience__body { grid-column: 1; grid-row: 1; }
+      & .experience__falls { max-inline-size: 26rem; }
+    }
+    @media (width < 56rem) {
+      & .experience__falls { max-inline-size: 14rem; }
+    }
+
+    /* ---- before you request */
+    & .experiences-practical { padding-block-start: var(--section-y); border-block-start: var(--hair) solid var(--rule); margin-block-start: 0; }
+    & .experiences-practical__list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+      gap: var(--s5) var(--s7);
+    }
+  }
+}

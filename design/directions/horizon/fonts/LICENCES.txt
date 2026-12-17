@@ -1,0 +1,10 @@
+Fonts in this folder are open-licence and self-hosted (latin subsets, variable).
+
+archivo-var.woff2          Archivo (variable: width 62-125, weight 100-900)
+                           Copyright 2017 The Archivo Project Authors (Omnibus-Type).
+                           SIL Open Font License 1.1  https://openfontlicense.org
+newsreader-var.woff2       Newsreader (variable: optical size 6-72, weight 200-800)
+newsreader-italic-var.woff2  Copyright 2020 The Newsreader Project Authors (Production Type).
+                           SIL Open Font License 1.1  https://openfontlicense.org
+
+Downloaded from the Google Fonts static mirror (fonts.gstatic.com), latin subset, unmodified.

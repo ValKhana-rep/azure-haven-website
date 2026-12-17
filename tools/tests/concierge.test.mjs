@@ -1,0 +1,147 @@
+// Wren (site/assets/js/concierge.js): query -> expected published answer. Run: node tools/tests/concierge.test.mjs
+import fs from 'node:fs'
+import vm from 'node:vm'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import path from 'node:path'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const root = path.resolve(here, '../..')
+// The root package.json is type:module, which would treat the classic script as ESM, so evaluate it as a classic script.
+const sandbox = { module: { exports: {} } }
+vm.runInNewContext(fs.readFileSync(path.join(root, 'site/assets/js/concierge.js'), 'utf8'), sandbox, { filename: 'concierge.js' })
+const AH = sandbox.module.exports
+const data = (await import(pathToFileURL(path.join(root, 'content/site-data.mjs')).href)).default
+const wren = AH.concierge.createEngine(data)
+
+// [query, expected entry id or 'none', note]
+const cases = [
+  // FAQ phrasings
+  ['What time is check-in?', 'check-in-and-check-out'],
+  ['what time is checkout', 'check-in-and-check-out'],
+  ['can I arrive early or leave late', 'check-in-and-check-out'],
+  ['Do you offer airport transfers?', 'airport-transfers'],
+  ['How do I get here from the airport?', 'airport-transfers'],
+  ['is there a shuttle from MoBay', 'airport-transfers'],
+  ['can someone pick me up from Montego Bay airport', 'airport-transfers'],
+  ['Is the spa open to day guests?', 'spa-day-guests'],
+  ['can I visit the bath house without staying at the hotel', 'spa-day-guests'],
+  ['Are kids welcome?', 'children'],
+  ['we are travelling with two small children, is that ok', 'children'],
+  ['What is the cancellation policy?', 'cancellation-policy'],
+  ['can I get a refund if I cancel', 'cancellation-policy'],
+  ['I cancelled my trip, what happens to the first night', 'cancellation-policy'],
+  ['Can I host a wedding?', 'events-and-weddings'],
+  ['do you do corporate retreats and conferences', 'events-and-weddings'],
+  ['Is there wifi?', 'wifi-and-work'],
+  ['is there fibre internet and somewhere to work on my laptop', 'wifi-and-work'],
+  ['what should I pack', 'what-to-pack'],
+  ['what do I wear to dinner', 'what-to-pack'],
+  // packages and spa
+  ["What's included in the holiday packages?", 'offers'],
+  ['how long is Twelve Days of Haven', 'twelve-days-of-haven'],
+  ['tell me about the new years eve package', 'new-year-on-the-terrace'],
+  ['what is the solstice wellness package', 'the-solstice-wellness-package'],
+  ['festive family escape price', 'festive-family-escape'],
+  ['how much is the bamboo deep tissue massage', 'bamboo-deep-tissue'],
+  ['sea moss body wrap', 'sea-moss-body-wrap'],
+  ['whats the couples massage', 'twilight-couples-massage'],
+  ['what treatments does the spa have', 'spa'],
+  ['sound bath at sunrise', 'sunrise-sound-bath'],
+  // stays
+  ['what rooms do you have', 'stay'],
+  ['how much is a room per night', 'stay'],
+  ['tell me about the Mango Walk villa', 'mango-walk-villa'],
+  ['whats the cheapest place for one person', 'driftwood-studio'],
+  ['Sea Grape Suite for a couple', 'sea-grape-suite'],
+  ['do you have a boardroom house for our team', 'blue-mahoe-house'],
+  // dining and experiences
+  ['where can I eat', 'dining'],
+  ['is there alcohol or a bar', 'dining'],
+  ['are you vegan friendly', 'dining'],
+  ['what time does The Cascade open', 'hours'],
+  ['what are the opening hours', 'hours'],
+  ['is the spa open at 9 pm', 'hours'],
+  ['lunch on the beach', 'firefly-beach-kitchen'],
+  ['sorrel and soursop juice', 'sorrel-and-sea-moss'],
+  ['what is there to do', 'experiences'],
+  ['sunrise catamaran trip', 'sunrise-catamaran'],
+  ['cooking class with chef Orville', 'yard-cooking-class'],
+  ['Blue Hole waterfall tour', 'blue-hole-and-falls'],
+  // contact, location, currency, booking, identity
+  ['what is your phone number', 'contact'],
+  ['how can I reach the front desk', 'contact'],
+  ['where is Azure Haven', 'location'],
+  ['is there a pool or beach', 'grounds'],
+  ['what currency are prices in', 'currency'],
+  ['are your prices in USD', 'currency'],
+  ['how do I reserve a room', 'reserve'],
+  ['are you a real person or a robot', 'identity'],
+  // spelling, typos
+  ['airpot tranfer', 'airport-transfers'],
+  ['cancelation polcy', 'cancellation-policy'],
+  ['weding venue', 'events-and-weddings'],
+  ['masage prices', 'spa'],
+  ['resturant', 'dining'],
+  ['colour of programme for the kids', 'children'],
+  // more real phrasings
+  ["what's the price of the spa", 'spa'],
+  ['do you have breakfast', 'offers'],
+  ['how many guests can the villa sleep', 'stay'],
+  ['tell me about the family villa', 'mango-walk-villa'],
+  ['early check in', 'check-in-and-check-out'],
+  ['hours of the front desk', 'hours'],
+  // honest no-answer: things the site does not publish
+  ['do you allow pets', 'none'],
+  ['is there a gym', 'none'],
+  ['do you have a casino or nightclub', 'none'],
+  ['what is the capital of France', 'none'],
+  ['asdfgh qwerty', 'none'],
+  ['can I pay with bitcoin', 'none'],
+  ['do you have wheelchair access', 'none'],
+  ['is there parking', 'none'],
+  ['can I bring my dog', 'none'],
+  ['is there air conditioning', 'none'],
+  ['honeymoon', 'none'],
+  ['do I need a visa', 'none'],
+  ['I need to change my booking and add a pet', 'none'],
+]
+
+let failed = 0
+for (const [q, want] of cases) {
+  const r = wren.search(q)
+  const got = r.type === 'answer' ? r.entry.id : r.type
+  const pass = want === 'none' ? r.type === 'none' : got === want
+  if (!pass) { failed++; console.log(`FAIL  "${q}"  expected ${want}  got ${got}${r.score ? ` (score ${r.score.toFixed(1)}, cov ${r.cov.toFixed(2)})` : ''}`) }
+}
+const total = cases.length
+
+// Structural and honesty checks
+const checks = []
+const check = (name, ok) => checks.push([name, !!ok])
+
+check('at least 40 query cases', total >= 40)
+check('small talk is not an answer', wren.search('hello').type === 'hello' && wren.search('thank you').type === 'thanks')
+check('empty and too-long input are handled', wren.search('   ').type === 'empty' && wren.search('x'.repeat(501)).type === 'toolong')
+const none = wren.noAnswer()
+const noneText = none.lines.join(' ') + none.links.map((l) => l.href).join(' ')
+check('no-answer gives the front desk phone and email', noneText.includes(data.contact.phone) && noneText.includes(data.contact.email))
+check('no-answer offers tel: and mailto: links', none.links.some((l) => l.href.startsWith('tel:')) && none.links.some((l) => l.href.startsWith('mailto:')))
+check('identity answer says it is not a person and not an AI', /not a person/.test(wren.byId.identity.lines.join(' ')) && /not an AI/.test(wren.byId.identity.lines.join(' ')))
+const all = wren.entries.map((e) => e.lines.join(' ')).join('\n')
+check('no bare "$" price and no USD amount anywhere', !/(^|[^J])\$\d/.test(all) && !/US\$|USD \d/.test(all))
+check('every price is written J$', (all.match(/J\$[\d,]+/g) || []).length > 20)
+check('no "concierge" and no "12 spa rituals"', !/concierge/i.test(all) && !/12 (spa )?rituals/i.test(all))
+check('cancellation stated in full', /seven days before arrival/.test(wren.byId['cancellation-policy'].lines.join(' ')) && /first night is retained/.test(wren.byId['cancellation-policy'].lines.join(' ')))
+check('Twelve Days of Haven shows its three nights', /3 nights/.test(wren.byId['twelve-days-of-haven'].title))
+check('"1 guests" never appears', !/\b1 guests\b/.test(all))
+check('Firefly and Sorrel hours are said to be unpublished', /No hours are published/.test(wren.byId.hours.lines.join(' ')))
+check('every answer has an attribution question and a link', wren.entries.every((e) => e.question && e.links.length))
+check('every bookable item links to reserve.html?item=<id>', ['stays', 'packages', 'treatments', 'outlets', 'experiences'].every((k) => data[k].every((i) => wren.byId[i.id].links.some((l) => l.href === `reserve.html?item=${i.id}`))))
+check('every FAQ answer links to faq.html#<id>', data.faq.items.every((f) => wren.byId[f.id].links.some((l) => l.href === `faq.html#${f.id}`)))
+check('every related id resolves', wren.entries.every((e) => e.related.every((id) => wren.byId[id])))
+check('suggested questions each find an answer', wren.suggested.every((q) => wren.search(q).type === 'answer'))
+check('first three suggested questions are the published ones', wren.search(wren.suggested[0]).entry.id === 'offers' && wren.search(wren.suggested[1]).entry.id === 'airport-transfers' && wren.search(wren.suggested[2]).entry.id === 'spa-day-guests')
+
+for (const [name, ok] of checks) if (!ok) { failed++; console.log('FAIL  ' + name) }
+console.log(`${total + checks.length - failed}/${total + checks.length} passed (${total} query cases, ${checks.length} checks)`)
+process.exit(failed ? 1 : 0)

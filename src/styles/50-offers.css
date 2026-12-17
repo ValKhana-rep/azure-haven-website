@@ -1,0 +1,184 @@
+/* Holiday offers (DESIGN.md section 8: golden afternoon band; photo-09 lead; compare table first, then
+   packages as alternating media splits with the badge and nights beside the name). Scoped to the page. */
+@layer pages {
+  /* ---------------------------------------------------------------- the head: title left, the lodge at dusk right */
+  [data-page="offers"] .offers__intro { row-gap: 0; }
+  [data-page="offers"] .offers__lead {
+    margin-block-end: 0;
+    aspect-ratio: auto;
+    overflow: visible;
+  }
+  [data-page="offers"] .offers__lead > img { --crop: 50% 64%; display: block; }
+  [data-page="offers"] .offers__lead-caption {
+    margin-block-start: var(--s3);
+    font-size: var(--step--2);
+    color: var(--fg-2);
+  }
+  @media (width < 60rem) {
+    [data-page="offers"] .offers__lead-caption { padding-inline: var(--gutter); }
+  }
+  @media (width >= 60rem) {
+    [data-page="offers"] .offers__intro { align-items: end; }
+    [data-page="offers"] .offers__text { padding-block-end: var(--s2); }
+    [data-page="offers"] .offers__lead { margin-block-end: calc(clamp(2.5rem, 1.5rem + 3vw, 4.5rem) * -1 - 1px); }
+    [data-page="offers"] .offers__lead > img { aspect-ratio: 5 / 6; }
+    [data-page="offers"] .offers__lead-caption {
+      position: absolute;
+      margin: 0;
+      padding-block: var(--s3);
+    }
+  }
+  [data-page="offers"] .offers__lead-caption a { text-decoration-color: var(--rule); }
+
+  /* ---------------------------------------------------------------- nights: a crescent per night, the number beside it */
+  [data-page="offers"] .nights {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    font: 500 var(--step--1) / 1.3 var(--sans);
+    color: var(--fg-2);
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  [data-page="offers"] .nights__moons { flex: none; fill: currentColor; block-size: 1rem; inline-size: auto; }
+
+  /* ---------------------------------------------------------------- the rate card */
+  /* the head is a split, so the shared rule would hang a second hairline under its own border: not here */
+  [data-page="offers"] .offers__intro + .offers__compare { padding-block-start: 0; border-block-start: 0; margin-block-start: var(--section-y); }
+  [data-page="offers"] .offers__compare > .offers__heading { font-size: var(--step-3); }
+  [data-page="offers"] .offers__table tbody th { inline-size: 34%; }
+  [data-page="offers"] .offers__row-link { display: block; text-decoration: none; }
+  [data-page="offers"] .offers__row__name {
+    display: block;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+    text-decoration-color: var(--rule);
+  }
+  [data-page="offers"] .offers__row-link:hover .offers__row__name { text-decoration-color: var(--accent); }
+  [data-page="offers"] .offers__row__nights { margin-block-start: var(--s2); }
+  [data-page="offers"] .offers__table tbody th .offers__badge { margin-block-start: var(--s3); }
+  [data-page="offers"] .offers__table td[data-label="For"] { white-space: nowrap; }
+  [data-page="offers"] .offers__includes {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-inline-size: 24em;
+  }
+  [data-page="offers"] .offers__includes li { margin: 0; }
+  [data-page="offers"] .offers__includes li + li { margin-block-start: var(--s2); }
+  @container (width < 40rem) { [data-page="offers"] .offers__includes li + li { margin-block-start: var(--s1); } }
+  [data-page="offers"] .offers__table td.offers__price data {
+    display: block;
+    font: 300 var(--step-3) / 1 var(--serif);
+    letter-spacing: -0.015em;
+  }
+  [data-page="offers"] .offers__basis {
+    display: block;
+    margin-block-start: var(--s2);
+    font-size: var(--step--1);
+    color: var(--fg-2);
+  }
+  /* phones: the rate card becomes a short index (name, nights, badge, rate); who it is for and what is in it
+     are given in full by each package below, so they are not repeated here */
+  @container (width < 40rem) {
+    [data-page="offers"] .offers__table tbody tr { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+    [data-page="offers"] .offers__table tbody th { inline-size: auto; grid-column: 1; font-size: var(--step-1); }
+    [data-page="offers"] .offers__table td:is([data-label="For"], [data-label="What is in it"]) { display: none; }
+    [data-page="offers"] .offers__table td.offers__price { grid-column: 2; grid-row: 1; text-align: end; }
+    [data-page="offers"] .offers__table td.offers__price::before { display: block; }
+    [data-page="offers"] .offers__table td.offers__price data { font-size: var(--step-2); }
+    [data-page="offers"] .offers__basis { margin-block-start: var(--s1); }
+  }
+
+  /* ---------------------------------------------------------------- each package in full */
+  [data-page="offers"] .offers__details { margin-block-start: calc(var(--section-y) * 1.25); }
+  [data-page="offers"] .package { scroll-margin-block-start: calc(var(--header-h, 4.5rem) + var(--s5)); }
+  [data-page="offers"] .package__title {
+    font-size: var(--step-3);
+    font-weight: 300;
+    text-wrap: balance;
+  }
+  [data-page="offers"] .package__name { display: block; }
+  [data-page="offers"] .package__nights { margin-block-start: var(--s3); }
+  [data-page="offers"] .package__body > .package__badge { margin-block-start: var(--s4); }
+  [data-page="offers"] .package__description {
+    font: 300 var(--step-1) / 1.5 var(--serif);
+    max-inline-size: 28em;
+  }
+  [data-page="offers"] .package__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-page="offers"] .package__facts dd { font-size: var(--step-0); }
+  [data-page="offers"] .package__deal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s4) var(--s6);
+    padding-block-start: var(--s5);
+    border-block-start: var(--hair) solid var(--rule-strong);
+  }
+  [data-page="offers"] .package__price { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s2); }
+  [data-page="offers"] .package__from { font-size: var(--step--1); color: var(--fg-2); }
+  [data-page="offers"] .package__amount { font: 300 var(--step-3) / 1 var(--serif); }
+  [data-page="offers"] .package__deal > .package__action { margin: 0; }
+
+  /* photographs: generous, cropped to the subject */
+  [data-page="offers"] .package__figure { margin-block: 0; }
+  [data-page="offers"] .package--new-year-on-the-terrace .package__figure > img { --crop: 50% 58%; }
+  [data-page="offers"] .package--the-solstice-wellness-package .package__figure > img { --crop: 50% 50%; }
+  @media (width >= 56rem) {
+    [data-page="offers"] .package__figure { aspect-ratio: 5 / 4; }
+  }
+
+  /* Twelve Days of Haven: no photograph suits it, so the engraved cocoa pod and coffee beans sit on a
+     shallow-water plate inside the chart's double neatline. */
+  [data-page="offers"] .package__figure--drawing {
+    display: grid;
+    place-items: center;
+    background: var(--tint) var(--art-contours) no-repeat center bottom / 100% 26%;
+    border: var(--neatline);
+    color: var(--fg);
+  }
+  [data-page="offers"] .package__figure--drawing > .spot { --spot: min(54%, 20rem); margin-block-end: 12%; }
+  @media (width < 56rem) {
+    [data-page="offers"] .package__figure--drawing { margin-inline: 0; aspect-ratio: 4 / 3; }
+  }
+
+  /* Festive Family Escape: its photograph is the page's lead, so here it is type-led, set on the
+     golden band of the page's hour, full width, so it reads as the season's centrepiece, not a fourth card. */
+  [data-page="offers"] .package--lead {
+    margin-inline: calc(var(--inset) * -1);
+    padding: var(--s9) var(--inset);
+    background: var(--hour-low);
+    border-block: var(--hair) solid var(--rule-strong);
+  }
+  [data-page="offers"] .package--lead .package__title { font-size: var(--step-4); }
+  [data-page="offers"] .package--lead .package__description { font-size: var(--step-2); max-inline-size: 22em; }
+  @media (width >= 56rem) {
+    [data-page="offers"] .package--lead .package__body {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-items: start;
+    }
+    [data-page="offers"] .package--lead .package__body > * { grid-column: 2; margin-block-start: 0; }
+    [data-page="offers"] .package--lead .package__body > .package__title { grid-column: 1; grid-row: 1 / span 2; }
+    [data-page="offers"] .package--lead .package__body > .package__badge { grid-column: 1; grid-row: 3; align-self: start; margin-block-start: var(--s5); }
+    [data-page="offers"] .package--lead .package__body > .package__facts { margin-block-start: var(--s6); }
+    [data-page="offers"] .package--lead .package__body > .package__deal { margin-block-start: var(--s5); }
+  }
+
+  /* ---------------------------------------------------------------- terms: the quiet last word */
+  [data-page="offers"] .offers__terms > .offers__heading { font-size: var(--step-3); }
+  [data-page="offers"] .offers__terms-text { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 30em; }
+  @media (width >= 60rem) {
+    [data-page="offers"] .offers__terms {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+    }
+    [data-page="offers"] .offers__terms > * { grid-column: 2; margin-block-start: 0; }
+    [data-page="offers"] .offers__terms > .offers__heading { grid-column: 1; grid-row: 1 / span 2; }
+    [data-page="offers"] .offers__terms > p + p { margin-block-start: var(--s3); }
+  }
+}

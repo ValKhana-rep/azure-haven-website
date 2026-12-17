@@ -1,0 +1,163 @@
+/* Azure Haven: tokens. Design record: DESIGN.md (the chart and the arc of the day).
+   Layer order is declared once, here. Page files (50-<page>.css) write inside @layer pages. */
+@layer tokens, base, components, chrome, pages, utilities;
+
+/* Fonts: Spectral (Production Type) and Hanken Grotesk, SIL Open Font License 1.1.
+   Files and licence texts in site/assets/fonts/. */
+@font-face { font-family: "Spectral"; src: url("../fonts/Spectral-300.woff2") format("woff2"); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: "Spectral"; src: url("../fonts/Spectral-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Spectral"; src: url("../fonts/Spectral-300i.woff2") format("woff2"); font-weight: 300; font-style: italic; font-display: swap; }
+@font-face { font-family: "Spectral"; src: url("../fonts/Spectral-400i.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Hanken Grotesk"; src: url("../fonts/HankenGrotesk-var.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+
+@layer tokens {
+  :root {
+    /* ---- tier 1: the chart's inks ---- */
+    --paper: #FAFBF9;        /* deep water on a chart: white */
+    --shoal: #D5E8EE;        /* shallows tint */
+    --shoal-2: #E7F1F3;      /* faint shallows, hover and notices */
+    --land: #EFE6CC;         /* land buff: chart art only, never a page background */
+    --sea-blue: #003F5C;     /* Azure Haven deep sea blue: all text */
+    --sea-blue-2: #3D6275;   /* secondary text on paper and shoal only */
+    --contour: #7FA3B3;      /* hairlines and contours, decorative (2.6:1, never text) */
+    --magenta: #A2245E;      /* chart magenta: the course line, the one action */
+    --magenta-deep: #8A1C4F;
+    --night: #042B3D;
+    --night-ink: #E9F1F2;
+    --night-ink-2: #9FBCC6;
+    --night-magenta: #E58BB4;
+    --night-rule: #2E5A70;
+    --error: #B3261E;
+    --ok: #1F6B4A;
+    --white: #FFFFFF;
+
+    /* ---- the day (grafted from the Horizon study): eight tones, sky high/low and sea high/low.
+       The day chart (40-chart.css) reads these by tone name; page-heads read the --sky-* aliases. ---- */
+    --day-dawn-sky-hi: #E3CFD2;      --day-dawn-sky-lo: #F8DCC0;      --day-dawn-sea-hi: #B4D4D0;      --day-dawn-sea-lo: #9CC2C3;
+    --day-morning-sky-hi: #CFE1EA;   --day-morning-sky-lo: #F1EFE4;   --day-morning-sea-hi: #A8D2D1;   --day-morning-sea-lo: #90C0C4;
+    --day-late-sky-hi: #BCD9E8;      --day-late-sky-lo: #E9F2F3;      --day-late-sea-hi: #98CDD2;      --day-late-sea-lo: #80B8C1;
+    --day-noon-sky-hi: #B5D6E9;      --day-noon-sky-lo: #E6F1F4;      --day-noon-sea-hi: #8FC9D0;      --day-noon-sea-lo: #79B3BF;
+    --day-afternoon-sky-hi: #C9DCE4; --day-afternoon-sky-lo: #F1ECDF; --day-afternoon-sea-hi: #9FCACB; --day-afternoon-sea-lo: #86B4B9;
+    --day-evening-sky-hi: #D9C3BD;   --day-evening-sky-lo: #F3C9A0;   --day-evening-sea-hi: #A9C0C1;   --day-evening-sea-lo: #91AEB5;
+    --day-dusk-sky-hi: #1F2B47;      --day-dusk-sky-lo: #4A4660;      --day-dusk-sea-hi: #1C3550;      --day-dusk-sea-lo: #10263B;
+    --day-night-sky-hi: #07121E;     --day-night-sky-lo: #0F2133;     --day-night-sea-hi: #0B2131;     --day-night-sea-lo: #06141F;
+    --sky-first-light-top: var(--day-dawn-sky-hi);    --sky-first-light-low: var(--day-dawn-sky-lo);
+    --sky-morning-top: var(--day-morning-sky-hi);     --sky-morning-low: var(--day-morning-sky-lo);
+    --sky-noon-top: var(--day-late-sky-hi);           --sky-noon-low: var(--day-late-sky-lo);
+    --sky-afternoon-top: var(--day-afternoon-sky-hi); --sky-afternoon-low: var(--day-afternoon-sky-lo);
+    --sky-golden-top: var(--day-evening-sky-hi);      --sky-golden-low: var(--day-evening-sky-lo);
+    --sky-dusk-top: var(--day-dusk-sky-hi);           --sky-dusk-low: var(--day-dusk-sky-lo);
+    --sky-night-top: var(--day-night-sky-hi);         --sky-night-low: var(--day-night-sky-lo);
+    /* The whole day as one horizon strip (left = first light, right = night). */
+    --day-strip: linear-gradient(to right in oklab,
+      var(--sky-first-light-low) 0%, var(--sky-first-light-top) 8%, var(--sky-morning-top) 20%,
+      var(--sky-noon-top) 38%, var(--sky-afternoon-top) 55%, var(--sky-golden-low) 68%,
+      var(--sky-golden-top) 74%, var(--sky-dusk-low) 82%, var(--sky-dusk-top) 90%, var(--sky-night-top) 100%);
+
+    /* ---- short names used by the chart art (40-chart.css) and the prototype ---- */
+    --ink: var(--sea-blue); --ink-2: var(--sea-blue-2); --line: var(--contour);
+    --night-2: var(--night-ink-2); --night-mag: var(--night-magenta); --max: var(--page-max);
+
+    /* ---- tier 2: roles (re-mapped by the night tone below) ---- */
+    --bg: var(--paper);
+    --fg: var(--sea-blue);
+    --fg-2: var(--sea-blue-2);
+    --accent: var(--magenta);
+    --accent-hover: var(--magenta-deep);
+    --on-accent: var(--white);
+    --rule: var(--contour);
+    --rule-strong: var(--sea-blue);
+    --field-bg: var(--white);
+    --field-border: var(--sea-blue-2);
+    --tint: var(--shoal-2);
+    --focus: var(--magenta);
+
+    /* ---- type ---- */
+    --serif: "Spectral", Georgia, "Times New Roman", serif;
+    --sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --step--2: 0.875rem;   /* the floor: no text on the site is smaller than 14px */
+    --step--1: 0.9375rem;
+    --step-0: 1.0625rem;
+    --step-1: clamp(1.1875rem, 1.1rem + 0.35vw, 1.375rem);
+    --step-2: clamp(1.375rem, 1.2rem + 0.7vw, 1.75rem);
+    --step-3: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+    --step-4: clamp(2.25rem, 1.6rem + 2.6vw, 3.75rem);
+    --step-5: clamp(2.75rem, 1.7rem + 4.4vw, 5.5rem);
+    --leading: 1.6;
+    --leading-serif: 1.5;
+    --measure: 33em;
+
+    /* ---- space ---- */
+    --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem; --s5: 1.5rem;
+    --s6: 2rem; --s7: 3rem; --s8: 4rem; --s9: 6rem; --s10: 9rem;
+    --gutter: clamp(1.25rem, 4.2vw, 4rem);
+    --page-max: 82.5rem;
+    --inset: max(var(--gutter), (100% - var(--page-max)) / 2);
+    --section-y: clamp(3.5rem, 2rem + 4.5vw, 6.5rem);
+    --header-h: 4.5rem;
+    --wren-w: 6.5rem;        /* the Ask Wren launcher, fixed into the header's last slot */
+    --wren-gap: var(--s5);
+
+    /* ---- shape, line, motion ---- */
+    --hair: 1px;
+    --neatline: 3px double var(--rule-strong);  /* the chart border: two rules */
+    --radius-pill: 999px;
+    --radius-field: 2px;
+    --ease-out: cubic-bezier(.22, .8, .24, 1);
+    --quick: 150ms;
+    --z-header: 20; --z-menu: 25; --z-bar: 30; --z-wren: 40;
+
+    /* ---- the arc of the day. Drawn only where it carries a labelled hour (.page-head__hour, DESIGN.md).
+       x: 0 first light .. 1 night; y = 4x(1-x) ---- */
+    --hour-x: .37; --hour-y: .93;
+    --hour-top: var(--sky-noon-top); --hour-low: var(--sky-noon-low);
+    --art-arc: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M0 38 Q50 -36 100 38' fill='none' stroke='%23003F5C' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M0 38.5 H100' stroke='%237FA3B3' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+    --art-arc-night: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M0 38 Q50 -36 100 38' fill='none' stroke='%23E9F1F2' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M0 38.5 H100' stroke='%232E5A70' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+    /* Depth contours of the reef shelf: decorative, no soundings, no numbers. */
+    --art-contours: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 320' preserveAspectRatio='xMidYMax slice'%3E%3Cg fill='none' stroke='%237FA3B3' stroke-width='1'%3E%3Cpath d='M0 300 C180 250 300 310 470 262 S760 190 930 236 1120 280 1200 236'/%3E%3Cpath d='M0 268 C170 214 320 282 480 230 S770 150 940 204 1120 246 1200 198'/%3E%3Cpath d='M0 236 C160 180 330 250 500 196 S780 112 950 170 1130 210 1200 160'/%3E%3Cpath d='M0 200 C150 150 340 214 520 160 S790 74 960 134 1140 172 1200 120'/%3E%3Cpath d='M0 160 C140 118 360 176 540 122 S800 38 970 96 1150 132 1200 80' opacity='.7'/%3E%3Cpath d='M0 116 C130 84 380 136 560 82 S810 4 980 58 1160 92 1200 40' opacity='.5'/%3E%3C/g%3E%3C/svg%3E");
+    --art-contours-night: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 320' preserveAspectRatio='xMidYMax slice'%3E%3Cg fill='none' stroke='%232E5A70' stroke-width='1'%3E%3Cpath d='M0 300 C180 250 300 310 470 262 S760 190 930 236 1120 280 1200 236'/%3E%3Cpath d='M0 268 C170 214 320 282 480 230 S770 150 940 204 1120 246 1200 198'/%3E%3Cpath d='M0 236 C160 180 330 250 500 196 S780 112 950 170 1130 210 1200 160'/%3E%3Cpath d='M0 200 C150 150 340 214 520 160 S790 74 960 134 1140 172 1200 120'/%3E%3Cpath d='M0 160 C140 118 360 176 540 122 S800 38 970 96 1150 132 1200 80' opacity='.7'/%3E%3Cpath d='M0 116 C130 84 380 136 560 82 S810 4 980 58 1160 92 1200 40' opacity='.5'/%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  @media (width < 40rem) {
+    :root { --header-h: 4rem; --wren-gap: var(--s2); }
+  }
+
+  /* ---- each page lives at one hour of the day (DESIGN.md, "Per-page assignments") ---- */
+  [data-page="index"]       { --hour-x: .04; --hour-y: .15; --hour-top: var(--sky-first-light-top); --hour-low: var(--sky-first-light-low); }
+  [data-page="experiences"] { --hour-x: .04; --hour-y: .15; --hour-top: var(--sky-first-light-top); --hour-low: var(--sky-first-light-low); }
+  [data-page="spa"]         { --hour-x: .14; --hour-y: .48; --hour-top: var(--sky-morning-top);     --hour-low: var(--sky-morning-low); }
+  [data-page="faq"]         { --hour-x: .31; --hour-y: .86; --hour-top: var(--sky-morning-top);     --hour-low: var(--sky-noon-low); }
+  [data-page="policies"]    { --hour-x: .37; --hour-y: .93; --hour-top: var(--sky-noon-top);        --hour-low: var(--sky-noon-low); }
+  [data-page="haven"]       { --hour-x: .43; --hour-y: .98; --hour-top: var(--sky-noon-top);        --hour-low: var(--sky-noon-low); }
+  [data-page="stay"]        { --hour-x: .54; --hour-y: .99; --hour-top: var(--sky-afternoon-top);   --hour-low: var(--sky-afternoon-low); }
+  [data-page="reserve"]     { --hour-x: .54; --hour-y: .99; --hour-top: var(--sky-afternoon-top);   --hour-low: var(--sky-afternoon-low); }
+  [data-page="offers"]      { --hour-x: .64; --hour-y: .92; --hour-top: var(--sky-golden-top);      --hour-low: var(--sky-afternoon-low); }
+  [data-page="dining"]      { --hour-x: .71; --hour-y: .82; --hour-top: var(--sky-golden-top);      --hour-low: var(--sky-golden-low); }
+  [data-page="contact"]     { --hour-x: .96; --hour-y: .15; --hour-top: var(--sky-night-top);       --hour-low: var(--sky-dusk-top); }
+  [data-page="404"]         { --hour-x: .93; --hour-y: .26; --hour-top: var(--sky-night-top);       --hour-low: var(--sky-dusk-top); }
+  [data-page="my-stays"]    { --hour-x: .54; --hour-y: .99; --hour-top: var(--shoal-2);             --hour-low: var(--paper); }
+
+  /* ---- night tone: one switch re-maps every role. Used by the footer, night page-heads and
+     any page block that opts in (pages add their block to this list in their own file via
+     the same custom properties, or use data-tone="night" in markup). ---- */
+  :where(.site-footer, [data-tone="night"],
+         [data-page="contact"] .page-head, [data-page="404"] .page-head) {
+    --bg: var(--night);
+    --fg: var(--night-ink);
+    --fg-2: var(--night-ink-2);
+    --accent: var(--night-magenta);
+    --accent-hover: #F2B3D0;
+    --on-accent: var(--night);
+    --rule: var(--night-rule);
+    --rule-strong: var(--night-ink-2);
+    --field-bg: #06344A;
+    --field-border: var(--night-ink-2);
+    --tint: #0A3850;
+    --focus: var(--night-magenta);
+    --art-arc: var(--art-arc-night);
+    --art-contours: var(--art-contours-night);
+    color-scheme: dark;
+    background-color: var(--bg);
+    color: var(--fg);
+  }
+}

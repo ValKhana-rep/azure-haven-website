@@ -1,0 +1,120 @@
+/* Azure Haven: base. Elements, type, links, focus, page rhythm. No component looks here. */
+@layer base {
+  :where(*, *::before, *::after) { box-sizing: border-box; }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-block-start: calc(var(--header-h) + var(--s4));
+    background: var(--paper);
+    color-scheme: light;
+    hanging-punctuation: first last;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html:focus-within { scroll-behavior: smooth; }
+  }
+  html[data-scroll-locked] { overflow: hidden; }
+
+  body {
+    margin: 0;
+    min-block-size: 100svh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--fg);
+    font: 400 var(--step-0) / var(--leading) var(--sans);
+    font-variant-numeric: lining-nums proportional-nums;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    /* room for the phone Reserve bar (chrome.js sets its height, 0 when hidden) */
+    padding-block-end: var(--reserve-bar-h, 0px);
+  }
+
+  [hidden] { display: none !important; }
+
+  /* ---- type ---- */
+  :where(h1, h2, h3, h4) {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 300;
+    line-height: 1.08;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+    color: inherit;
+  }
+  :where(h1) { font-size: var(--step-5); letter-spacing: -0.024em; line-height: 1.02; }
+  :where(h2) { font-size: var(--step-4); letter-spacing: -0.02em; }
+  :where(h3) { font-size: var(--step-2); font-weight: 400; line-height: 1.18; }
+  :where(h4) { font-size: var(--step-1); font-weight: 400; line-height: 1.25; }
+  :where(p, ul, ol, dl, figure, blockquote, address, fieldset, table) { margin: 0; }
+  :where(p, li, dd) { text-wrap: pretty; }
+  :where(p) { max-inline-size: var(--measure); }
+  :where(ul, ol) { padding-inline-start: 1.25em; }
+  :where(li + li) { margin-block-start: var(--s2); }
+  :where(address) { font-style: normal; }
+  :where(strong, b) { font-weight: 600; }
+  :where(em, i) { font-style: italic; }
+  :where(small) { font-size: var(--step--1); }
+  :where(data, time) { font-variant-numeric: lining-nums tabular-nums; }
+  :where(hr) { border: 0; border-block-start: var(--hair) solid var(--rule); margin-block: var(--s6); }
+  ::selection { background: var(--shoal); color: var(--sea-blue); }
+
+  /* ---- media ---- */
+  :where(img, svg, video) { display: block; max-inline-size: 100%; block-size: auto; }
+  :where(figure) { margin: 0; }
+  :where(figure, [class$="__media"]) > img {
+    inline-size: 100%;
+    background: var(--shoal);
+  }
+
+  /* ---- links ---- */
+  :where(a) {
+    color: inherit;
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+    transition: text-decoration-color var(--quick) ease, color var(--quick) ease;
+  }
+  :where(a):hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  :where(a[href^="tel:"], a[href^="mailto:"]) { white-space: nowrap; }
+
+  /* ---- focus: one ring everywhere, magenta, offset so it never sits on the text ---- */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+  :where(main):focus { outline: none; }
+  :where([tabindex="-1"]):focus:not(:focus-visible) { outline: none; }
+
+  /* ---- form element basics (component look in 20-components) ---- */
+  :where(button, input, select, textarea) { font: inherit; color: inherit; letter-spacing: inherit; }
+  :where(button) { cursor: pointer; }
+  :where(fieldset) { border: 0; padding: 0; min-inline-size: 0; }
+  :where(legend) { padding: 0; }
+  :where(textarea) { resize: vertical; }
+
+  /* ---- page shell and rhythm ----
+     Sections are direct children of <main> and carry no wrapper, so the inline inset lives on them.
+     Plain sections are spaced with margins (they collapse, so two neighbours share one gap);
+     banded sections (a background of their own) use padding instead. */
+  :where(.site-main) { flex: 1 0 auto; display: block; }
+  :where(.site-main) > * {
+    padding-inline: var(--inset);
+    margin-block: var(--section-y);
+    container-type: inline-size;
+  }
+  :where(.site-main) > :first-child { margin-block-start: 0; }
+  :where(.site-main) > :last-child { margin-block-end: var(--section-y); }
+
+  /* section heading rhythm: heading, then a short intro, then content */
+  :where(.site-main section, .site-main article, .site-main header) > :where(h2) + :where(p) { margin-block-start: var(--s4); }
+  :where(.site-main section) > :where(h2) { max-inline-size: 22ch; }
+  :where(.site-main section) > :where(h2, p) + :where(table, ul, ol, dl, div, figure, form, nav) { margin-block-start: var(--s6); }
+  :where(.site-main section) > :where(table, ul, ol, dl, div, figure, form) + :where(p) { margin-block-start: var(--s5); }
+  :where(.site-main section) > :where(p) + :where(p) { margin-block-start: var(--s3); }
+  :where(.site-main :is(section, article, div)) > :where(*) + :where(h3) { margin-block-start: var(--s6); }
+  :where(.site-main :is(section, article, div)) > :where(h3) + :where(*) { margin-block-start: var(--s2); }
+  :where(.site-main :is(section, article, div)) > :where(p, ul, ol, dl, table, div, form) + :where(p, ul, ol, dl, div, form, table) { margin-block-start: var(--s4); }
+}

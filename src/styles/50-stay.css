@@ -1,0 +1,189 @@
+/* 50-stay.css: Rooms and suites (owner: stay page designer). Scoped to [data-page="stay"].
+   Afternoon page. One comparison that reads in five seconds (size drawn as a scale bar), then four
+   stays, each with its own composition:
+     Driftwood   tall crop on the left, a narrow column of text bottom-aligned on the right (the quiet one)
+     Sea Grape   the widest photograph on the page, edge to edge, text in two columns beneath
+     Mango Walk  a warm band at the page's own hour; the photograph runs off the right edge
+     Blue Mahoe  a deep sea-blue panel; facts given typographic weight; the boardroom set in tight
+   No hex, no new sizes: tokens only. */
+@layer pages {
+
+  /* ------------------------------------------------------------ page-head: the sea grape drawing */
+  [data-page="stay"] .stay-head__aside {
+    --spot: 100%;
+    display: grid;
+    place-items: center;
+    color: var(--fg);
+  }
+  [data-page="stay"] .stay-head__aside > svg { max-block-size: 20rem; }
+  @media (width < 60rem) {
+    [data-page="stay"] .stay-head__aside { justify-items: start; margin-block-start: var(--s5); }
+    [data-page="stay"] .stay-head__aside > svg { inline-size: 6rem; }
+  }
+
+  /* ------------------------------------------------------------ comparison */
+  /* size is drawn to one scale (2px a square metre), so the four bars read as a chart down the column */
+  [data-page="stay"] .stay-compare__size .scalebar { gap: var(--s2); }
+  [data-page="stay"] .stay-compare__size .scalebar__bar { inline-size: calc(var(--m) * 2px); block-size: 0.625rem; }
+  [data-page="stay"] .stay-compare__table td[data-label="Per night"] { font: 400 var(--step-2) / 1.2 var(--serif); }
+  [data-page="stay"] .stay-compare__table td[data-label="Best for"] { color: var(--fg-2); }
+  @container (width >= 40rem) {
+    [data-page="stay"] .stay-compare__table tbody th { font-size: var(--step-2); }
+    [data-page="stay"] .stay-compare__table tbody :is(th, td) { padding-block: var(--s5); vertical-align: middle; }
+    [data-page="stay"] .stay-compare__size { inline-size: 36%; }
+  }
+  /* phone: name and price on one line, who and how many under it, the size bar across the row */
+  @container (width < 40rem) {
+    [data-page="stay"] .stay-compare__table tbody tr { grid-template-columns: minmax(0, 1fr) auto; gap: var(--s3) var(--s4); padding-block: var(--s4); }
+    [data-page="stay"] .stay-compare__table tbody th { grid-column: 1; grid-row: 1; align-self: end; }
+    [data-page="stay"] .stay-compare__table td[data-label="Per night"] { grid-column: 2; grid-row: 1; text-align: end; }
+    [data-page="stay"] .stay-compare__table td[data-label="Size"] { grid-column: 1 / -1; }
+    [data-page="stay"] .stay-compare__size .scalebar__bar { inline-size: calc(var(--m) * 1.5px); }
+  }
+  [data-page="stay"] .stay-compare__note { max-inline-size: 34em; color: var(--fg-2); }
+
+  /* ------------------------------------------------------------ the four stays: shared frame */
+  [data-page="stay"] .stay-list { padding-inline: 0; }
+  [data-page="stay"] .stay-list > .stay {
+    padding-inline: var(--inset);
+    margin: 0;
+    padding-block: 0;
+    border: 0;
+  }
+  [data-page="stay"] .stay-list > .stay + .stay { margin-block-start: var(--section-y); }
+  [data-page="stay"] .stay__media { margin: 0; overflow: hidden; }
+  [data-page="stay"] .stay__img { inline-size: 100%; block-size: 100%; object-fit: cover; object-position: var(--crop, 50% 50%); }
+  [data-page="stay"] .stay__body > * + * { margin-block-start: var(--s5); }
+  [data-page="stay"] .stay__intro > * + * { margin-block-start: var(--s3); }
+  [data-page="stay"] .stay__detail > * + * { margin-block-start: var(--s4); }
+  [data-page="stay"] .stay__detail > .stay__action { margin-block-start: var(--s6); }
+  [data-page="stay"] .stay__for { font: 500 var(--step--1) / 1.35 var(--sans); color: var(--fg-2); }
+  [data-page="stay"] .stay__name { font-size: var(--step-3); font-weight: 300; }
+  [data-page="stay"] .stay__description { max-inline-size: 32em; }
+  [data-page="stay"] .stay__facts { grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; gap: 0 var(--s6); }
+  [data-page="stay"] .stay__fact--price dd { font-size: var(--step-2); }
+  [data-page="stay"] .stay__unit { font: 400 var(--step--1) / 1.3 var(--sans); color: var(--fg-2); white-space: nowrap; }
+  [data-page="stay"] .stay__note a { white-space: normal; overflow-wrap: anywhere; }
+  [data-page="stay"] .stay__fact--size .scalebar { gap: var(--s2); }
+  [data-page="stay"] .stay__subhead { font: 500 var(--step--1) / 1.35 var(--sans); color: var(--fg-2); }
+  [data-page="stay"] .stay__subhead + .stay__amenities { margin-block-start: var(--s2); }
+  [data-page="stay"] .stay__amenities { list-style: none; padding: 0; font: 300 var(--step-1) / 1.45 var(--serif); }
+  [data-page="stay"] .stay__amenities li { display: inline; }
+  [data-page="stay"] .stay__amenities li:not(:last-child)::after { content: ","; margin-inline-end: 0.4em; }
+  [data-page="stay"] .stay__note { font-size: var(--step--1); max-inline-size: 36em; color: var(--fg-2); }
+
+  @media (width < 60rem) {
+    [data-page="stay"] .stay-list > .stay { display: block; }
+    [data-page="stay"] .stay__media { margin-inline: calc(var(--gutter) * -1); aspect-ratio: 3 / 2; }
+    [data-page="stay"] .stay--driftwood-studio > .stay__media { aspect-ratio: 4 / 5; max-block-size: 36rem; }
+    [data-page="stay"] .stay__body { margin-block-start: var(--s6); }
+    [data-page="stay"] .stay__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    [data-page="stay"] .stay__fact--price { grid-column: 1 / -1; }
+    [data-page="stay"] .stay__action .button { inline-size: 100%; }
+  }
+
+  @media (width >= 60rem) {
+    [data-page="stay"] .stay-list > .stay {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: clamp(1.5rem, 2.5vw, 2.5rem);
+      align-items: stretch;
+    }
+
+    /* Driftwood: tall photograph, narrow text column, bottom-aligned. */
+    [data-page="stay"] .stay--driftwood-studio > .stay__media { grid-column: 1 / span 6; grid-row: 1; align-self: center; min-inline-size: 0; aspect-ratio: 4 / 5; --crop: 50% 55%; }
+    [data-page="stay"] .stay--driftwood-studio > .stay__body { grid-column: 8 / -1; grid-row: 1; align-self: center; }
+    [data-page="stay"] .stay--driftwood-studio .stay__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    [data-page="stay"] .stay--driftwood-studio .stay__fact--price { grid-column: 1 / -1; }
+
+    /* Sea Grape: edge to edge, then two columns. */
+    [data-page="stay"] .stay-list > .stay--sea-grape-suite { padding-inline: 0; display: block; }
+    [data-page="stay"] .stay--sea-grape-suite > .stay__media { aspect-ratio: 21 / 9; max-block-size: 44rem; inline-size: 100%; --crop: 50% 60%; }
+    [data-page="stay"] .stay--sea-grape-suite > .stay__body {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-items: start;
+      padding-inline: var(--inset);
+      margin-block-start: var(--s7);
+    }
+    [data-page="stay"] .stay--sea-grape-suite > .stay__body > * + * { margin-block-start: 0; }
+    [data-page="stay"] .stay--sea-grape-suite .stay__name { font-size: var(--step-4); }
+    [data-page="stay"] .stay--sea-grape-suite .stay__description { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 28em; }
+
+    /* Mango Walk: a warm band at the page's hour; the photograph runs off the right edge. */
+    [data-page="stay"] .stay-list > .stay--mango-walk-villa {
+      padding-inline-end: 0;
+      background: var(--hour-low);
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+    }
+    [data-page="stay"] .stay--mango-walk-villa > .stay__media { grid-column: 2; grid-row: 1; aspect-ratio: auto; min-inline-size: 0; min-block-size: 36rem; --crop: 50% 50%; }
+    [data-page="stay"] .stay--mango-walk-villa > .stay__body { grid-column: 1; grid-row: 1; align-self: center; padding-block: var(--s8); }
+    [data-page="stay"] .stay--mango-walk-villa .stay__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    [data-page="stay"] .stay--mango-walk-villa .stay__fact--price { grid-column: 1 / -1; }
+
+    /* Blue Mahoe: a deep sea-blue panel; the boardroom set in tight. */
+    [data-page="stay"] .stay--blue-mahoe-house > .stay__media { grid-column: 8 / -1; grid-row: 1; align-self: start; min-inline-size: 0; aspect-ratio: 1; }
+    [data-page="stay"] .stay--blue-mahoe-house > .stay__body { grid-column: 1 / span 7; grid-row: 1; }
+  }
+
+  /* Blue Mahoe panel colours at every width: the night roles on the brand's own sea blue. */
+  [data-page="stay"] .stay-list > .stay--blue-mahoe-house {
+    --bg: var(--sea-blue);
+    --fg: var(--night-ink);
+    --fg-2: var(--night-ink-2);
+    --accent: var(--night-magenta);
+    --accent-hover: var(--night-ink);
+    --on-accent: var(--night);
+    --rule: var(--night-rule);
+    --rule-strong: var(--night-ink-2);
+    --focus: var(--night-magenta);
+    --ink: var(--night-ink);
+    --paper: var(--sea-blue);
+    color-scheme: dark;
+    background: var(--bg);
+    color: var(--fg);
+    padding-block: var(--s8);
+  }
+  [data-page="stay"] .stay--blue-mahoe-house a:not(.button) { color: var(--fg); }
+  [data-page="stay"] .stay--blue-mahoe-house .stay__name { font-size: var(--step-4); }
+  [data-page="stay"] .stay--blue-mahoe-house .stay__facts dd { font-size: var(--step-2); }
+  [data-page="stay"] .stay--blue-mahoe-house .stay__fact--price dd { font-size: var(--step-3); }
+  @media (width < 60rem) {
+    [data-page="stay"] .stay-list > .stay--blue-mahoe-house { padding-block: 0 var(--s8); }
+    [data-page="stay"] .stay--blue-mahoe-house > .stay__media { aspect-ratio: 1; margin-block-start: 0; }
+  }
+  @media (width >= 60rem) {
+    [data-page="stay"] .stay-list > .stay--blue-mahoe-house {
+      margin-inline: var(--inset);
+      padding-inline: clamp(2rem, 4vw, 4.5rem);
+      padding-block: clamp(2.5rem, 4vw, 4.5rem);
+    }
+  }
+
+  /* ------------------------------------------------------------ arrival: a plain list on a light band */
+  [data-page="stay"] .stay-arrival {
+    background: var(--tint);
+    padding-block: var(--section-y);
+    margin-block-end: 0;
+  }
+  [data-page="stay"] .stay-arrival__times { max-inline-size: 52rem; }
+  /* wide: the three times stand as a column on the left, the notes read on the right */
+  @media (width >= 60rem) {
+    [data-page="stay"] .stay-arrival {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      grid-auto-flow: row dense;
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-content: start;
+    }
+    [data-page="stay"] .stay-arrival > * { grid-column: 2; }
+    [data-page="stay"] .stay-arrival > .stay-arrival__title { grid-column: 1; grid-row: 1; }
+    [data-page="stay"] .stay-arrival > .stay-arrival__times { grid-column: 1; grid-row: 2 / span 6; align-self: start; grid-template-columns: minmax(0, 1fr); }
+    [data-page="stay"] .stay-arrival > .stay-arrival__note:first-of-type { grid-row: 1; align-self: end; margin-block-start: 0; }
+  }
+  [data-page="stay"] .stay-arrival__note { max-inline-size: 30em; }
+  [data-page="stay"] .stay-close { margin-block-start: var(--section-y); }
+  [data-page="stay"] .stay-close__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s6); }
+}

@@ -1,0 +1,128 @@
+/* Dining: three kitchens across the day. Sorrel & Sea Moss in morning light, Firefly on the bright sand
+   at noon, The Cascade in a night band. Each band abuts the next so the page itself turns from morning
+   to evening. Scoped to [data-page="dining"]; tokens only. */
+@layer pages {
+  [data-page="dining"] {
+
+    /* ---- head: title and promise left, the sorrel drawing right */
+    & .dining-intro__art { display: grid; place-items: center; }
+    & .dining-intro__art > svg { --spot: 100%; max-inline-size: 19rem; max-block-size: 19rem; color: var(--fg); }
+    @media (width < 60rem) {
+      & .dining-intro__art { display: none; }
+    }
+
+    /* ---- the glance: heading and note left, table right on wide screens */
+    & .dining-glance { margin-block-end: var(--section-y); }
+    & .dining-glance__head > .price-note { margin-block-start: var(--s4); max-inline-size: 24em; }
+    @media (width >= 64rem) {
+      & .dining-glance__head { display: flex; justify-content: space-between; align-items: end; gap: var(--s6); }
+      & .dining-glance__head > .price-note { margin-block-start: 0; text-align: end; }
+    }
+    & .dining-glance__table td { font-variant-numeric: tabular-nums; }
+    & .dining-glance__table { inline-size: 100%; }
+    & .dining-glance__table th a { color: inherit; text-decoration-thickness: var(--hair); text-underline-offset: 0.2em; }
+
+    /* ---- the three kitchens: abutting bands, each with its own light */
+    & .outlet {
+      margin-block: 0;
+      padding-block: var(--section-y);
+      border-block-start: 0;
+      background: var(--outlet-bg, var(--bg));
+      color: var(--fg);
+    }
+    & .outlet + .outlet { margin-block-start: 0; padding-block-start: var(--section-y); border-block-start: 0; }
+    & .outlet[data-mood="morning"] { --outlet-bg: var(--sky-morning-low); }
+    & .outlet[data-mood="noon"] { --outlet-bg: var(--shoal-2); }
+    & .outlet[data-mood="night"] { --outlet-bg: var(--night); }
+    & .outlet + .dining-close { margin-block-start: 0; }
+
+    & .outlet__media { margin: 0; overflow: hidden; }
+    & .outlet__media > img { inline-size: 100%; block-size: 100%; object-fit: cover; object-position: var(--crop, 50% 50%); }
+
+    & .outlet__body > * + * { margin-block-start: var(--s4); }
+    & .outlet__when {
+      font: 400 var(--step-1) / 1.3 var(--serif);
+      color: var(--fg-2);
+    }
+    & .outlet__hours { font-variant-numeric: tabular-nums; }
+    & .outlet__body > .outlet__title { margin-block-start: var(--s2); font-size: var(--step-4); font-weight: 300; }
+    & .outlet__description { max-inline-size: 32em; }
+    & .outlet__body > .outlet__facts { margin-block-start: var(--s6); }
+    & .outlet__facts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+      gap: var(--s4) var(--s6);
+    }
+    & .outlet__body > .outlet__action { margin-block-start: var(--s6); }
+
+    & .outlet__quote { margin: 0; }
+    & .outlet__quote .quote__text p { font-size: var(--step-3); }
+
+    /* phones and tablets: photo edge to edge, then text, then the quote */
+    & .outlet { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
+    & .outlet > .outlet__media { margin-inline: calc(var(--gutter) * -1); aspect-ratio: 4 / 3; }
+    & .outlet--firefly-beach-kitchen > .outlet__media { aspect-ratio: 3 / 2; }
+    @media (width < 56rem) {
+      & .outlet { padding-block-start: 0; }
+      & .outlet + .outlet { padding-block-start: 0; }
+    }
+    & .outlet__quote { padding-block-start: var(--s5); border-block-start: var(--hair) solid var(--rule-strong); }
+
+    @media (width >= 56rem) {
+      & .outlet > .outlet__media { margin-inline: 0; }
+
+      /* morning: a square verandah table at left, the text and Denise's word at right */
+      & .outlet--sorrel-and-sea-moss {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        grid-template-areas: "media body" "media quote";
+        grid-template-rows: auto 1fr;
+        column-gap: clamp(2.5rem, 6vw, 6rem);
+        row-gap: var(--s7);
+        align-items: start;
+      }
+      & .outlet--sorrel-and-sea-moss > .outlet__media { grid-area: media; grid-row: 1 / span 2; aspect-ratio: 1; align-self: start; }
+      & .outlet--sorrel-and-sea-moss > .outlet__body { grid-area: body; grid-column: 2; }
+      & .outlet--sorrel-and-sea-moss > .outlet__quote { grid-area: quote; grid-column: 2; align-self: end; }
+
+      /* noon: the beach runs the full width, text and Jonas's word share the row below */
+      & .outlet--firefly-beach-kitchen {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        grid-template-areas: "media media" "body quote";
+        column-gap: clamp(2.5rem, 6vw, 6rem);
+        row-gap: var(--s7);
+        align-items: end;
+      }
+      & .outlet--firefly-beach-kitchen > .outlet__media { grid-area: media; grid-column: 1 / -1; aspect-ratio: 21 / 9; --crop: 63% 75%; }
+      & .outlet--firefly-beach-kitchen > .outlet__body { grid-area: body; grid-column: 1; }
+      & .outlet--firefly-beach-kitchen > .outlet__quote { grid-area: quote; grid-column: 2; }
+
+      /* evening: the plate large at right in the dark, text and Marisol's word at left */
+      & .outlet--the-cascade {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        grid-template-areas: "body media" "quote media";
+        grid-template-rows: auto 1fr;
+        column-gap: clamp(2.5rem, 6vw, 6rem);
+        row-gap: var(--s7);
+        align-items: start;
+      }
+      & .outlet--the-cascade > .outlet__media { grid-area: media; grid-column: 2; grid-row: 1 / span 2; align-self: center; aspect-ratio: 5 / 4; }
+      & .outlet--the-cascade > .outlet__body { grid-area: body; grid-column: 1; }
+      & .outlet--the-cascade > .outlet__quote { grid-area: quote; grid-column: 1; align-self: end; }
+    }
+    & .outlet--the-cascade > .outlet__media { --crop: 22% 26%; }
+
+    /* ---- close: back on paper, one line to the desk */
+    & .dining-close {
+      padding-block: var(--section-y);
+      margin-block: 0;
+      display: grid;
+      justify-items: center;
+      gap: var(--s4);
+      text-align: center;
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .dining-close > h2 { max-inline-size: 20ch; font-size: var(--step-3); font-weight: 300; }
+    & .dining-close > * + * { margin-block-start: 0; }
+    & .dining-close__help { font: 300 var(--step-1) / 1.5 var(--serif); }
+  }
+}

@@ -1,0 +1,66 @@
+import { html, esc, price, href, reserveHref } from '../lib/helpers.mjs'
+
+export default {
+  slug: 'my-stays',
+  title: 'My stays',
+  description: 'The reservation requests saved in this browser. View, print or withdraw them.',
+  scripts: ['booking-core.js', 'my-stays.js'],
+  body: (data) => html`
+<section class="my-stays" id="my-stays" aria-labelledby="my-stays-title" data-state="loading">
+  <header class="my-stays__head">
+    <h1 id="my-stays-title">My stays</h1>
+    <p class="my-stays__lede">Requests you make on this site are kept in this browser only. There is no account, and nothing has been sent to the hotel. To have the front desk act on a request, call ${data.contact.phone} or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>.</p>
+    <p class="my-stays__currency">${data.policies.currency.notice}</p>
+  </header>
+
+  <noscript>
+    <p class="my-stays__notice">This page needs JavaScript to read the requests saved in this browser. Without it, you can still <a href="${href('reserve')}">make a request</a>, or call ${data.contact.phone}.</p>
+  </noscript>
+
+  <div class="my-stays__unavailable" data-role="unavailable" hidden>
+    <h2 class="my-stays__subhead" id="my-stays-unavailable-title">This browser cannot save requests</h2>
+    <p>Storage is switched off here, which happens in some private windows and with some privacy settings. Requests cannot be kept or listed on this page.</p>
+    <p>Call ${data.contact.phone} or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>, or <a href="${href('contact')}">find the front desk's details</a>.</p>
+  </div>
+
+  <div class="my-stays__empty" data-role="empty" hidden>
+    <h2 class="my-stays__subhead" id="my-stays-empty-title">No requests saved in this browser</h2>
+    <p>When you request a stay, package, treatment, table or experience, it is listed here. Start with whichever is closest to what you have in mind.</p>
+    <ul class="my-stays__routes">
+      <li><a href="${href('offers')}">Holiday packages</a></li>
+      <li><a href="${href('stay')}">Suites and villas</a></li>
+      <li><a href="${href('spa')}">Spa treatments</a></li>
+      <li><a href="${href('dining')}">Dining</a></li>
+      <li><a href="${href('experiences')}">Experiences</a></li>
+    </ul>
+    <p><a class="my-stays__cta" href="${reserveHref()}">Request a reservation</a></p>
+  </div>
+
+  <div class="my-stays__lists" data-role="lists" hidden>
+    <section class="my-stays__group" data-group="upcoming" aria-labelledby="my-stays-upcoming-title" hidden>
+      <h2 class="my-stays__subhead" id="my-stays-upcoming-title">Upcoming</h2>
+      <ol class="my-stays__list" data-role="list-upcoming"></ol>
+    </section>
+    <section class="my-stays__group" data-group="past" aria-labelledby="my-stays-past-title" hidden>
+      <h2 class="my-stays__subhead" id="my-stays-past-title">Past</h2>
+      <ol class="my-stays__list" data-role="list-past"></ol>
+    </section>
+    <p class="my-stays__footnote">Cancellation: ${data.policies.cancellation}</p>
+  </div>
+
+  <p class="my-stays__status" role="status" aria-live="polite" data-role="status"></p>
+
+  <dialog class="my-stays__dialog" data-role="withdraw-dialog" aria-labelledby="my-stays-dialog-title">
+    <form method="dialog" class="my-stays__dialog-form">
+      <h2 id="my-stays-dialog-title">Withdraw this request?</h2>
+      <p data-role="dialog-what"></p>
+      <p data-role="dialog-policy" hidden></p>
+      <p>It stays listed here, marked as withdrawn. This does not cancel anything with the Haven: if you emailed or phoned the front desk about it, contact them to cancel.</p>
+      <div class="my-stays__dialog-actions">
+        <button value="keep" autofocus>Keep it</button>
+        <button value="withdraw" data-testid="confirm-withdraw">Withdraw</button>
+      </div>
+    </form>
+  </dialog>
+</section>`,
+}

@@ -1,0 +1,283 @@
+/* 40-chart.css: the chart art and the day (owner: illustrator / interaction designer).
+   Markup comes from src/lib/chart.mjs; behaviour from site/assets/js/day.js.
+   Colours come only from tokens in 00-tokens.css:
+     --paper --shoal --shoal-2 --land --ink --ink-2 --line --magenta --night --night-ink --night-2 --night-mag
+     --day-<tone>-sky-hi --day-<tone>-sky-lo --day-<tone>-sea-hi --day-<tone>-sea-lo
+       for tone = dawn morning late noon afternoon evening dusk night
+   Fonts: --serif, --sans. Spacing and sizes are local. */
+
+/* Registered so the sky and sea crossfade between hours. Top level: @property cannot sit inside a layer block. */
+@property --day-sky-hi { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --day-sky-lo { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --day-sea-hi { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --day-sea-lo { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --day-wash { syntax: "<color>"; inherits: true; initial-value: transparent; }
+
+@layer components {
+
+/* ============================================================ chart (shared by hero card and route map) */
+.chart { display: block; width: 100%; height: auto; overflow: hidden; }
+.chart__land { fill: var(--land); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
+.chart__land--small { stroke-width: 1.2; }
+.chart__depth { fill: none; stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart__depth--2 { opacity: .8; }
+.chart__depth--3 { opacity: .6; }
+.chart__depth--4 { opacity: .45; stroke-dasharray: 2 4; }
+.chart__road { fill: none; stroke: var(--magenta); stroke-width: 2.6; stroke-dasharray: 7 6; stroke-linecap: round; }
+.chart__town { fill: var(--ink); stroke: var(--land); stroke-width: 2; }
+.chart__haven { fill: var(--ink); stroke: var(--land); stroke-width: 2; }
+.chart__flare { fill: var(--magenta); }
+.chart__label {
+  font-family: var(--sans); font-weight: 500; fill: var(--ink);
+  paint-order: stroke; stroke: var(--land); stroke-width: 5px; stroke-linejoin: round;
+}
+.chart__label--key { font-weight: 700; }
+.chart__label--route { fill: var(--magenta); font-weight: 600; }
+.chart__water {
+  font-family: var(--serif); font-style: italic; font-weight: 300; letter-spacing: .12em; fill: var(--ink-2);
+  paint-order: stroke; stroke: var(--paper); stroke-width: 5px; stroke-linejoin: round;
+}
+
+/* ============================================================ compass */
+.compass { display: block; width: 96px; height: auto; overflow: visible; }
+.compass__body, .compass svg { fill: none; stroke: var(--ink); stroke-width: 1; }
+.compass__inner { stroke-dasharray: 1 3; }
+.compass__north { fill: var(--ink); }
+.compass__n { fill: var(--ink); stroke: none; font-family: var(--serif); font-weight: 400; }
+.chart .compass__body * { vector-effect: non-scaling-stroke; }
+
+/* ============================================================ contour field */
+.contour-field { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.contour-field path { fill: none; stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; opacity: .34; }
+.contour-field--shoal path { opacity: .6; }
+.contour-field--night path { stroke: var(--night-2); opacity: .34; }
+
+/* ============================================================ hero */
+.coast-hero {
+  position: relative; isolation: isolate;
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  min-height: clamp(640px, 100svh, 1040px);
+}
+.coast-hero__contours { right: auto; width: 42%; z-index: -1; }
+.coast-hero__text {
+  align-self: center;
+  padding: clamp(96px, 14vh, 160px) clamp(24px, 4vw, 64px) clamp(260px, 30vh, 340px) max(var(--gutter, clamp(20px, 4.2vw, 64px)), calc((100vw - var(--max, 1320px)) / 2));
+}
+.coast-hero__photo { position: relative; margin: 0; min-height: 100%; overflow: hidden; }
+.coast-hero__img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 42%; }
+/* the chart's neatline, drawn on the photograph */
+.coast-hero__photo::after {
+  content: ""; position: absolute; inset: clamp(12px, 1.6vw, 22px);
+  border: 1px solid color-mix(in srgb, var(--paper) 78%, transparent); pointer-events: none;
+}
+.coast-hero__chart {
+  position: absolute; z-index: 2; margin: 0;
+  left: calc(41.667% + clamp(28px, 2.6vw, 44px)); bottom: clamp(36px, 5vh, 60px);
+  width: clamp(320px, 29vw, 440px);
+  background: var(--paper); border: 1px solid var(--ink); outline: 1px solid var(--ink); outline-offset: 3px;
+  padding: 10px 10px 14px;
+}
+.coast-hero__map { background: var(--paper); }
+.coast-hero__caption { font: 400 .875rem/1.45 var(--sans); color: var(--ink-2); padding: 10px 4px 0; border-top: 1px solid var(--line); margin-top: 8px; }
+
+@media (max-width: 860px) {
+  .coast-hero { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .coast-hero__contours { width: 100%; height: 60%; }
+  .coast-hero__text { padding: clamp(96px, 22vw, 128px) var(--gutter, 20px) 32px; }
+  .coast-hero__photo { min-height: 0; aspect-ratio: 4 / 5; max-height: 82svh; }
+  .coast-hero__chart {
+    position: relative; left: auto; bottom: auto; width: auto;
+    margin: -72px var(--gutter, 20px) 8px;
+  }
+}
+
+/* ============================================================ scale bar (room size) */
+.scalebar { display: inline-flex; flex-direction: column; gap: 6px; white-space: nowrap; }
+.scalebar__value { font-variant-numeric: lining-nums; }
+.scalebar__bar { display: block; height: 7px; width: calc(var(--m) * 1.25px); max-width: 100%; overflow: visible; }
+.scalebar__block--a { fill: var(--ink); }
+.scalebar__block--b { fill: var(--paper); }
+.scalebar__frame { fill: none; stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+@media (max-width: 720px) { .scalebar__bar { width: calc(var(--m) * .85px); } }
+
+/* ============================================================ duration mark (treatment length) */
+.duration { display: inline-flex; align-items: center; gap: 12px; font-size: .875rem; white-space: nowrap; }
+.duration__rule { display: block; flex: none; width: calc(var(--min) * 2.2px); max-width: 55vw; height: 12px; overflow: visible; }
+.duration__line { stroke: var(--magenta); stroke-width: 1.5; fill: none; vector-effect: non-scaling-stroke; }
+.duration__ticks { stroke: currentColor; stroke-width: 1; fill: none; vector-effect: non-scaling-stroke; }
+.duration__value { font-variant-numeric: lining-nums; }
+
+/* ============================================================ spot drawings */
+.spot {
+  display: block; width: var(--spot, 112px); height: auto; overflow: visible;
+  fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round;
+}
+.spot ellipse, .spot circle { fill: none; }
+.spot .spot__solid { fill: color-mix(in srgb, currentColor 9%, transparent); }
+.spot .spot__hatch { stroke-width: .9; }
+
+/* ============================================================ route map */
+.routemap { margin: 0; }
+.routemap__plate { position: relative; border: 1px solid var(--ink); outline: 1px solid var(--ink); outline-offset: 3px; background: var(--paper); }
+.routemap__locator {
+  position: absolute; right: 12px; bottom: 12px; width: 30%; height: auto;
+  background: var(--paper); border: 1px solid var(--ink); padding: 4px;
+}
+.routemap__frame { fill: none; stroke: var(--magenta); stroke-width: 2; }
+.routemap__caption { margin-top: 14px; font-size: .9375rem; line-height: 1.5; color: var(--ink-2); max-width: 60ch; }
+
+/* ============================================================ the day */
+
+.daychart {
+  --day-ink: var(--ink); --day-ink-2: var(--ink-2); --day-accent: var(--magenta); --day-rule: var(--line);
+  --day-field: max(var(--gutter, clamp(20px, 4.2vw, 64px)), calc((100% - var(--max, 1320px)) / 2));
+  color: var(--day-ink);
+}
+.daychart[data-tone="dawn"]      { --day-sky-hi: var(--day-dawn-sky-hi);      --day-sky-lo: var(--day-dawn-sky-lo);      --day-sea-hi: var(--day-dawn-sea-hi);      --day-sea-lo: var(--day-dawn-sea-lo);      --day-wash: color-mix(in oklab, var(--day-dawn-sea-lo) 24%, var(--paper)); }
+.daychart[data-tone="morning"]   { --day-sky-hi: var(--day-morning-sky-hi);   --day-sky-lo: var(--day-morning-sky-lo);   --day-sea-hi: var(--day-morning-sea-hi);   --day-sea-lo: var(--day-morning-sea-lo);   --day-wash: color-mix(in oklab, var(--day-morning-sea-lo) 24%, var(--paper)); }
+.daychart[data-tone="late"]      { --day-sky-hi: var(--day-late-sky-hi);      --day-sky-lo: var(--day-late-sky-lo);      --day-sea-hi: var(--day-late-sea-hi);      --day-sea-lo: var(--day-late-sea-lo);      --day-wash: color-mix(in oklab, var(--day-late-sea-lo) 24%, var(--paper)); }
+.daychart[data-tone="noon"]      { --day-sky-hi: var(--day-noon-sky-hi);      --day-sky-lo: var(--day-noon-sky-lo);      --day-sea-hi: var(--day-noon-sea-hi);      --day-sea-lo: var(--day-noon-sea-lo);      --day-wash: color-mix(in oklab, var(--day-noon-sea-lo) 24%, var(--paper)); }
+.daychart[data-tone="afternoon"] { --day-sky-hi: var(--day-afternoon-sky-hi); --day-sky-lo: var(--day-afternoon-sky-lo); --day-sea-hi: var(--day-afternoon-sea-hi); --day-sea-lo: var(--day-afternoon-sea-lo); --day-wash: color-mix(in oklab, var(--day-afternoon-sea-lo) 24%, var(--paper)); }
+.daychart[data-tone="evening"]   { --day-sky-hi: var(--day-evening-sky-hi);   --day-sky-lo: var(--day-evening-sky-lo);   --day-sea-hi: var(--day-evening-sea-hi);   --day-sea-lo: var(--day-evening-sea-lo);   --day-wash: color-mix(in oklab, var(--day-evening-sea-lo) 24%, var(--paper)); }
+.daychart[data-tone="dusk"]      { --day-sky-hi: var(--day-dusk-sky-hi);      --day-sky-lo: var(--day-dusk-sky-lo);      --day-sea-hi: var(--day-dusk-sea-hi);      --day-sea-lo: var(--day-dusk-sea-lo);      --day-wash: var(--day-dusk-sea-lo); }
+.daychart[data-tone="night"]     { --day-sky-hi: var(--day-night-sky-hi);     --day-sky-lo: var(--day-night-sky-lo);     --day-sea-hi: var(--day-night-sea-hi);     --day-sea-lo: var(--day-night-sea-lo);     --day-wash: var(--day-night-sea-lo); }
+.daychart[data-tone="dusk"], .daychart[data-tone="night"] {
+  --day-ink: var(--night-ink); --day-ink-2: var(--night-2); --day-accent: var(--night-mag); --day-rule: var(--night-2);
+}
+
+/* ---------- JS off (and before day.js runs): the whole day as an ordered timetable ---------- */
+.daychart__list { list-style: none; margin: 0 auto; padding: 0 var(--day-field); max-width: none; }
+.daychart__hour {
+  display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 4fr); gap: 16px 40px;
+  padding: 28px 0; border-top: 1px solid var(--day-rule);
+}
+.daychart__hour:last-child { border-bottom: 1px solid var(--day-rule); }
+.daychart__photo { grid-column: 3; grid-row: 1; margin: 0; aspect-ratio: 3 / 2; overflow: hidden; background: var(--shoal); }
+.daychart__img { width: 100%; height: 100%; object-fit: cover; }
+.daychart__text { grid-column: 1 / 3; grid-row: 1; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 5fr); column-gap: 40px; align-content: start; }
+.daychart__heading { display: contents; font-weight: 400; }
+.daychart__time { grid-column: 1; grid-row: 1 / span 3; font: 300 clamp(2rem, 3.4vw, 3rem)/1 var(--serif); letter-spacing: -.02em; font-variant-numeric: lining-nums; }
+.daychart__title { grid-column: 2; font: 400 clamp(1.375rem, 2vw, 1.75rem)/1.15 var(--serif); margin-bottom: 8px; }
+.daychart__line { grid-column: 2; margin: 0; max-width: 42ch; color: var(--day-ink-2); }
+.daychart__link { grid-column: 2; justify-self: start; margin-top: 14px; color: var(--day-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; min-height: 24px; display: inline-flex; align-items: center; }
+.daychart__link:hover { text-decoration-color: var(--day-accent); }
+.daychart__hour:not(:has(.daychart__title)) .daychart__line { grid-row: 1; }
+.daychart__key { margin: 0; }
+
+@media (max-width: 760px) {
+  .daychart__hour { grid-template-columns: minmax(0, 1fr); }
+  .daychart__text { grid-column: 1; grid-template-columns: minmax(0, 1fr); }
+  .daychart__time { grid-row: auto; margin-bottom: 8px; }
+  .daychart__title, .daychart__line, .daychart__link { grid-column: 1; }
+  .daychart__photo { grid-column: 1; grid-row: 2; }
+}
+
+/* ---------- JS on: the curve, the tabs and one hour at a time ---------- */
+.daychart[data-enhanced] {
+  background: var(--day-wash);
+  transition: --day-sky-hi 1.2s ease, --day-sky-lo 1.2s ease, --day-sea-hi 1.2s ease, --day-sea-lo 1.2s ease, --day-wash 1.2s ease, color .4s ease;
+}
+.daychart__plate { position: relative; height: clamp(260px, 26vw, 400px); overflow: hidden; }
+.daychart__plate[hidden] { display: none; }
+.daychart__sky { position: absolute; inset: 0 0 37.5% 0; background: linear-gradient(var(--day-sky-hi), var(--day-sky-lo)); }
+.daychart__sea { position: absolute; inset: 62.5% 0 0 0; background: linear-gradient(var(--day-sea-hi), var(--day-sea-lo) 70%, var(--day-wash)); }
+.daychart__art, .daychart__marks, .daychart__now { position: absolute; top: 0; bottom: 0; left: var(--day-field); right: var(--day-field); }
+.daychart__art { width: calc(100% - 2 * var(--day-field)); height: 100%; overflow: visible; }
+.daychart__glow { fill: color-mix(in srgb, var(--day-sky-lo) 55%, transparent); }
+.daychart__horizon { stroke: var(--day-ink); stroke-width: 1; vector-effect: non-scaling-stroke; fill: none; }
+.daychart__ticks { stroke: var(--day-ink); stroke-width: 1; vector-effect: non-scaling-stroke; fill: none; }
+.daychart__curve { fill: none; stroke: var(--day-ink); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.daychart__under { fill: none; stroke: var(--day-ink); stroke-width: 1.2; stroke-dasharray: 2 5; vector-effect: non-scaling-stroke; opacity: .75; }
+
+.daychart__mark {
+  position: absolute; left: var(--x); top: var(--y); width: 32px; height: 32px; margin: -16px 0 0 -16px;
+  display: grid; place-items: center; cursor: pointer;
+}
+.daychart__mark::before {
+  content: ""; width: 11px; height: 11px; border-radius: 50%;
+  background: var(--day-sky-lo); border: 1.5px solid var(--day-ink); transition: transform .2s ease;
+}
+.daychart__mark:hover::before { transform: scale(1.3); }
+.daychart__mark[data-state="on"]::before { background: var(--day-ink); }
+/* the chart light: the same flare that marks the Haven on the hero chart */
+.daychart__light {
+  position: absolute; left: var(--x); top: var(--y); width: 0; height: 0; pointer-events: none;
+  transition: left .55s cubic-bezier(.3, .7, .2, 1), top .55s cubic-bezier(.3, .7, .2, 1);
+}
+.daychart__light svg { position: absolute; left: -14px; top: -40px; width: 28px; height: 40px; overflow: visible; }
+.daychart__light path { fill: var(--day-accent); }
+.daychart__light::after { content: ""; position: absolute; left: 0; top: 10px; height: 100vh; border-left: 1px solid var(--day-ink); opacity: .35; }
+
+.daychart__now { pointer-events: none; }
+.daychart__now[hidden] { display: none; }
+.daychart__now::before { content: ""; position: absolute; left: var(--x); top: 0; bottom: 30px; border-left: 1px dashed var(--day-ink-2); }
+.daychart__now-label {
+  position: absolute; left: var(--x); bottom: 10px; transform: translateX(-50%); white-space: nowrap;
+  font: 500 .8125rem/1 var(--sans); color: var(--day-ink); letter-spacing: .01em;
+}
+.daychart__now[data-edge="end"] .daychart__now-label { transform: translateX(-100%); }
+
+.daychart__tabs { position: relative; height: 56px; margin: 0 var(--day-field); border-top: 1px solid var(--day-ink); }
+.daychart__tab {
+  position: absolute; left: var(--x); top: 0; transform: translateX(-50%);
+  min-height: 44px; min-width: 44px; padding: 10px 10px 0; border: 0; background: transparent; cursor: pointer;
+  font: 400 .9375rem/1.2 var(--sans); color: var(--day-ink-2); white-space: nowrap;
+}
+.daychart__tab::before { content: ""; position: absolute; left: 50%; top: -1px; width: 1px; height: 8px; background: var(--day-ink); }
+.daychart__tab:hover { color: var(--day-ink); text-decoration: underline; text-underline-offset: 4px; }
+.daychart__tab[aria-selected="true"] { color: var(--day-ink); font-weight: 650; }
+.daychart__tab[aria-selected="true"]::before { width: 3px; margin-left: -1px; height: 10px; background: var(--day-accent); }
+.daychart__tab:focus-visible { outline: 2px solid var(--day-accent); outline-offset: 2px; border-radius: 2px; }
+.daychart__key { padding: 0 var(--day-field); margin-top: 4px; font-size: .8125rem; color: var(--day-ink-2); }
+.daychart__key[hidden] { display: none; }
+
+.daychart[data-enhanced] .daychart__list { padding-top: clamp(28px, 4vw, 56px); padding-bottom: clamp(40px, 6vw, 88px); }
+.daychart[data-enhanced] .daychart__hour[hidden] { display: none; }
+.daychart[data-enhanced] .daychart__hour {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(28px, 4vw, 64px); align-items: center;
+  padding: 0; border: 0; min-height: clamp(300px, 34vw, 520px);
+}
+.daychart[data-enhanced] .daychart__hour:focus-visible { outline: 2px solid var(--day-accent); outline-offset: 8px; }
+.daychart[data-enhanced] .daychart__photo { grid-column: 1; aspect-ratio: 3 / 2; }
+.daychart[data-enhanced] .daychart__text { grid-column: 2; grid-template-columns: minmax(0, 1fr); }
+.daychart[data-enhanced] .daychart__time { grid-column: 1; grid-row: auto; font-size: clamp(3rem, 6vw, 5.5rem); line-height: .95; margin-bottom: 18px; }
+.daychart[data-enhanced] .daychart__title, .daychart[data-enhanced] .daychart__line, .daychart[data-enhanced] .daychart__link { grid-column: 1; }
+.daychart[data-enhanced] .daychart__title { font-size: clamp(1.5rem, 2.3vw, 2rem); margin-bottom: 12px; }
+.daychart[data-enhanced] .daychart__line { font-size: 1.0625rem; }
+.daychart[data-enhanced] .daychart__hour[data-entering] { animation: daychart-in .45s cubic-bezier(.2, .7, .2, 1); }
+@keyframes daychart-in { from { opacity: 0; transform: translateY(6px); } }
+
+.daychart__step { grid-column: 1; display: flex; gap: 10px; margin-top: 32px; }
+.daychart__step button {
+  min-height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--day-ink); background: transparent; color: var(--day-ink); font: 500 .9375rem/1 var(--sans);
+}
+.daychart__step button:hover:not(:disabled) { border-color: var(--day-accent); color: var(--day-accent); }
+.daychart__step button:disabled { opacity: .4; cursor: default; }
+.daychart__step button:focus-visible { outline: 2px solid var(--day-accent); outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  .daychart__plate { height: 210px; }
+  .daychart__now-label { font-size: .75rem; }
+  /* every hour visible at once: two rows of four */
+  .daychart__tabs { height: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 4px; padding-top: 2px; }
+  .daychart__tab {
+    position: static; transform: none; min-height: 48px; padding: 8px 2px; white-space: normal; text-align: center; font-size: .875rem;
+  }
+  .daychart__tab::before { display: none; }
+  .daychart__tab[aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--day-accent); }
+  .daychart[data-enhanced] .daychart__hour { grid-template-columns: minmax(0, 1fr); gap: 20px; min-height: 0; align-items: start; }
+  .daychart[data-enhanced] .daychart__photo { grid-row: 1; aspect-ratio: 4 / 3; margin-inline: calc(-1 * var(--day-field)); }
+  .daychart[data-enhanced] .daychart__text { grid-column: 1; grid-row: 2; }
+  .daychart[data-enhanced] .daychart__time { font-size: 3rem; margin-bottom: 10px; }
+  .daychart[data-enhanced] .daychart__list { padding-top: 20px; padding-bottom: 8px; }
+  .daychart__step { margin-top: 24px; }
+  .daychart__step button { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .daychart[data-enhanced], .daychart__light, .daychart__mark::before { transition: none; }
+  .daychart[data-enhanced] .daychart__hour[data-entering] { animation: none; }
+}
+
+} /* @layer components */
