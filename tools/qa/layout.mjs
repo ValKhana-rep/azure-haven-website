@@ -10,11 +10,18 @@
 // Per page and width (360, 390, 768, 1024, 1440, 1920):
 //   overflow    horizontal scroll, or any visible element hanging off the right edge (body overflow-x:hidden is not trusted)
 //   clipped     text cut by an overflow:hidden ancestor, ellipsis or line-clamp truncation
-//   overlap     two text boxes drawn over each other, or text covered by another element (first screen)
+//   overlap     two text boxes drawn over each other, or text covered by another element (first screen).
+//               Visually hidden text (sr-only, clip-path inset(50%)) is ignored. Fixed or sticky chrome (the phone
+//               Reserve bar, the sticky header) drawn over page content is by design and is ignored; two chrome
+//               items covering each other is still reported. Rules: layout-rules.mjs
 //   small-text  visible text under 14px
 //   long-line   body copy (main p, li, dd, blockquote, figcaption) with more than 80 characters on a line
 //   image       drawn larger than its file (upscaled), distorted ratio, or broken
-//   shift       cumulative layout shift above 0.1 (load plus a full scroll)
+//   shift       cumulative layout shift above 0.1, counted once the enhanced layout is on screen (data-js set): fonts and
+//               images settled, then a full scroll and a quiet second, user-input shifts excluded. The detail names the
+//               elements that moved (entry.sources).
+//   shift:js-switch  <main> sits in a different place with JavaScript than without it: the page jumps when its scripts run
+//               (phone header: nav wraps under the brand until chrome.js sets data-js). Reported every run, not left to paint timing.
 //   weight      first load at 390 above 1.5 MB (HTML + every request before any scrolling), external or failed requests
 //   console     page errors and console errors
 //   zoom200     html font-size 200%: no overflow, clipping or overlap; text must actually scale
@@ -30,6 +37,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromiumLaunchOptions } from './chromium.mjs'
+import * as RULES from './layout-rules.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const WIDTHS_ALL = [360, 390, 768, 1024, 1440, 1920]
@@ -45,7 +53,7 @@ process.env.DO_NOT_TRACK = '1'
 // ---------------------------------------------------------------------------------------------------------------------
 // In-page code. Serialised by Playwright, so it must not reference anything outside itself.
 // ---------------------------------------------------------------------------------------------------------------------
-function audit(opts) {
+function auditBody(opts) {
   const want = new Set(opts.checks)
   const out = {}
   const add = (k, v) => { (out[k] ||= []).push(v) }
@@ -73,9 +81,23 @@ function audit(opts) {
       const s = cs(e)
       if (s.display === 'none' || s.contentVisibility === 'hidden' || parseFloat(s.opacity) < 0.05) ok = false
       else if (e.tagName === 'DETAILS' && !e.open && prev && prev.tagName !== 'SUMMARY') ok = false
+      // sr-only text is read aloud but never drawn: it cannot overlap or be covered by anything on screen
+      else if (isVisuallyHiddenStyle(s, e.getBoundingClientRect())) ok = false
     }
     visCache.set(el, ok)
     return ok
+  }
+  // true when the element is site chrome (itself or an ancestor is fixed or sticky); see isOverlapReportable
+  const chromeCache = new Map()
+  const chrome = (el) => {
+    let v = chromeCache.get(el)
+    if (v === undefined) {
+      const positions = []
+      for (let e = el; e && e !== document.documentElement; e = e.parentElement) positions.push(cs(e).position)
+      v = isFixedChrome(positions)
+      chromeCache.set(el, v)
+    }
+    return v
   }
   const union = (rects) => {
     let l = 1e9, t = 1e9, r = -1e9, b = -1e9
@@ -169,7 +191,7 @@ function audit(opts) {
         if (a.p === b.p) continue
         const iw = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left)
         const ih = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top)
-        if (iw > 3 && ih > 0.35 * Math.min(a.r.height, b.r.height)) {
+        if (iw > 3 && ih > 0.35 * Math.min(a.r.height, b.r.height) && isOverlapReportable(chrome(a.p), chrome(b.p))) {
           found++; add('overlap', `"${snip(a.n.nodeValue, 28)}" (${desc(a.p)}) overlaps "${snip(b.n.nodeValue, 28)}" (${desc(b.p)})`)
         }
       }
@@ -185,7 +207,31 @@ function audit(opts) {
       const top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)
       if (!top || top === t.p || t.p.contains(top) || top.contains(t.p)) continue
       if (getComputedStyle(top, '::after').position === 'absolute') continue // stretched link
+      if (!isOverlapReportable(chrome(t.p), chrome(top))) continue // chrome over content, or content under chrome: by design
       seen.add(t.p); add('overlap', `"${snip(t.n.nodeValue, 28)}" (${desc(t.p)}) is covered by ${desc(top)}`)
+    }
+  }
+
+  if (want.has('chromeboxes')) {
+    // Two controls of fixed or sticky chrome drawn over one another, e.g. the Ask Wren launcher over the Menu button.
+    // Compared by box, not by text: an icon-only button has no text line to compare, and a visually hidden label
+    // must not count. Controls nested in one another are skipped.
+    const boxes = []
+    for (const el of document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, [role=button]')) {
+      if (ignored(el) || !vis(el) || !chrome(el)) continue
+      const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue
+      boxes.push({ el, r })
+    }
+    const label = (el) => snip(el.textContent || el.getAttribute('aria-label') || el.value || '', 24)
+    let found = 0
+    for (let i = 0; i < boxes.length && found < 12; i++) {
+      for (let j = i + 1; j < boxes.length && found < 12; j++) {
+        const a = boxes[i], b = boxes[j]
+        if (a.el.contains(b.el) || b.el.contains(a.el)) continue
+        const iw = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left)
+        const ih = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top)
+        if (iw > 2 && ih > 2) { found++; add('overlap', `${desc(a.el)} "${label(a.el)}" and ${desc(b.el)} "${label(b.el)}" are both fixed or sticky and overlap by ${Math.round(iw)}x${Math.round(ih)}px`) }
+      }
     }
   }
 
@@ -299,6 +345,13 @@ function audit(opts) {
   return out
 }
 
+// The page cannot import modules, so every export of layout-rules.mjs is written into the page function itself.
+// Playwright sends the source of the function it is given, so `audit` is a self-contained page function that
+// carries the rules the unit tests cover. The source is only this repo's own files, read at load time: no page
+// or user data is interpolated.
+const RULES_SRC = Object.values(RULES).filter((f) => typeof f === 'function').map((f) => f.toString()).join('\n')
+const audit = new Function('opts', `${RULES_SRC}\nreturn (${auditBody.toString()})(opts)`)
+
 // ---------------------------------------------------------------------------------------------------------------------
 const issues = []
 const notes = []
@@ -321,9 +374,72 @@ function attach(page, track) {
   page.on('pageerror', (e) => track.errors.push('page error: ' + e.message))
 }
 
+// Quiet time after the scroll before the layout-shift window is read: late timers and transitions land inside it.
+const CLS_QUIET_MS = 1000
+
+// Waits until fonts and images have settled, so a later font or image swap cannot be mistaken for a measured shift.
+// Lazy images that are still off screen are left alone here; scrollThrough() brings them in and the caller waits again.
+// The race is capped so a page with a stuck image cannot hang the run.
+async function settleAssets(page) {
+  await page.evaluate(async () => {
+    const settled = (img) => {
+      if (img.complete) return (img.decode ? img.decode() : Promise.resolve()).catch(() => {})
+      return new Promise((resolve) => { img.addEventListener('load', resolve, { once: true }); img.addEventListener('error', resolve, { once: true }) })
+    }
+    const images = [...document.images].filter((img) => img.complete || img.loading !== 'lazy').map(settled)
+    const cap = new Promise((resolve) => setTimeout(resolve, 8000))
+    await Promise.race([Promise.all([document.fonts.ready, ...images]), cap])
+  })
+}
+
 async function settle(page) {
-  await page.evaluate(() => document.fonts && document.fonts.ready).catch(() => {})
+  await settleAssets(page)
   await page.waitForTimeout(450)
+}
+
+// chrome.js sets data-js on <html> when it runs. Until then the page shows its no-JS layout, and whether that first
+// paint lands before the deferred script is a race. So the window starts once the enhanced layout is on screen. The
+// size of that jump is measured on its own, every run (state.mainTop here, compared in runNoJs), and reported there.
+// Returns the time the window starts, on the performance.now() clock that layout-shift entries use.
+async function enhancedFrom(page) {
+  const enhanced = await page.waitForFunction(() => document.documentElement.hasAttribute('data-js'), undefined, { timeout: 5000 }).then(() => true, () => false)
+  if (!enhanced) return 0 // a page without chrome.js has no enhancement jump: the window covers the whole load
+  return page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now())))))
+}
+
+// Layout shifts since `since` (ms), user-input shifts excluded. Each shift keeps its source elements, so the report can
+// name what moved. Sum over the window: stricter than the session-window CLS used by field tools, and simpler to reproduce.
+async function readShifts(page, since) {
+  return page.evaluate((since) => {
+    const describe = (el) => {
+      if (!el || !el.tagName) return '(not an element)'
+      let s = el.tagName.toLowerCase()
+      if (el.id) s += '#' + el.id
+      const c = typeof el.className === 'string' ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 2) : []
+      if (c.length) s += '.' + c.join('.')
+      return s
+    }
+    const box = (r) => (r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } : null)
+    const shifts = (window.__shifts || []).filter((e) => !e.hadRecentInput && e.startTime >= since)
+    return {
+      total: shifts.reduce((a, e) => a + e.value, 0),
+      shifts: shifts.map((e) => ({
+        value: e.value,
+        at: Math.round(e.startTime),
+        sources: (e.sources || []).map((s) => ({ node: describe(s.node), before: box(s.previousRect), after: box(s.currentRect) })),
+      })),
+    }
+  }, since)
+}
+
+// Element-level totals: which elements moved, by summed shift value, biggest first.
+function shiftCulprits(shifts) {
+  const by = new Map()
+  for (const s of shifts) {
+    const names = [...new Set(s.sources.map((x) => x.node))]
+    for (const n of names) by.set(n, (by.get(n) || 0) + s.value / names.length)
+  }
+  return [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, v]) => ({ node: n, value: +v.toFixed(4) }))
 }
 
 async function scrollThrough(page) {
@@ -353,14 +469,16 @@ async function runStandard(browser, file, name, w, o, state) {
   const url = pathToFileURL(file).href
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 700 ? 844 : 900 }, deviceScaleFactor: 1 })
   await ctx.addInitScript(() => {
-    window.__cls = 0
-    try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value }).observe({ type: 'layout-shift', buffered: true }) } catch {}
+    // every layout-shift entry since navigation start, kept whole so its sources can be read later
+    window.__shifts = []
+    try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__shifts.push(e) }).observe({ type: 'layout-shift', buffered: true }) } catch {}
   })
   const page = await ctx.newPage()
   const track = { reqs: [], sizes: [], failed: [], errors: [] }
   attach(page, track)
   try {
     await page.goto(url, { waitUntil: 'load', timeout: 30000 })
+    const windowFrom = await enhancedFrom(page)
     await settle(page)
     // first load weight: everything requested before any scrolling
     const first = track.sizes.slice()
@@ -371,16 +489,25 @@ async function runStandard(browser, file, name, w, o, state) {
       fail(name, w, 'std', 'weight', `first load is ${(total / 1e6).toFixed(2)} MB, budget ${(WEIGHT_BUDGET / 1e6).toFixed(1)} MB; heaviest: ${top}`)
     }
     await scrollThrough(page)
+    await settleAssets(page) // lazy images the scroll brought in, and fonts first needed further down the page
+    await page.waitForTimeout(CLS_QUIET_MS)
     for (const u of track.reqs) if (!/^(file|data|blob|about):/.test(u)) fail(name, w, 'std', 'weight', `external request ${u}`)
     for (const f of track.failed) fail(name, w, 'std', 'weight', `failed request ${f}`)
     for (const e of [...new Set(track.errors)]) fail(name, w, 'std', 'console', e)
 
-    const res = await page.evaluate(audit, { checks: ['overflow', 'clipped', 'overlap', 'covered', 'small', 'longline', 'images', 'fontscale'], maxLine: MAX_LINE })
+    state.mainTop[w] = await page.evaluate(() => { const m = document.querySelector('main'); return m ? m.getBoundingClientRect().top : null })
+    const shifts = await readShifts(page, windowFrom)
+    const cls = shifts.total
+    state.cls[w] = +cls.toFixed(4)
+    state.shiftSources[w] = shiftCulprits(shifts.shifts)
+    if (cls > CLS_BUDGET) {
+      const who = state.shiftSources[w].map((c) => `${c.node} ${c.value.toFixed(3)}`).join(', ') || 'no attributed source'
+      fail(name, w, 'std', 'shift', `cumulative layout shift ${cls.toFixed(3)} (budget ${CLS_BUDGET}); moved: ${who}`)
+    }
+
+    const res = await page.evaluate(audit, { checks: ['overflow', 'clipped', 'overlap', 'covered', 'chromeboxes', 'small', 'longline', 'images', 'fontscale'], maxLine: MAX_LINE })
     record(res, name, w, 'std')
     state.mainText[w] = res.mainTextLen
-    const cls = await page.evaluate(() => window.__cls || 0)
-    state.cls[w] = +cls.toFixed(4)
-    if (cls > CLS_BUDGET) fail(name, w, 'std', 'shift', `cumulative layout shift ${cls.toFixed(3)} (budget ${CLS_BUDGET}); images without width/height, late fonts or injected banners usually cause this`)
 
     if (o.shots) {
       fs.mkdirSync(o.out, { recursive: true })
@@ -394,7 +521,7 @@ async function runStandard(browser, file, name, w, o, state) {
     const before = res.fontSample || []
     await page.addStyleTag({ content: 'html{font-size:200% !important}' })
     await page.waitForTimeout(350)
-    const z = await page.evaluate(audit, { checks: ['overflow', 'clipped', 'overlap', 'fontscale'], maxLine: MAX_LINE })
+    const z = await page.evaluate(audit, { checks: ['overflow', 'clipped', 'overlap', 'chromeboxes', 'fontscale'], maxLine: MAX_LINE })
     record(z, name, w, 'zoom200')
     const after = z.fontSample || []
     let tot = 0, stuck = 0
@@ -416,7 +543,7 @@ async function runForced(browser, file, name, w) {
     await scrollThrough(page)
     const fc = await page.evaluate(() => matchMedia('(forced-colors: active)').matches)
     if (!fc) fail(name, w, 'forced', 'forced', 'forced-colors emulation did not engage; result not trustworthy')
-    record(await page.evaluate(audit, { checks: ['overflow', 'clipped', 'overlap', 'controls'], maxLine: MAX_LINE }), name, w, 'forced')
+    record(await page.evaluate(audit, { checks: ['overflow', 'clipped', 'overlap', 'chromeboxes', 'controls'], maxLine: MAX_LINE }), name, w, 'forced')
     for (let i = 0; i < 10; i++) {
       await page.keyboard.press('Tab')
       const f = await page.evaluate(() => {
@@ -436,12 +563,19 @@ async function runNoJs(browser, file, name, w, state) {
   try {
     await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: 30000 })
     await page.waitForTimeout(300)
-    const res = await page.evaluate(audit, { checks: ['overflow', 'clipped', 'overlap', 'hiddenmain'], maxLine: MAX_LINE })
+    const res = await page.evaluate(audit, { checks: ['overflow', 'clipped', 'overlap', 'chromeboxes', 'hiddenmain'], maxLine: MAX_LINE })
     record(res, name, w, 'nojs')
     const hasMain = await page.evaluate(() => !!document.querySelector('main'))
     if (!hasMain) fail(name, w, 'nojs', 'nojs', 'no <main> element')
     if (res.h1 !== 1) fail(name, w, 'nojs', 'nojs', `${res.h1} visible <h1> without JavaScript (need exactly 1)`)
     const on = state.mainText[w]
+    // The no-JS layout is what a visitor sees until chrome.js runs. If <main> sits somewhere else once it has, the page
+    // jumps when the script lands. Measured here every run, so the report does not depend on paint timing.
+    const mainTopNoJs = await page.evaluate(() => { const m = document.querySelector('main'); return m ? m.getBoundingClientRect().top : null })
+    const mainTopJs = state.mainTop[w]
+    if (mainTopNoJs !== null && mainTopJs !== null && Math.abs(mainTopNoJs - mainTopJs) > 2) {
+      fail(name, w, 'nojs', 'shift:js-switch', `content moves ${Math.round(mainTopNoJs - mainTopJs)}px when the page's scripts run (main at ${Math.round(mainTopNoJs)}px without JavaScript, ${Math.round(mainTopJs)}px with it); a first paint before the scripts run shows that jump as layout shift`)
+    }
     if (hasMain && res.mainTextLen < 80 && name !== '404') fail(name, w, 'nojs', 'nojs', `main holds only ${res.mainTextLen} characters without JavaScript`)
     if (on && res.mainTextLen < 0.8 * on) fail(name, w, 'nojs', 'nojs', `main text is ${res.mainTextLen} characters without JavaScript against ${on} with it (${Math.round((100 * res.mainTextLen) / on)}%)`)
   } catch (e) { fail(name, w, 'nojs', 'crash', e.message.split('\n')[0]) }
@@ -486,14 +620,14 @@ async function runAudit({ dir, out, pages, widths, shots, jobs }) {
   async function worker() {
     for (let name; (name = queue.shift());) {
       const file = path.join(dir, name + '.html')
-      const state = { weight: {}, cls: {}, mainText: {} }
+      const state = { weight: {}, cls: {}, shiftSources: {}, mainText: {}, mainTop: {} }
       for (const w of widths) {
         await runStandard(browser, file, name, w, { out, shots }, state)
         await runForced(browser, file, name, w)
         await runNoJs(browser, file, name, w, state)
       }
       if (name === 'my-stays') await runPrint(browser, file, name, { out, shots })
-      summary[name] = { weightBytes: state.weight, cls: state.cls }
+      summary[name] = { weightBytes: state.weight, cls: state.cls, shiftSources: state.shiftSources }
       process.stdout.write(`  checked ${name}.html\n`)
     }
   }
@@ -559,12 +693,16 @@ function writeFixtures(root) {
 a:focus-visible,button:focus-visible{outline:3px solid #036;outline-offset:2px}
 main{max-width:60rem;margin:0 auto;padding:1rem}p,li{max-width:62ch}figure{margin:0}img{display:block;width:100%;max-width:640px;height:auto}
 .small{font-size:.875rem}@media (forced-colors:active){button{border:1px solid ButtonText}}
+.visually-hidden{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media print{.nav,.fixed{display:none}body{background:#fff;color:#000}}`
   const cleanPage = (title, extra = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${cleanCss}</style></head>
 <body><nav class="nav"><a href="index.html">Home</a> <a href="my-stays.html">My stays</a> <button type="button">Menu</button></nav>
 <main id="main"><h1>${title}</h1><p>${LOREM.repeat(3)}</p><figure><img src="photo.png" width="800" height="400" alt="Gradient"><figcaption class="small">A plain gradient, shown no larger than its file.</figcaption></figure>
 <ul><li>${LOREM}</li><li>${LOREM}</li></ul>${extra}</main><noscript></noscript></body></html>`
-  fs.writeFileSync(path.join(clean, 'index.html'), cleanPage('Clean fixture'))
+  // must NOT be reported: sr-only text drawn over the paragraph (visually hidden), and a fixed bar over page copy (chrome over content)
+  const cleanExtra = `<span class="visually-hidden" style="position:absolute">Screen reader copy that repeats the opening words of the paragraph above</span>`
+  const cleanChrome = `<div class="fixed-bar" style="position:fixed;bottom:0;left:0;right:0;height:44px;background:#fff;border-top:1px solid #999">Reserve bar</div>`
+  fs.writeFileSync(path.join(clean, 'index.html'), cleanPage('Clean fixture', cleanExtra + cleanChrome))
   fs.writeFileSync(path.join(clean, 'my-stays.html'), cleanPage('My stays'))
 
   const brokenIndex = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Broken</title>
@@ -592,6 +730,7 @@ button.flat{border:0;background:none;outline:none;font:inherit;color:#111}button
 <img src="photo.png" style="width:300px;height:60px" alt="distorted">
 <img src="noise.png" width="900" height="700" alt="heavy" style="max-width:100%;height:auto">
 <div class="over" style="height:40px"><span>Text under a cover</span><div class="cover"></div></div>
+<button type="button" style="position:fixed;top:60px;right:10px">Menu</button><a href="#main" style="position:fixed;top:60px;right:30px;background:#fc0;color:#000">Ask</a>
 <p class="reveal">Text that is only revealed by script.</p>
 <div id="app"></div></main>
 <script>
@@ -626,6 +765,8 @@ async function selftest() {
   let ok = true
   if (missing.length) { ok = false; console.log('SELFTEST FAIL: broken fixture did not trigger: ' + missing.join(', ')) }
   if (!imgKinds.upscale || !imgKinds.distort) { ok = false; console.log('SELFTEST FAIL: image upscale/distort not both detected ' + JSON.stringify(imgKinds)) }
+  // two fixed controls over one another must be reported; the fixed-over-page-copy and sr-only cases must not be (cleanIssues check below)
+  if (!brokenIssues.some((i) => /both fixed or sticky/.test(i.detail))) { ok = false; console.log('SELFTEST FAIL: two overlapping fixed controls not reported') }
   if (cleanIssues.length) { ok = false; console.log(`SELFTEST FAIL: clean fixture raised ${cleanIssues.length} problem(s)`) }
   console.log(ok ? 'SELFTEST OK: broken fixture fails on every check, clean fixture passes' : 'SELFTEST FAILED')
   process.exit(ok ? 0 : 1)
