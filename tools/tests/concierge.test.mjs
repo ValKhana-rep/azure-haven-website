@@ -128,6 +128,71 @@ const cases = [
   ['Can I book a table at Sorrel & Sea Moss for lunch?', 'sorrel-and-sea-moss'],
   ['How do I pay?', 'none'],
   ['Is parking available?', 'none'],
+  // Realistic guest questions (round 2). Expected answers come from content/site-data.mjs; where the site has no fact, 'none'.
+  // Meal times: dinner hours are published (The Cascade), lunch is Firefly (hours: ask the front desk), breakfast hours are not published.
+  ['What time is breakfast?', 'none'],
+  ['When is breakfast served?', 'none'],
+  ['breakfast hours', 'none'],
+  ['Is breakfast included?', 'offers'],
+  ['What time is lunch?', 'firefly-beach-kitchen'],
+  ['Where can I get lunch?', 'firefly-beach-kitchen'],
+  ['Is the restaurant open for lunch?', 'firefly-beach-kitchen'],
+  ['What time is dinner?', 'the-cascade'],
+  ['When does the restaurant open for dinner?', 'the-cascade'],
+  ['Is there a restaurant?', 'dining'],
+  // check-in and check-out
+  ['When can we check in?', 'check-in-and-check-out'],
+  ['What time do we have to check out?', 'check-in-and-check-out'],
+  ['Can I get a late checkout?', 'check-in-and-check-out'],
+  // spa and front desk hours
+  ['What are the spa hours?', 'hours'],
+  ['What time does the spa open?', 'hours'],
+  ['When does the Bath House close?', 'hours'],
+  ['What time does the front desk open?', 'hours'],
+  // each stay by name
+  ['Tell me about Driftwood Studio', 'driftwood-studio'],
+  ['driftwood studio price', 'driftwood-studio'],
+  ['How big is the Sea Grape Suite?', 'sea-grape-suite'],
+  ['Does Mango Walk Villa have a pool?', 'mango-walk-villa'],
+  ['Blue Mahoe House', 'blue-mahoe-house'],
+  // pool
+  ['Do you have a pool?', 'grounds'],
+  ['Can I go swimming?', 'grounds'],
+  // treatment prices
+  ['How much is the Salt and Cedar Ritual?', 'salt-and-cedar-ritual'],
+  ['price of the coffee scrub', 'blue-mountain-coffee-scrub'],
+  ['How much is the couples massage?', 'twilight-couples-massage'],
+  ['How much does a massage cost?', 'spa'],
+  // holiday packages
+  ['Do you have holiday packages?', 'offers'],
+  ['What Christmas packages do you have?', 'offers'],
+  ['When do the packages run?', 'offers'],
+  // pets, smoking, parking, other unpublished facts
+  ['Are pets allowed?', 'none'],
+  ['Can I bring my cat?', 'none'],
+  ['Can I smoke on the balcony?', 'none'],
+  ['Do you have free parking?', 'none'],
+  ['Do you have room service?', 'none'],
+  ['Is there a laundry service?', 'none'],
+  ['Is there a gym or fitness center?', 'none'],
+  // airport transfer
+  ['Do you pick up from the airport?', 'airport-transfers'],
+  ['Can you arrange a taxi from MBJ?', 'airport-transfers'],
+  ['How long is the drive from the airport?', 'airport-transfers'],
+  // wifi
+  ['Is the wifi free?', 'wifi-and-work'],
+  ['Do the rooms have internet?', 'wifi-and-work'],
+  // cancellation
+  ['Can I cancel my reservation?', 'cancellation-policy'],
+  ['What happens if I cancel within a week?', 'cancellation-policy'],
+  // contact, booking, location, children
+  ['What is the phone number for the front desk?', 'contact'],
+  ['How do I contact you?', 'contact'],
+  ['What is your email address?', 'contact'],
+  ['How do I book?', 'reserve'],
+  ['How do I make a reservation?', 'reserve'],
+  ['What is the address?', 'location'],
+  ['Are there activities for kids?', 'children'],
 ]
 
 let failed = 0

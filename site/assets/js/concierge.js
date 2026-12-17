@@ -256,9 +256,9 @@
       'airport-transfers': { keys: 'airport mbj montego bay pickup shuttle taxi drive transfer getting here', links: [{ label: 'Request a stay with a transfer', href: 'reserve.html' }], related: ['location', 'contact'] },
       'spa-day-guests': { keys: 'spa bathhouse dayguest visitor outside guest non guest appointment', links: [{ label: 'See the Bath House', href: 'spa.html' }], related: ['spa', 'hours'] },
       children: { keys: 'children kids family little turtle program villa age', links: [{ label: 'See the family villa', href: 'stay.html' }, reserveLink('mango-walk-villa', 'Request Mango Walk Villa')], related: ['mango-walk-villa', 'festive-family-escape'] },
-      'cancellation-policy': { keys: 'cancel cancellation refund policy free seven days first night retained', links: [{ label: 'Read the policies', href: 'policies.html' }], related: ['reserve', 'contact'] },
+      'cancellation-policy': { keys: 'cancel cancellation refund policy free seven days week within inside first night retained', links: [{ label: 'Read the policies', href: 'policies.html' }], related: ['reserve', 'contact'] },
       'events-and-weddings': { keys: 'event wedding reception conference meeting boardroom function corporate retreat offsite business capacity', links: [{ label: 'Write to events', href: 'mailto:' + (contact.eventsEmail || '') }, { label: 'Contact the front desk', href: 'contact.html' }], related: ['blue-mahoe-house', 'contact'] },
-      'wifi-and-work': { keys: 'wifi internet fiber work desk library laptop', links: [{ label: 'See Blue Mahoe House', href: 'stay.html' }], related: ['blue-mahoe-house'] },
+      'wifi-and-work': { keys: 'wifi internet fiber work desk library laptop throughout rooms', links: [{ label: 'See Blue Mahoe House', href: 'stay.html' }], related: ['blue-mahoe-house'] },
       'what-to-pack': { keys: 'pack bring wear dress clothes sunscreen towel hat sandals linen shirt', links: [], related: ['check-in-and-check-out'] }
     }
     var faqItems = (data.faq && data.faq.items) || []
@@ -305,7 +305,7 @@
         statMbj ? 'It is ' + statMbj.value + ' ' + String(statMbj.label).toLowerCase() + '.' : '',
         statCoast ? 'The property sits on ' + statCoast.value + ' ' + String(statCoast.label).toLowerCase() + '.' : '',
         'The front desk can arrange a transfer from Montego Bay (MBJ); see the transfers answer.'],
-      keys: 'location address where directions map negril jamaica getting here find far distance mbj montego bay coast near',
+      keys: 'location address where directions map negril jamaica getting here find far distance coast near',
       links: [{ label: 'Contact the front desk', href: 'contact.html' }, { label: 'Read about transfers', href: 'faq.html#airport-transfers' }],
       related: ['airport-transfers', 'contact']
     })
@@ -380,7 +380,7 @@
           desc: t.description,
           id: t.id, kind: 'treatment', title: t.name, question: 'Tell me about ' + t.name + '.',
           lines: [t.description, t.durationMinutes + ' minutes, ' + money(t.price) + unit + '. ' + NOTE_CURRENCY],
-          keys: t.name + ' spa treatment massage minutes',
+          keys: t.name + ' spa treatment massage minutes price',
           links: [{ label: 'See the Bath House', href: 'spa.html' }, reserveLink(t.id, 'Request ' + t.name)], related: ['spa', 'hours']
         })
       })
@@ -530,6 +530,7 @@
     var UNKNOWN_TOPICS = [
       [/\b(smoke|smoking|smoker|smokers|vape|vaping|cigarettes?|cigars?)\b/, 'smoking is allowed'],
       [/\b(pets?|dogs?|cats?|puppy|puppies|kittens?)\b/, 'pets are welcome'],
+      [/\broom[\s-]?service\b/, 'room service is offered'],
     ]
     var DAY_WORDS = { monday: 1, tuesday: 1, wednesday: 1, thursday: 1, friday: 1, saturday: 1, sunday: 1 }
     var NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }
@@ -539,6 +540,16 @@
     // A question about price ("cheapest place for one person") is answered by the price search, not the stays list.
     var PRICE_RE = /\b(cheap\w*|price\w*|cost\w*|how much|afford\w*|budget|expensive|rates?)\b/
     var PACKAGE_RE = /\b(packages?|offers?|deals?|holidays?|festive|christmas|new\s*year|nye|solstice|twelve days|family escape|special|discount|save)\b/
+    // "What time is breakfast?" asks for that meal's hours: the outlet that serves it, or the front desk when the data names none.
+    var MEAL_RE = /\b(breakfast|brunch|lunch|dinner|supper)\b/
+    var MEAL_ASK_RE = /\b(what time|when|hours?|opens?|closes?|served?|serving|where)\b/
+    function mealOutlet(meal) {
+      var re = new RegExp('\\b' + (meal === 'supper' ? 'dinner' : meal) + '\\b', 'i')
+      var hours = (data && data.hours) || []
+      return ((data && data.outlets) || []).filter(function (o) {
+        return re.test(o.meal) || hours.some(function (h) { return h.place.indexOf(o.name) === 0 && re.test(h.place) })
+      })[0] || null
+    }
     function partySize(lower) {
       var people = PARTY_PEOPLE.exec(lower)
       var forAny = people ? null : PARTY_FOR.exec(lower)
@@ -586,6 +597,13 @@
       // "Room for 4 people" asks for the stays that fit. Packages come only when the guest asks about them.
       var party = partySize(lower0)
       if (party && !PACKAGE_RE.test(lower0) && !PRICE_RE.test(lower0)) return { type: 'answer', entry: partyAnswer(party, q), score: 99, cov: 1, alts: [], tokens: [] }
+      var meal = MEAL_RE.exec(lower0)
+      if (meal && MEAL_ASK_RE.test(lower0) && !PACKAGE_RE.test(lower0) && !/\binclud/.test(lower0) &&
+        !((data && data.outlets) || []).some(function (o) { return lower0.indexOf(o.name.toLowerCase()) >= 0 })) {
+        var mo = mealOutlet(meal[1])
+        if (mo && byId[mo.id]) return { type: 'answer', entry: byId[mo.id], score: 99, cov: 1, alts: [], tokens: [] }
+        return { type: 'none', tokens: [], topic: meal[1] + ' is served at set hours' }
+      }
       // Questions the site publishes no answer to, checked on the raw words so a near-spelling (weather -> whether) or an
       // unrelated mention (reef-safe sunscreen) cannot produce a confident but wrong answer.
       var lower = q.toLowerCase()
