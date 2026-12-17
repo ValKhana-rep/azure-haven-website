@@ -1,5 +1,8 @@
 node_modules/
 design/shots/
+# The connected build (node tools/build.mjs --target=connected) and its CI tarball are never committed.
+dist-connected/
+azure-haven-connected.tar.gz
 # Copies of the original Base44 site (its page, scripts, screenshots, logo) stay local: not ours to republish.
 reference/
 .env*

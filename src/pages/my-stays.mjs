@@ -5,11 +5,13 @@ export default {
   title: 'My stays',
   description: 'The reservation requests saved in this browser. View, print or withdraw them.',
   scripts: ['booking-core.js', 'my-stays.js'],
-  body: (data) => html`
+  body: (data, ctx = {}) => html`
 <section class="my-stays" id="my-stays" aria-labelledby="my-stays-title" data-state="loading">
   <header class="my-stays__head" data-hides-reserve-bar>
     <h1 id="my-stays-title">My stays</h1>
-    <p class="my-stays__lede">Requests you make on this site are kept in this browser only. There is no account, and nothing has been sent to the hotel. To have the front desk act on a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>.</p>
+    <p class="my-stays__lede">${ctx.target === 'connected'
+      ? html`Requests saved in this browser are listed here. Requests you send to the Haven are in <a href="/help/my-tickets">My tickets</a>: sign in there with your Haven guest login. Each one is a request, not a confirmed booking. To have the front desk act on a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>.`
+      : html`Requests you make on this site are kept in this browser only. There is no account, and nothing has been sent to the hotel. To have the front desk act on a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>.`}</p>
     <p class="my-stays__currency">${data.policies.currency.notice}</p>
   </header>
 
