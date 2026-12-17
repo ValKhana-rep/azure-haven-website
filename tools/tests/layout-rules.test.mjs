@@ -9,6 +9,7 @@ import {
   isStuckPosition,
   isFixedChrome,
   isOverlapReportable,
+  fileFontArtifact,
 } from '../qa/layout-rules.mjs'
 
 const plain = { clip: 'auto', clipPath: 'none', overflowX: 'visible', overflowY: 'visible' }
@@ -111,4 +112,31 @@ test('chrome over page content is not reported; chrome over chrome is; content o
   assert.equal(isOverlapReportable(chrome, chrome), true)
   // two ordinary text boxes drawn over one another
   assert.equal(isOverlapReportable(content, content), true)
+})
+
+test('fileFontArtifact recognises the three traces of a .woff2 refused on file://, and nothing else', () => {
+  const page = 'file:///C:/site/faq.html'
+  const font = 'file:///C:/site/assets/fonts/Spectral-300.woff2'
+  const cors = (u) => `Access to font at '${u}' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: http, https.`
+  const failed = 'Failed to load resource: net::ERR_FAILED'
+  assert.equal(fileFontArtifact(page, { kind: 'console', text: cors(font), url: page }), font)
+  assert.equal(fileFontArtifact(page, { kind: 'console', text: failed, url: font }), font)
+  assert.equal(fileFontArtifact(page, { kind: 'request', text: 'net::ERR_FAILED', url: font }), font)
+  // a page that is not on file://
+  for (const e of [{ kind: 'console', text: cors(font) }, { kind: 'console', text: failed, url: font }, { kind: 'request', text: 'net::ERR_FAILED', url: font }]) {
+    assert.equal(fileFontArtifact('https://example.com/faq.html', e), null)
+  }
+  // other files, other hosts, other errors
+  const others = [
+    { kind: 'console', text: failed, url: 'file:///C:/site/assets/js/chrome.js' },
+    { kind: 'console', text: failed },
+    { kind: 'console', text: 'Failed to load resource: net::ERR_FILE_NOT_FOUND', url: font },
+    { kind: 'console', text: cors('https://example.com/a.woff2'), url: page },
+    { kind: 'console', text: "Access to script at 'file:///C:/site/a.js' from origin 'null' has been blocked by CORS policy: x", url: page },
+    { kind: 'console', text: 'Uncaught TypeError: x is not a function', url: font },
+    { kind: 'request', text: 'net::ERR_FAILED', url: 'file:///C:/site/assets/img/a.webp' },
+    { kind: 'request', text: 'net::ERR_FAILED', url: 'https://example.com/a.woff2' },
+    { kind: 'request', text: 'net::ERR_FILE_NOT_FOUND', url: font },
+  ]
+  for (const e of others) assert.equal(fileFontArtifact(page, e), null, JSON.stringify(e))
 })

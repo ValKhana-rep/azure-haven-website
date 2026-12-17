@@ -418,7 +418,7 @@
       var a = doc.createElement('a');
       a.className = 'reserve-bar__link';
       a.href = 'reserve.html';
-      a.textContent = 'Request a reservation';
+      a.innerHTML = '<span class="reserve-bar__long">Request a reservation</span><span class="reserve-bar__short">Reserve<span class="visually-hidden">: request a reservation</span></span>';
       bar.appendChild(a);
       doc.body.appendChild(bar);
     }

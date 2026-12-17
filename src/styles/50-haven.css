@@ -138,7 +138,8 @@
     & .haven-getting-here__grid { display: grid; gap: var(--s7); }
     & .haven-getting-here__text > * + * { margin-block-start: var(--s4); }
     & .haven-getting-here__lede { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 26em; }
-    & .haven-getting-here__text > .haven-getting-here__details { margin-block-start: var(--s6); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* two columns, or one when large text on a narrow phone leaves no room for both (min 7rem each; 34% keeps a third from forming) */
+    & .haven-getting-here__text > .haven-getting-here__details { margin-block-start: var(--s6); grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7rem, 34%)), 1fr)); }
     & .haven-getting-here__address { grid-column: 1 / -1; }
     & .haven-getting-here__ask { color: var(--fg-2); }
     & .haven-getting-here__text > .haven-getting-here__ask { margin-block-start: var(--s5); }

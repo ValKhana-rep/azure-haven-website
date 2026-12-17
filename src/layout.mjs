@@ -180,7 +180,7 @@ export function layout(page, body, data, { icons = '', css = true, publicData = 
 ${body}
     </main>
     ${footer(page, data)}
-    ${page.slug === 'reserve' ? '' : '<nav class="reserve-bar" data-reserve-bar aria-label="Reservation" hidden><a class="reserve-bar__link" href="reserve.html">Request a reservation</a></nav>'}
+    ${page.slug === 'reserve' ? '' : '<nav class="reserve-bar" data-reserve-bar aria-label="Reservation" hidden><a class="reserve-bar__link" href="reserve.html"><span class="reserve-bar__long">Request a reservation</span><span class="reserve-bar__short">Reserve<span class="visually-hidden">: request a reservation</span></span></a></nav>'}
     <div class="concierge" id="concierge" data-concierge-mount></div>
     <script type="application/json" id="ah-data">${scriptJson(publicData)}</script>
   </body>

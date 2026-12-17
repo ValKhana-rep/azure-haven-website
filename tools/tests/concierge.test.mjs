@@ -149,6 +149,9 @@ const cases = [
   ['breakfast hours', 'meal-breakfast'],
   ['Where is breakfast?', 'meal-breakfast'],
   ['What time is brunch?', 'meal-brunch'],
+  ['Where is brunch?', 'meal-brunch'],
+  ['Do you serve brunch?', 'meal-brunch'],
+  ['breakfast times', 'meal-breakfast'],
   ['Is breakfast included?', 'offers'],
   ['What time is lunch?', 'firefly-beach-kitchen'],
   ['Where can I get lunch?', 'firefly-beach-kitchen'],
@@ -213,6 +216,21 @@ const cases = [
   ['Can I cancel the Bamboo Deep Tissue?', 'cancellation-scope'],
   ['cancel a dinner table', 'cancellation-scope'],
   ['Can I get a refund for the sunrise catamaran?', 'cancellation-scope'],
+  // a stay named beside something else is still about the something else
+  ...['Can I cancel the Family Escape stay package?', 'Can I cancel a spa treatment booked with my room?', 'Can I cancel my room package?',
+    'Can I cancel my wedding at Blue Mahoe House?', 'Can I cancel my room and my massage?', 'What is the refund policy for rooms and packages?',
+    'Can I cancel dinner at The Cascade during my stay?', 'Can I cancel the catamaran trip but keep my suite?', 'If I cancel my villa, is the cooking class refunded?',
+    // short names, other words for cancelling, typos
+    'Can I cancel the Family Escape?', 'Can I cancel my table at Sorrel?', 'Can I cancel Firefly?', 'Can I cancel my booking for the Blue Hole?',
+    "Can I cancel my New Year's Eve booking?", 'Can I get my money back for the massage?', 'can I cancle my masage', 'Is the spa non-refundable?',
+    'Can I cancel an activity?', 'Can I cancel my restaurant booking?', 'Can I cancel my airport transfer?',
+  ].map((q) => [q, 'cancellation-scope']),
+  // plain stay questions keep the rule
+  ['Can I cancel my stay?', 'cancellation-policy'],
+  ['Can I cancel Mango Walk Villa?', 'cancellation-policy'],
+  ['In the event of a storm, can I cancel my suite?', 'cancellation-policy'],
+  ['Do you offer refunds on rooms?', 'cancellation-policy'],
+  ['Can I cancel my room over New Year?', 'cancellation-policy'],
   ['Is the deposit refundable?', 'none'],
   // contact, booking, location, children
   ['What is the phone number for the front desk?', 'contact'],
@@ -252,15 +270,25 @@ check('every price is written US$', (all.match(/US\$[\d,]+/g) || []).length > 20
 check('no "concierge" and no "12 spa rituals"', !/concierge/i.test(all) && !/12 (spa )?rituals/i.test(all))
 check('cancellation stated in full', /seven days before arrival/.test(wren.byId['cancellation-policy'].lines.join(' ')) && /first night is retained/.test(wren.byId['cancellation-policy'].lines.join(' ')))
 check('every cancellation answer carries the scope note', ['What is the cancellation policy?', 'Can I cancel my room?', 'Can I cancel a package?', 'Can I cancel a treatment?'].every((q) => wren.search(q).entry.lines.includes(data.policies.cancellationScopeNote)))
-check('a package or treatment never gets the stay rule, and gets the front desk', ['Can I cancel a package?', 'Can I cancel a treatment?'].every((q) => {
+check('anything but a plain stay never gets the stay rule, and gets the scope note first, then the front desk', cases.filter((c) => c[1] === 'cancellation-scope').every(([q]) => {
   const e = wren.search(q).entry
   const t = e.lines.join(' ')
-  return !/seven days/.test(t) && t.includes(data.contact.phone) && t.includes(data.contact.email) && e.links.some((l) => l.href === 'contact.html')
+  return !/seven days|first night|free cancellation/i.test(t) && e.lines[0] === data.policies.cancellationScopeNote && t.includes(data.contact.phone) && t.includes(data.contact.email) && e.links.some((l) => l.href === 'contact.html')
 }))
 check('breakfast: what the site says, then the front desk', (() => {
   const t = wren.search('When is breakfast?').entry.lines.join(' ')
-  return t.includes(data.policies.packagesInclude) && /Sorrel & Sea Moss is open all day\./.test(t) && /Breakfast times are not listed here; the front desk \(24 hours\) can tell you\./.test(t)
+  return t.includes(data.policies.packagesInclude) && /Breakfast times are not listed on this site\. Ask the front desk\./.test(t)
 })())
+check('brunch: not listed, and no outlet or package is offered in its place', (() => {
+  const t = wren.search('Where is brunch?').entry.lines.join(' ')
+  return /^Brunch is not listed on this site\. Ask the front desk\./.test(t) && !/Sorrel|terrace|package/i.test(t)
+})())
+check('a meal with no hours gets the front desk: 24 hours, phone and email', ['When is breakfast?', 'Where is breakfast?', 'Where is brunch?', 'What time is lunch?'].every((q) => {
+  const e = wren.search(q).entry
+  const t = e.lines.join(' ')
+  return /front desk is open 24 hours/.test(t) && t.includes(data.contact.phone) && t.includes(data.contact.email) && e.links.some((l) => l.href === data.contact.phoneHref)
+}))
+check('the "All day" menu label is never given as opening hours', [...wren.entries, ...['breakfast', 'brunch', 'lunch', 'dinner'].map((m) => wren.search('Where is ' + m + '?').entry)].every((e) => !/open all day|all day(?! menu)/i.test(e.lines.join(' '))))
 check('no meal question ever becomes a "does not say whether" topic', ['breakfast', 'brunch', 'lunch', 'dinner', 'supper'].every((m) => ['When is ', 'What time is ', 'Where is ', 'When do you serve '].every((q) => { const r = wren.search(q + m + '?'); return r.type === 'answer' && !r.topic })))
 check('Twelve Days of Haven shows its three nights', /3 nights/.test(wren.byId['twelve-days-of-haven'].title))
 check('"1 guests" never appears', !/\b1 guests\b/.test(all))

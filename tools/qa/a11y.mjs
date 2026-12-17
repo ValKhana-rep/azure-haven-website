@@ -14,8 +14,9 @@
 //   focus     every tabbable element shows a focus indicator: pixels around it differ focused vs blurred
 //   traps     Tab never gets stuck or loops over a subset; elements that should be tabbable are reached;
 //             in opened menu/concierge/dialog states Escape closes it
-//   order     Tab order against visual order (reading order: top to bottom, left to right; side by side columns are read
-//             one after the other, so going from the foot of the left one to the top of the right one is in order)
+//   order     Tab order against visual order (reading order: top to bottom, left to right). Only inside a container
+//             marked data-reading-order="columns" are side by side columns read one after the other, so that going from
+//             the foot of the left one to the top of the right one is in order (tools/qa/reading-order.mjs)
 //   target    interactive targets are at least 24x24 CSS px (inline-in-text and spacing exceptions applied)
 // Focus-walk checks (focus, traps, order) run in normal motion only; axe and the structure checks run in both modes.
 // Opened states: menu button, concierge launcher, each reservation step on reserve.html (never submits).
@@ -26,6 +27,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromiumLaunchOptions } from './chromium.mjs'
+import { inNextColumn, orderIssue } from './reading-order.mjs'
 
 process.env.DISABLE_TELEMETRY = '1'
 process.env.DO_NOT_TRACK = '1'
@@ -255,27 +257,15 @@ async function readActive(page) {
     const a = document.activeElement
     if (!a || a === document.body || a === document.documentElement) return null
     const r = q.rect(a)
-    // From the last element to this one: do they sit in two side by side columns, this one in the right-hand column?
-    // The columns are the two boxes directly under their nearest common ancestor: left one wholly left, sharing height.
-    const prev = q.lastActive
+    const nextColumn = q.inNextColumn(q.lastActive, a)
     q.lastActive = a
-    let nextColumn = false
-    if (prev && prev.isConnected && !prev.contains(a) && !a.contains(prev)) {
-      let top = prev.parentElement
-      while (top && !top.contains(a)) top = top.parentElement
-      const under = (el) => { while (el.parentElement !== top) el = el.parentElement; return el.getBoundingClientRect() }
-      if (top && top !== document.body) {
-        const l = under(prev), n = under(a)
-        nextColumn = l.right <= n.left && l.top < n.bottom && n.top < l.bottom
-      }
-    }
     return { nextColumn, id: q.id(a), desc: q.desc(a), rect: r, fixed: q.fixed(a), inDialog: !!a.closest('dialog[open],[role=dialog],[aria-modal=true]') }
   })
 }
 
 async function runFocusWalk(page, ctx, { stateOpen }) {
   if (skip.has('focus') && skip.has('traps') && skip.has('order') && skip.has('target')) return
-  await page.evaluate(() => { window.scrollTo(0, 0); document.activeElement && document.activeElement.blur && document.activeElement.blur() })
+  await page.evaluate(() => { window.__qa.lastActive = null; window.scrollTo(0, 0); document.activeElement && document.activeElement.blur && document.activeElement.blur() })
   await page.evaluate(() => { const s = document.createElement('i'); s.id = '__qa_start'; s.tabIndex = -1; document.body.prepend(s); s.focus({ preventScroll: true }); s.remove() })
   const candidates = await page.evaluate(() => window.__qa.candidates().map(e => ({ id: window.__qa.id(e), desc: window.__qa.desc(e), radio: e.matches('input[type=radio]') ? e.name || '?' : null })))
   const seen = new Map() // id -> step
@@ -327,20 +317,9 @@ async function runFocusWalk(page, ctx, { stateOpen }) {
 
   // focus order against visual order
   if (!skip.has('order')) {
-    const rowTol = 12
     for (let i = 1; i < walk.length; i++) {
-      const a = walk[i - 1], b = walk[i]
-      if (a.fixed || b.fixed) continue
-      const ay = a.rect.dy, by = b.rect.dy
-      const sameRow = Math.abs((ay + a.rect.h / 2) - (by + b.rect.h / 2)) <= Math.max(rowTol, Math.min(a.rect.h, b.rect.h) / 2)
-      const up = by + b.rect.h / 2 < ay + a.rect.h / 2 - Math.max(rowTol, Math.min(a.rect.h, b.rect.h) / 2)
-      const left = b.rect.dx + b.rect.w / 2 < a.rect.dx + a.rect.w / 2 - 8
-      // nested/overlapping boxes (button inside a card link area) are not a reading-order jump
-      const overlap = a.rect.dx < b.rect.dx + b.rect.w && a.rect.dx + a.rect.w > b.rect.dx && a.rect.dy < b.rect.dy + b.rect.h && a.rect.dy + a.rect.h > b.rect.dy
-      if (overlap) continue
-      if (up && b.nextColumn) continue // the top of the next column
-      if (up) add(ctx, 'order', `focus moves UP the page (${Math.round(ay)}px -> ${Math.round(by)}px)`, `${a.desc}  ->  ${b.desc}`)
-      else if (sameRow && left) add(ctx, 'order', 'focus moves LEFT along a row', `${a.desc}  ->  ${b.desc}`)
+      const issue = orderIssue(walk[i - 1], walk[i])
+      if (issue) add(ctx, 'order', issue, `${walk[i - 1].desc}  ->  ${walk[i].desc}`)
     }
   }
   return walk
@@ -469,6 +448,7 @@ async function runReserve(page, base, motion) {
 async function prepare(page) {
   await page.addScriptTag({ path: axeSrc })
   await page.evaluate(PAGE_HELPERS)
+  await page.evaluate(`window.__qa.inNextColumn = ${inNextColumn}`)
   await page.evaluate(() => document.fonts && document.fonts.ready)
 }
 

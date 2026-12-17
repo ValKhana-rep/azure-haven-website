@@ -39,7 +39,7 @@ export default {
     <p>Call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>, or <a href="${href('contact')}">find the front desk’s details</a>.</p>
   </div>
 
-  <div class="my-stays__empty" data-role="empty" data-hides-reserve-bar hidden>
+  <div class="my-stays__empty" data-role="empty" data-reading-order="columns" data-hides-reserve-bar hidden>
     <h2 class="my-stays__subhead" id="my-stays-empty-title">No requests saved in this browser</h2>
     <p>When you request a stay, package, treatment, table or experience, it is listed here. Start with whichever is closest to what you have in mind.</p>
     <p data-role="cta-wrap"><a class="my-stays__cta" href="${reserveHref()}">Request a reservation</a></p>

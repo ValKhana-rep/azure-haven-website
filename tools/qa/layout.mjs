@@ -24,7 +24,8 @@
 //               never paint the no-JS layout with JavaScript on, so the start is the no-JS page with data-js added by hand;
 //               otherwise it is the no-JS layout. Compared with the JS-on page, every run, not left to paint timing.
 //   weight      first load at 390 above 1.5 MB (HTML + every request before any scrolling), external or failed requests
-//   console     page errors and console errors
+//   console     page errors and console errors (fonts that exist but that Chromium refuses to load on file:// are left out
+//               here and in weight: RULES.fileFontArtifact)
 //   zoom200     html font-size 200%: no overflow, clipping or overlap; text must actually scale
 //   forced      forced-colors: no overflow, clipping or overlap; controls keep a border or outline; focus ring survives
 //   nojs        JavaScript off: <main>, one <h1>, most of the text, nothing stuck at opacity 0
@@ -359,6 +360,7 @@ const notes = []
 const fail = (page, w, mode, check, detail) => issues.push({ page, w, mode, check, detail })
 
 function attach(page, track) {
+  const isFileFontArtifact = (e) => { const u = RULES.fileFontArtifact(page.url(), e); return !!u && fs.existsSync(fileURLToPath(u)) }
   page.on('request', (r) => { track.reqs.push(r.url()) })
   page.on('requestfinished', async (r) => {
     const u = r.url()
@@ -370,8 +372,13 @@ function attach(page, track) {
       track.sizes.push({ url: u, size })
     } catch { track.sizes.push({ url: u, size: 0 }) }
   })
-  page.on('requestfailed', (r) => { track.failed.push(r.url() + ' ' + (r.failure()?.errorText || '')) })
-  page.on('console', (m) => { if (m.type() === 'error') track.errors.push('console: ' + m.text()) })
+  page.on('requestfailed', (r) => {
+    const text = r.failure()?.errorText || ''
+    if (!isFileFontArtifact({ kind: 'request', text, url: r.url() })) track.failed.push(r.url() + ' ' + text)
+  })
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !isFileFontArtifact({ kind: 'console', text: m.text(), url: m.location().url })) track.errors.push('console: ' + m.text())
+  })
   page.on('pageerror', (e) => track.errors.push('page error: ' + e.message))
 }
 

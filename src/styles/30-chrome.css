@@ -235,6 +235,7 @@
       inset-inline: 0;
       inset-block-end: 0;
       z-index: var(--z-bar);
+      container: reserve-bar / inline-size;
       /* The bar's space is capped in px: at 200% text the label doubles and nothing else does, so it stays one line and the
          bar keeps its 65px instead of 140 (WCAG 1.4.10, 2.4.11). At 100% the caps equal the rem sizes. */
       --bar-pad: min(var(--s2), 8px);
@@ -258,6 +259,13 @@
       text-decoration: none;
     }
     .reserve-bar__link:hover { background: var(--magenta-deep); }
+    /* Large text on a narrow phone (rem here is the page's real text size): the long label would wrap and grow the bar, so
+       it becomes "Reserve". The rest of the label stays in the link's accessible name, after the words that are seen. */
+    .reserve-bar__short { display: none; }
+    @container reserve-bar (width < 9.5rem) {
+      .reserve-bar__long { display: none; }
+      .reserve-bar__short { display: inline; }
+    }
   }
 
   /* ================================================================ footer: night on the chart.

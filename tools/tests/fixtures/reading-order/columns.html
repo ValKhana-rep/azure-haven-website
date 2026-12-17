@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Reading order fixture</title>
+<!-- tools/tests/reading-order.test.mjs. Two real columns, marked: the left one is read to its foot, then the right one from its top. -->
+<style>
+  body { margin: 0; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .low { padding-top: 300px; }
+  button { inline-size: 120px; block-size: 40px; }
+</style>
+<main data-reading-order="columns">
+  <div class="low"><button>Foot of the left column</button></div>
+  <div><button>Top of the right column</button></div>
+</main>
+</html>

@@ -76,3 +76,25 @@ export function isFixedChrome(positions) {
 export function isOverlapReportable(aIsChrome, bIsChrome) {
   return Boolean(aIsChrome) === Boolean(bIsChrome)
 }
+
+const FILE_WOFF2 = /^file:\/\/[^?#]+\.woff2$/
+const FONT_CORS = /^Access to font at '(file:\/\/[^']+\.woff2)' from origin 'null' has been blocked by CORS policy\b/
+
+/**
+ * The .woff2 URL behind a font failure that only happens because the audit opens pages on file://, or null. Chromium
+ * refuses every cross-origin font there, whatever the site does; over http the same fonts load. One refusal shows up as
+ * two console errors and one failed request, and nothing else is recognised:
+ *   { kind: 'console', text: "Access to font at 'file://….woff2' … blocked by CORS policy…" }
+ *   { kind: 'console', text: 'Failed to load resource: net::ERR_FAILED', url: 'file://….woff2' }
+ *   { kind: 'request', text: 'net::ERR_FAILED', url: 'file://….woff2' }
+ * The caller still has to check that the font file exists: a missing one fails in exactly the same way.
+ */
+export function fileFontArtifact(pageUrl, { kind, text, url = '' }) {
+  if (!/^file:/.test(pageUrl || '')) return null
+  if (kind === 'console') {
+    const cors = FONT_CORS.exec(text)
+    if (cors) return cors[1]
+    return text === 'Failed to load resource: net::ERR_FAILED' && FILE_WOFF2.test(url) ? url : null
+  }
+  return kind === 'request' && text === 'net::ERR_FAILED' && FILE_WOFF2.test(url) ? url : null
+}

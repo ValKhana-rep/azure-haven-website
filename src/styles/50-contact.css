@@ -137,7 +137,8 @@
     & .contact-find__where > * + * { margin-block-start: var(--s4); }
     & .contact-find__address { margin-block-start: var(--s5); font: 300 var(--step-3) / 1.2 var(--serif); font-style: normal; max-inline-size: 16em; }
     & .contact-find__where p { max-inline-size: 34em; }
-    & .contact-find__where > .contact-find__times { margin-block-start: var(--s6); grid-template-columns: repeat(2, minmax(0, 1fr)); max-inline-size: 30rem; }
+    /* two columns, or one when large text on a narrow phone leaves no room for both */
+    & .contact-find__where > .contact-find__times { margin-block-start: var(--s6); grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7rem, 34%)), 1fr)); max-inline-size: 30rem; }
     & .contact-find__early { color: var(--fg-2); }
     & .contact-find__subtitle { font-size: var(--step-2); }
     & .contact-hours { inline-size: 100%; margin-block-start: var(--s4); border-collapse: collapse; border-block-end: var(--hair) solid var(--rule); }

@@ -54,7 +54,7 @@ export default {
   <div class="page-head__aside contact-intro__aside">${compass({ cls: 'contact-intro__compass' })}</div>
 </section>
 
-<section class="contact-form" id="message" aria-labelledby="message-title">
+<section class="contact-form" id="message" data-reading-order="columns" aria-labelledby="message-title">
   <div class="contact-form__intro">
     <h2 class="contact-form__title" id="message-title">Send a message</h2>
     <p class="contact-form__how" id="message-how">This opens your own email app with the message already written. Nothing is sent from this site: you send it from your mail app.</p>

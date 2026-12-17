@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Reading order fixture</title>
+<!-- tools/tests/reading-order.test.mjs. The defect: Step 1 is seen above Step 2, but Tab reaches Step 2 first. Their wrappers are side by side. -->
+<style>
+  body { margin: 0; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .low { padding-top: 300px; }
+  button { inline-size: 120px; block-size: 40px; }
+</style>
+<main>
+  <div class="low"><button>Step 2</button></div>
+  <div><button>Step 1</button></div>
+</main>
+</html>
