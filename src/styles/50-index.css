@@ -51,6 +51,8 @@
   }
   .page--index .daychart__plate[hidden] { display: none; }
   .page--index :is(.daychart__sky, .daychart__sea) { grid-column: 1 / -1; grid-row: 2; }
+  /* the chart light (the magenta flare) is 0px wide without this: the global svg max-width:100% resolves against its 0px box */
+  .page--index .daychart__light svg { max-inline-size: none; }
   .page--index :is(.daychart__art, .daychart__marks) { grid-column: 2; grid-row: 2; left: 0; right: 0; }
   .page--index .daychart__art { width: 100%; }
   /* the wrapper sits in the strip only (a spanning item would not size the strip); its now line is drawn down
