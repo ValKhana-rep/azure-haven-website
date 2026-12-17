@@ -84,7 +84,9 @@
     & .contact-form__send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); margin-block-start: var(--s2); }
     & .contact-form__note { margin: 0; color: var(--fg-2); font-size: var(--step--1); max-inline-size: 30em; flex: 1 1 16rem; }
     & .contact-form__status { margin: 0; font-weight: 500; }
-    & .contact-form__status:empty { display: none; }
+    /* the live region stays in the accessibility tree from page load, so its first message is announced. Empty, it takes
+       no box and no grid gap: it is pulled out of flow and clipped to nothing (the visually-hidden pattern). */
+    & .contact-form__status:empty { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     @media (width >= 40rem) {
       & .contact-form__form { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 0; border-inline: var(--hair) solid var(--rule); }
       & .contact-form__field--topic, & .contact-form__field--message, & .contact-form__send, & .contact-form__status { grid-column: 1 / -1; }

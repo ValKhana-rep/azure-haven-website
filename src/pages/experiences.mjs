@@ -31,9 +31,9 @@ const facts = (e) => html`<dl class="facts experience__facts">
 const action = (e) => html`<p class="experience__action"><a class="button button--primary" href="${reserveHref(e.id)}" aria-label="Request this experience: ${e.name}">Request this experience</a></p>`
 
 const catamaran = (e) => html`<article class="experience experience--${e.id}" id="${e.id}" aria-labelledby="${e.id}-h">
-  <figure class="experience__media experience__media--scene">
+  <div class="experience__media experience__media--scene" aria-hidden="true">
     ${scene('catamaran-dawn', { cls: 'experience__scene' })}
-  </figure>
+  </div>
   <div class="experience__body">
     <h2 class="experience__title" id="${e.id}-h">${e.name}</h2>
     <p class="experience__lede">${e.description}</p>
@@ -75,9 +75,9 @@ const cookingClass = (e) => {
 }
 
 const falls = (e) => html`<article class="experience experience--${e.id}" id="${e.id}" aria-labelledby="${e.id}-h">
-  <figure class="experience__media experience__media--scene">
+  <div class="experience__media experience__media--scene" aria-hidden="true">
     ${scene('falls-pool', { cls: 'experience__falls' })}
-  </figure>
+  </div>
   <div class="experience__body">
     <h2 class="experience__title" id="${e.id}-h">${e.name}</h2>
     <p class="experience__lede">${e.description}</p>

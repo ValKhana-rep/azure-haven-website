@@ -36,7 +36,6 @@ export default {
       { name: seaGrape.name, when: `Sleeps ${seaGrape.guests}`, line: firstSentence(seaGrape.description), to: href('stay', seaGrape.id) },
       { name: mangoWalk.name, when: `Sleeps ${mangoWalk.guests}`, line: lastSentence(mangoWalk.description), to: href('stay', mangoWalk.id) },
       { name: firefly.name, when: firefly.meal, line: firefly.description, to: href('dining', `outlet-${firefly.id}`) },
-      { name: blueHole.name, when: blueHole.duration, line: blueHole.description, to: href('experiences', blueHole.id) },
     ]
 
     return html`
@@ -83,7 +82,7 @@ export default {
   <div class="haven-coast__head">
     ${spot('almond-tree', { cls: 'haven-coast__art' })}
     <h2 class="haven-coast__title" id="haven-coast-title">The coast</h2>
-    <p class="haven-coast__intro">${stat(/coast/).value} of it, too rocky for the crowds. What sits on it, from first light on:</p>
+    <p class="haven-coast__intro">${stat(/coast/).value} of it, too rocky for the crowds. Along it, from first light on:</p>
   </div>
   <ol class="haven-coast__list">
     ${shore.map((p) => html`<li class="haven-coast__place">
@@ -92,6 +91,7 @@ export default {
       <p class="haven-coast__line">${p.line}</p>
     </li>`)}
   </ol>
+  <p class="haven-coast__trip">A trip out from here: <a href="${href('experiences', blueHole.id)}">${blueHole.name}</a>. ${blueHole.description} ${blueHole.duration}.</p>
 </section>
 
 <section class="haven-quote" aria-labelledby="haven-quote-title">

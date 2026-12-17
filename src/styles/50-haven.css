@@ -32,7 +32,9 @@
     }
     & .haven-family__text > .haven-family__links { margin-block-start: var(--s6); }
     & .haven-family__links > li { margin: 0; }
-    & .haven-family__links a { display: inline-block; padding-block: var(--s2); font-weight: 500; text-decoration-color: var(--accent); }
+    /* at rest these underline in ink; magenta (the accent) appears on hover only */
+    & .haven-family__links a { display: inline-block; padding-block: var(--s2); font-weight: 500; text-decoration-color: var(--ink); }
+    & .haven-family__links a:hover { text-decoration-color: var(--accent); }
 
     & .haven-facts__title { font-size: var(--step-2); max-inline-size: none; }
     & .haven-facts__list {
@@ -122,6 +124,7 @@
     & .haven-coast__name a:hover { text-decoration-color: var(--accent); }
     & .haven-coast__when { grid-area: when; margin: var(--s1) 0 0; color: var(--fg-2); font-size: var(--step--1); font-weight: 500; }
     & .haven-coast__line { grid-area: line; margin: var(--s3) 0 0; max-inline-size: 34em; }
+    & .haven-coast__trip { margin: 0; max-inline-size: 34em; }
     @media (width >= 48rem) {
       & .haven-coast__place {
         grid-template-columns: 2.25rem minmax(0, 5fr) minmax(0, 6fr);
