@@ -72,7 +72,9 @@ export default {
       <h2 id="my-stays-dialog-title">Withdraw this request?</h2>
       <p data-role="dialog-what"></p>
       <p data-role="dialog-policy" hidden></p>
-      <p>It stays listed here, marked as withdrawn. This does not cancel anything with the Haven: if you emailed or phoned the front desk about it, contact them to cancel.</p>
+      ${ctx.target === 'connected'
+        ? html`<p>It stays listed here, marked as withdrawn. This does not cancel anything with the Haven: if you have already sent it from <a href="/help/my-tickets">My tickets</a>, reply on your ticket to cancel.</p>`
+        : html`<p>It stays listed here, marked as withdrawn. This does not cancel anything with the Haven: if you emailed or phoned the front desk about it, contact them to cancel.</p>`}
       <div class="my-stays__dialog-actions">
         <button value="keep" autofocus>Keep it</button>
         <button value="withdraw" data-testid="confirm-withdraw">Withdraw</button>
