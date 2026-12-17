@@ -198,7 +198,9 @@
   }
   @media (width < 40rem) {
     /* a name that still does not fit (between the container thresholds) ellipsizes instead of running under Menu */
-    .site-header__name { font-size: 1.3125rem; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+    /* The clip box is taller than the glyphs' em box (line-height 1 leaves the ascent and descent 5-6px outside the line),
+       so the padding keeps that area inside the box; the negative margin cancels it, so the header does not move. */
+    .site-header__name { font-size: 1.3125rem; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; padding-block: 0.3em; margin-block: -0.3em; }
     .site-header__inner { gap: var(--s2); }
     .site-header__brand { min-inline-size: 0; }
     .site-header__reserve { padding-inline: 1rem; }
