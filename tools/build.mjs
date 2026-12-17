@@ -5,10 +5,15 @@
 //   node tools/build.mjs --strict        also fail (exit 1) when an expected page is missing or a check warns
 //   node tools/build.mjs --pages=DIR --out=DIR [--styles=DIR] [--assets=DIR]   build other page modules into another folder (tests, stubs)
 //   node tools/build.mjs --target=connected [--strict]   the connected build: same pages, written to dist-connected/
+//   node tools/build.mjs --target=connected --connected-assets=DIR   connected-only assets from DIR (default src/connected/assets)
 //
 // Targets. "public" (the default) writes site/, the committed public site: nothing in it links to the Hub.
 // "connected" writes dist-connected/ (never committed): the same pages with the Hub's request links and copy
-// (page bodies receive { target } as their second argument). Its assets are copied from site/assets/{img,fonts,js}.
+// (page bodies receive { target } as their second argument). Its assets are copied from site/assets/{img,fonts,js},
+// then src/connected/assets/ (connected-only: js/wren-ai.js) over them. js/concierge.js is generated from the public one with
+// the setRemote hook patched in (src/lib/connected-concierge.mjs; an edit that no longer fits fails the build). Its pages also carry
+// <meta name="wren-endpoint"> and load wren-ai.js after concierge.js, and it writes assets/data/wren-knowledge.json
+// (the public facts from content/site-data.mjs; see src/lib/wren-knowledge.mjs). The public build has none of these.
 // Every URL in both builds is relative, so either folder works under a sub-path such as /azure-haven/; the one
 // exception is the Hub's own root-relative /help/ links in the connected build, which are not checked here.
 //
@@ -25,6 +30,8 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { usesSprite } from '../src/lib/sprite.mjs'
 import { minifyCss } from './minify-css.mjs'
+import { connectedConcierge } from '../src/lib/connected-concierge.mjs'
+import { wrenKnowledge, WREN_KNOWLEDGE_FILE } from '../src/lib/wren-knowledge.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = Object.fromEntries(
@@ -47,6 +54,8 @@ const STYLES_DIR = path.resolve(ROOT, args.styles || 'src/styles')
 const ICONS_FILE = path.join(SITE_DIR, 'assets/img/icons.svg')
 const STRICT = !!args.strict
 const HUB_PREFIX = '/help/' // the Haven's helpdesk, served at the host root beside this site; connected build only
+// Assets only the connected build carries (wren-ai.js). Copied over <out>/assets; never part of site/.
+const CONNECTED_ASSETS_DIR = path.resolve(ROOT, args['connected-assets'] || 'src/connected/assets')
 
 /** Pages the contract lists. Missing ones are reported, not fatal (unless --strict). */
 const EXPECTED = ['index', 'offers', 'stay', 'spa', 'dining', 'experiences', 'haven', 'faq', 'contact', 'reserve', 'my-stays', 'policies', '404']
@@ -308,6 +317,26 @@ if (CONNECTED) {
     const from = path.join(SITE_DIR, 'assets', sub)
     if (fs.existsSync(from)) fs.cpSync(from, path.join(OUT_DIR, 'assets', sub), { recursive: true })
   }
+  // Connected-only assets (wren-ai.js) come from their own folder, never from site/, so GitHub Pages never serves them.
+  if (fs.existsSync(CONNECTED_ASSETS_DIR)) fs.cpSync(CONNECTED_ASSETS_DIR, path.join(OUT_DIR, 'assets'), { recursive: true })
+  else warn(rel(CONNECTED_ASSETS_DIR), 'missing; the connected build has no wren-ai.js')
+  // concierge.js: the public one with the AI hook patched in, so the two cannot drift apart.
+  const concierge = path.join(SITE_DIR, 'assets/js/concierge.js')
+  try {
+    fs.writeFileSync(path.join(OUT_DIR, 'assets/js/concierge.js'), connectedConcierge(fs.readFileSync(concierge, 'utf8')))
+  } catch (e) {
+    fail(rel(concierge), e.message)
+  }
+  // Wren's knowledge: the public facts from site-data, for the Hub's Wren service.
+  const knowledge = path.join(OUT_DIR, WREN_KNOWLEDGE_FILE)
+  fs.mkdirSync(path.dirname(knowledge), { recursive: true })
+  fs.writeFileSync(knowledge, wrenKnowledge(data))
+}
+// A connected-only script in site/ would be published on GitHub Pages and copied into the connected build twice over.
+for (const f of layoutMod.CONNECTED_TAIL_SCRIPTS || []) {
+  if (fs.existsSync(path.join(SITE_DIR, 'assets/js', f))) {
+    warn(rel(path.join(SITE_DIR, 'assets/js', f)), `connected-only script in the public site: move it to ${rel(path.join(CONNECTED_ASSETS_DIR, 'js', f))}`)
+  }
 }
 
 // ---------------------------------------------------------------- CSS
@@ -363,9 +392,9 @@ for (const f of pageFiles) {
     // The sprite is inlined only on pages that reference one, so a page with no icons carries no sprite bytes.
     // The header and footer are part of the rendered page too: an icon there counts, so render without the sprite
     // first, then again with it when the body or that rendered chrome uses an icon.
-    const bare = layoutMod.layout(page, body, data, { icons: '', css: hasCss, source: where })
+    const bare = layoutMod.layout(page, body, data, { icons: '', css: hasCss, source: where, target: TARGET })
     const doc = usesSprite(body, bare)
-      ? layoutMod.layout(page, body, data, { icons, css: hasCss, source: where })
+      ? layoutMod.layout(page, body, data, { icons, css: hasCss, source: where, target: TARGET })
       : bare
     built.push({ slug: page.slug, where, page, doc, body })
   } catch (e) {
@@ -416,9 +445,11 @@ for (const b of built) {
         if (hash && !ids.get(target).has(safeDecode(hash))) warn(where, `link "${raw}": no id="${hash}" on ${target}.html`)
         continue
       }
-      // Any other local URL is a file: under site/, or the generated site.css under the output folder.
+      // Any other local URL is a file: under site/, or the generated site.css under the output folder. The connected
+      // build also has connected-only files (wren-ai.js) that exist only in its output folder.
       const name = safeDecode(file).replace(/^\/+/, '')
-      const abs = path.join(name.startsWith('assets/css/') ? OUT_DIR : SITE_DIR, name)
+      const inOut = name.startsWith('assets/css/') || (CONNECTED && fs.existsSync(path.join(OUT_DIR, name)))
+      const abs = path.join(inOut ? OUT_DIR : SITE_DIR, name)
       if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
         if (r.tag === 'use' && hash) { // <use href="file.svg#id">: the id must be in that file
           const frag = safeDecode(hash)
