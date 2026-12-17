@@ -84,16 +84,28 @@ describe('connected target', () => {
     }
   })
 
-  test('the three Hub links are root-relative /help/ links', () => {
+  test('the Hub links are plain root-relative /help/ links, with no POST form and no query string', () => {
     assert.match(read(out, 'contact.html'), /<a href="\/help\/my-tickets\/new">Raise a request<\/a>/)
     assert.match(read(out, 'my-stays.html'), /<a href="\/help\/my-tickets">My tickets<\/a>/)
-    assert.match(read(out, 'reserve.html'), /<form class="reserve-form" data-reserve-form novalidate action="\/help\/my-tickets\/new" method="post">/)
+    const reserve = read(out, 'reserve.html')
+    assert.match(reserve, /<a class="button button--primary" href="\/help\/my-tickets\/new">Send request to the Haven<\/a>/)
+    assert.doesNotMatch(reserve, /method="post"/i)
+    assert.doesNotMatch(reserve, /action="\/help/)
+    for (const f of ['contact.html', 'my-stays.html', 'reserve.html']) {
+      assert.doesNotMatch(read(out, f), /\/help\/[^"]*\?/, `${f} has a query string on a Hub link`)
+    }
   })
 
-  test('the final step reads "Send request to the Haven" and is the only save path', () => {
+  test('the reserve flow still saves locally: step 3 says "Save my request", and no inline script takes over', () => {
     const html = read(out, 'reserve.html')
-    assert.match(html, /data-reserve-submit hidden>Send request to the Haven</)
-    assert.doesNotMatch(html, /Save my request/)
+    assert.match(html, /data-reserve-submit hidden>Save my request</)
+    assert.doesNotMatch(html, /<script>\s*\(function \(\) \{\s*var form = document\.querySelector/)
+  })
+
+  test('the saved state keeps the reference, shows the sign-in line, and links to the Haven', () => {
+    const html = read(out, 'reserve.html')
+    assert.match(html, /Sign in with your Haven guest login, then include your reference and dates in the request\./)
+    assert.match(html, /data-testid="reference"/)
   })
 
   test('the request copy says it is a request, not a confirmed booking, and names the Haven guest login', () => {
@@ -104,9 +116,11 @@ describe('connected target', () => {
     }
   })
 
-  test('"saved only in this browser" is gone from the reserve page where the action goes to the Hub', () => {
-    assert.doesNotMatch(read(out, 'reserve.html'), /saved only in this browser/)
-    assert.doesNotMatch(read(out, 'reserve.html'), /Nothing has been sent\. This request is saved/)
+  test('the reserve copy says both things: saved here, and not sent until raised in My tickets', () => {
+    const html = read(out, 'reserve.html')
+    assert.match(html, /saved only in this browser until you raise it in My tickets/)
+    assert.match(html, /Saved here, not yet sent\./)
+    assert.match(html, /It is not sent to the Haven until you raise it in/)
   })
 
   test('the connected output has no Hub address, no :809x port, no fetch( and no XMLHttpRequest', () => {

@@ -44,7 +44,7 @@ export default {
       <div class="contact-intro__way"><dt class="contact-intro__label">Call</dt><dd><a class="contact-intro__route-link" href="${c.phoneHref}">${c.phone}</a></dd></div>
       <div class="contact-intro__way"><dt class="contact-intro__label">Write</dt><dd><a class="contact-intro__route-link" href="${c.emailHref}">${c.email}</a></dd></div>
     </dl>
-    <p class="contact-intro__route">To book a stay, a package, a treatment, a table or an experience, <a href="${reserveHref()}">request a reservation</a>. This page is for questions.${target === 'connected' ? html` To raise a request with the Haven, <a href="/help/my-tickets/new">Raise a request</a>. It is a request, not a confirmed booking: sign in with your Haven guest login.` : ''}</p>
+    <p class="contact-intro__route">To book a stay, a package, a treatment, a table or an experience, <a href="${reserveHref()}">request a reservation</a>. This page is for questions.${target === 'connected' ? html` Already planning a stay? <a href="/help/my-tickets/new">Raise a request</a> in the Haven's guest desk: sign in with your Haven guest login. It's a request, not a confirmed booking.` : ''}</p>
     <p class="page-head__hour"><span class="page-head__hour-name">Night</span> The front desk is ${c.frontDesk.toLowerCase()}</p>
   </div>
   <div class="page-head__aside contact-intro__aside">${compass({ cls: 'contact-intro__compass' })}</div>

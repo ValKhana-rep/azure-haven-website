@@ -1,7 +1,7 @@
 // Reservation request flow: the one booking route for every stay, package, treatment, table and experience.
 // Follows design/BOOKING-SPEC.md. With JS off this is a phone-and-email page with every item and price;
 // reserve.js reveals and drives the form (chooser, then steps 1 to 3, then the saved confirmation).
-import { html, raw, price, href } from '../lib/helpers.mjs'
+import { html, price, href } from '../lib/helpers.mjs'
 
 const KINDS = [
   { kind: 'stay', list: 'stays', label: 'A stay', legend: 'Which suite or villa?', page: 'stay', plural: 'Suites and villas' },
@@ -14,35 +14,9 @@ const KINDS = [
 // Experiences whose own description fixes the timing (BOOKING-SPEC section 5, experience).
 const FIXED_TIMING = new Set(['yard-cooking-class'])
 
-// The connected build's final step: a normal form POST to the Haven's helpdesk. Only the Hub path, never an address.
-const HUB_FORM = ' action="/help/my-tickets/new" method="post"'
+// Connected build only: the saved confirmation links to the Haven's helpdesk (a plain link, no data sent).
 const HUB_SEND = 'Send request to the Haven'
-// Connected build only. Steps 1 to 3 are reserve.js's. On step 3 the form posts to the helpdesk (a normal navigation, no
-// script network calls), so this stops reserve.js from saving the request locally, and it keeps the label and the
-// acknowledgement tick in step.
-const HUB_SCRIPT = `<script>
-(function () {
-  var form = document.querySelector('[data-reserve-form]');
-  var ack = document.getElementById('reserve-ack');
-  var err = document.getElementById('reserve-error-ack');
-  var send = document.querySelector('[data-reserve-submit]');
-  if (!form || !ack || !err || !send) return;
-  var label = '${HUB_SEND}';
-  new MutationObserver(function () { if (send.textContent !== label) send.textContent = label; })
-    .observe(send, { childList: true, characterData: true, subtree: true });
-  form.addEventListener('submit', function (ev) {
-    var step3 = form.querySelector('[data-reserve-step="3"]');
-    if (!step3 || step3.hidden) return;
-    ev.stopImmediatePropagation();
-    if (ack.checked) return;
-    ev.preventDefault();
-    err.textContent = 'Tick the box to confirm this is a request, not a confirmed booking.';
-    err.hidden = false;
-    ack.focus();
-  }, true);
-  ack.addEventListener('change', function () { if (ack.checked) err.hidden = true; });
-})();
-</script>`
+const HUB_LINK = '/help/my-tickets/new'
 
 const guestsText = (n) => `${n} ${n === 1 ? 'guest' : 'guests'}`
 const nightsText = (n) => `${n} ${n === 1 ? 'night' : 'nights'}`
@@ -90,7 +64,7 @@ export default {
 <div class="reserve" data-reserve data-delivery="${hub ? 'hub' : 'local'}">
   <header class="reserve__intro">
     <h1 class="reserve__title">Request a reser&shy;va&shy;tion</h1>
-    <p class="reserve__lede">Request a stay, a holiday package, a treatment, a table or an experience. Three short steps; for your details we ask only a name, an email and a phone number.${hub ? ' This is a request, not a confirmed booking. The Haven replies to confirm it. To send it, sign in with your Haven guest login.' : ''}</p>
+    <p class="reserve__lede">Request a stay, a holiday package, a treatment, a table or an experience. Three short steps; for your details we ask only a name, an email and a phone number.${hub ? ' It is a request, not a confirmed booking. You save it here, then raise it in My tickets with your Haven guest login.' : ''}</p>
     <p class="reserve__currency">Prices are in Jamaican dollars (JMD).</p>
   </header>
 
@@ -114,10 +88,8 @@ export default {
   </section>
 
   <div class="reserve__flow" data-reserve-flow hidden>
-    <p class="reserve__honesty-line">Times and dates are Jamaica time. ${hub ? 'This is a request, not a confirmed booking.' : 'Your request is saved only in this browser.'}</p>
-    <p class="reserve__storage-banner" data-reserve-storage-banner hidden>${hub
-      ? 'This browser is not letting the site save anything (private browsing or blocked site data). That does not stop your request: you can still send it to the Haven on the last step.'
-      : 'This browser is not letting the site save anything (private browsing or blocked site data). You can still fill in the form and email it, but the request will not be kept.'}</p>
+    <p class="reserve__honesty-line">Times and dates are Jamaica time. ${hub ? 'Your request is saved only in this browser until you raise it in My tickets.' : 'Your request is saved only in this browser.'}</p>
+    <p class="reserve__storage-banner" data-reserve-storage-banner hidden>This browser is not letting the site save anything (private browsing or blocked site data). You can still fill in the form and email it, but the request will not be kept.</p>
     <p class="visually-hidden" role="status" data-reserve-announce></p>
 
     <ol class="reserve-progress" aria-label="Progress" data-reserve-progress>
@@ -126,7 +98,7 @@ export default {
       <li class="reserve-progress__step" data-reserve-marker="3">Review</li>
     </ol>
 
-    <form class="reserve-form" data-reserve-form novalidate${hub ? raw(HUB_FORM) : ''}>
+    <form class="reserve-form" data-reserve-form novalidate>
       <div class="reserve-errors" data-reserve-errors hidden>
         <h2 class="reserve-errors__title" id="reserve-errors-title" tabindex="-1" data-reserve-errors-title>There is a problem</h2>
         <ul class="reserve-errors__list" data-reserve-error-list></ul>
@@ -214,9 +186,9 @@ export default {
 
       <section class="reserve-step reserve-step--details" data-reserve-step="2" aria-labelledby="reserve-step-2" hidden>
         <h2 class="reserve-step__title" id="reserve-step-2" tabindex="-1">Step 2 of 3: Your details</h2>
-        <div class="reserve-honesty" role="note"${hub ? '' : ' data-delivery-local'}>
+        <div class="reserve-honesty" role="note" data-delivery-local>
           <p>${hub
-            ? html`<strong>This is a request, not a confirmed booking.</strong> Nothing is confirmed until the Haven replies. On the last step you send it to the Haven: sign in with your Haven guest login, and the details you entered here go with it.`
+            ? html`<strong>Saved here, not yet sent.</strong> This request is saved in this browser on this device. It is not sent to the Haven until you raise it in <a href="${HUB_LINK}">My tickets</a>, where you sign in with your Haven guest login. You can remove it at any time in <a href="${href('my-stays')}">My stays</a>.`
             : html`<strong>Before you type anything: this site has no booking system.</strong> When you save, your request stays in this browser on this device. It is not sent to the Haven, and nobody there can see it until you email or phone. Anyone who uses this browser could read it. You can remove it at any time in <a href="${href('my-stays')}">My stays</a>.`}</p>
         </div>
         ${field('name', 'Name', html`<input class="field__input" type="text" id="reserve-name" name="name" autocomplete="name" required data-testid="name" aria-describedby="reserve-error-name">`)}
@@ -241,7 +213,7 @@ export default {
         <div class="field field--ack field--check" data-reserve-field="ack">
           <p class="field__error" id="reserve-error-ack" data-testid="error-ack" hidden></p>
           <input class="field__check" type="checkbox" id="reserve-ack" name="ack" value="yes" required data-testid="ack" aria-describedby="reserve-error-ack">
-          <label class="field__label" for="reserve-ack">${hub ? 'I understand this is a request, not a confirmed booking, and that the Haven replies to confirm it.' : 'I understand this request is saved only in this browser and has not been sent to the Haven.'}</label>
+          <label class="field__label" for="reserve-ack">${hub ? 'I understand this request is saved only in this browser and is not sent to the Haven until I raise it in My tickets.' : 'I understand this request is saved only in this browser and has not been sent to the Haven.'}</label>
         </div>
       </section>
 
@@ -262,7 +234,7 @@ export default {
       <div class="reserve-nav" data-reserve-nav>
         <button class="button button--secondary reserve-nav__back" type="button" data-testid="back" data-reserve-back hidden>Back</button>
         <button class="button button--primary reserve-nav__next" type="submit" data-testid="next" data-reserve-next>Continue</button>
-        <button class="button button--primary reserve-nav__submit" type="submit" data-testid="submit" data-reserve-submit hidden>${hub ? HUB_SEND : 'Save my request'}</button>
+        <button class="button button--primary reserve-nav__submit" type="submit" data-testid="submit" data-reserve-submit hidden>Save my request</button>
       </div>
     </form>
 
@@ -273,17 +245,19 @@ export default {
         <p class="reserve-saved__ref-value" aria-labelledby="reserve-ref-label"><strong data-testid="reference" data-reserve-reference></strong></p>
         <button class="button button--secondary" type="button" data-reserve-copy-ref>Copy reference</button>
       </div>
-      <div class="reserve-honesty"${hub ? '' : ' data-delivery-local'}>
+      <div class="reserve-honesty" data-delivery-local>
         ${hub
-          ? html`<p><strong>This is a request, not a confirmed booking.</strong> Nothing has been confirmed. Send it to the Haven with your Haven guest login.</p>
+          ? html`<p><strong>Saved here, not yet sent.</strong> This request is saved only in this browser on this device. It is not sent to the Haven until you raise it in <a href="${HUB_LINK}">My tickets</a>.</p>
         <p>To reach the front desk by email or phone instead: <a href="${c.emailHref}">${c.email}</a>, <a href="${c.phoneHref}">${c.phone}</a>.</p>`
           : html`<p><strong>Nothing has been sent. This request is saved only in this browser on this device.</strong></p>
         <p>Clearing this browser's site data removes it. To reach the Haven, email or phone: <a href="${c.emailHref}">${c.email}</a>, <a href="${c.phoneHref}">${c.phone}</a> (front desk ${frontDesk}).</p>`}
       </div>
       <p class="reserve-saved__actions">
-        <a class="button button--primary" href="${c.emailHref}" data-reserve-mailto>Email this request to the front desk</a>
+        ${hub ? html`<a class="button button--primary" href="${HUB_LINK}">${HUB_SEND}</a>
+        ` : ''}<a class="button ${hub ? 'button--secondary' : 'button--primary'}" href="${c.emailHref}" data-reserve-mailto>Email this request to the front desk</a>
         <button class="button button--secondary" type="button" data-reserve-copy-details>Copy request details</button>
-      </p>
+      </p>${hub ? html`
+      <p class="reserve-saved__hub">Sign in with your Haven guest login, then include your reference and dates in the request.</p>` : ''}
       <p class="reserve-saved__copy-fallback" data-reserve-copy-fallback hidden>
         <label for="reserve-copy-text">Select the text and press Ctrl+C or Cmd+C to copy it.</label>
         <textarea id="reserve-copy-text" readonly rows="6" data-reserve-copy-text></textarea>
@@ -300,7 +274,7 @@ export default {
   <section class="reserve-direct" aria-labelledby="reserve-direct-title" data-reserve-direct hidden>
     <h2 class="reserve-direct__title" id="reserve-direct-title">Rather phone or email?</h2>
     <p>The front desk is ${frontDesk}: <a href="${c.phoneHref}">${c.phone}</a>, or write to <a href="${mailto}">${c.email}</a>.</p>
-  </section>${hub ? raw(HUB_SCRIPT) : ''}
+  </section>
 </div>`
   },
 }
