@@ -11,14 +11,12 @@
     .faq-intro__aside { justify-self: center; inline-size: min(100%, 15rem); padding-block-end: var(--s4); }
   }
   @media (width < 60rem) {
-    /* narrow: the engraving stands on the arc at the right, in the band's foot, so it costs the
-       questions no height; the hour label keeps the left */
+    /* narrow: the engraving leaves the arc and sits in the flow after the head's text, at the right. The hour label
+       (absolute, over the arc) can grow at 200% text, so the art must not share its box at any size. */
     .faq-intro__aside {
-      position: absolute;
-      inset-inline-end: var(--gutter);
-      inset-block-end: calc(var(--arc-h) * 0.55);
       inline-size: clamp(4.5rem, 18vw, 7rem);
-      margin: 0;
+      margin: var(--s6) 0 0 auto;
+      justify-self: end;
     }
   }
   .faq-intro__jump { margin-block-start: var(--s6); }

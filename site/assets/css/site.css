@@ -2128,7 +2128,9 @@
     & .contact-form__send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); margin-block-start: var(--s2); }
     & .contact-form__note { margin: 0; color: var(--fg-2); font-size: var(--step--1); max-inline-size: 30em; flex: 1 1 16rem; }
     & .contact-form__status { margin: 0; font-weight: 500; }
-    & .contact-form__status:empty { display: none; }
+    /* the live region stays in the accessibility tree from page load, so its first message is announced. Empty, it takes
+       no box and no grid gap: it is pulled out of flow and clipped to nothing (the visually-hidden pattern). */
+    & .contact-form__status:empty { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     @media (width >= 40rem) {
       & .contact-form__form { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 0; border-inline: var(--hair) solid var(--rule); }
       & .contact-form__field--topic, & .contact-form__field--message, & .contact-form__send, & .contact-form__status { grid-column: 1 / -1; }
@@ -2581,14 +2583,12 @@
     .faq-intro__aside { justify-self: center; inline-size: min(100%, 15rem); padding-block-end: var(--s4); }
   }
   @media (width < 60rem) {
-    /* narrow: the engraving stands on the arc at the right, in the band's foot, so it costs the
-       questions no height; the hour label keeps the left */
+    /* narrow: the engraving leaves the arc and sits in the flow after the head's text, at the right. The hour label
+       (absolute, over the arc) can grow at 200% text, so the art must not share its box at any size. */
     .faq-intro__aside {
-      position: absolute;
-      inset-inline-end: var(--gutter);
-      inset-block-end: calc(var(--arc-h) * 0.55);
       inline-size: clamp(4.5rem, 18vw, 7rem);
-      margin: 0;
+      margin: var(--s6) 0 0 auto;
+      justify-self: end;
     }
   }
   .faq-intro__jump { margin-block-start: var(--s6); }
@@ -2701,7 +2701,9 @@
     }
     & .haven-family__text > .haven-family__links { margin-block-start: var(--s6); }
     & .haven-family__links > li { margin: 0; }
-    & .haven-family__links a { display: inline-block; padding-block: var(--s2); font-weight: 500; text-decoration-color: var(--accent); }
+    /* at rest these underline in ink; magenta (the accent) appears on hover only */
+    & .haven-family__links a { display: inline-block; padding-block: var(--s2); font-weight: 500; text-decoration-color: var(--ink); }
+    & .haven-family__links a:hover { text-decoration-color: var(--accent); }
 
     & .haven-facts__title { font-size: var(--step-2); max-inline-size: none; }
     & .haven-facts__list {
@@ -2791,6 +2793,7 @@
     & .haven-coast__name a:hover { text-decoration-color: var(--accent); }
     & .haven-coast__when { grid-area: when; margin: var(--s1) 0 0; color: var(--fg-2); font-size: var(--step--1); font-weight: 500; }
     & .haven-coast__line { grid-area: line; margin: var(--s3) 0 0; max-inline-size: 34em; }
+    & .haven-coast__trip { margin: 0; max-inline-size: 34em; }
     @media (width >= 48rem) {
       & .haven-coast__place {
         grid-template-columns: 2.25rem minmax(0, 5fr) minmax(0, 6fr);
@@ -2853,6 +2856,9 @@
   .page--index .hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); }
   /* one action, two quiet ways on: the secondaries read as links, not three equal pills */
   .page--index .hero__link { min-block-size: 24px; display: inline-flex; align-items: center; }
+  /* magenta is the one action, focus and the hour dot: at rest these underline in ink; hover keeps the accent */
+  .page--index .hero__link { text-decoration-color: var(--ink); }
+  .page--index .hero__link:hover { text-decoration-color: var(--accent); }
   /* the "now" label sits at the top of the plate so it never runs into the hour light near the curve's low ends */
   .page--index .daychart__now-label { bottom: auto; top: var(--s2); }
   .page--index .hero__facts {
@@ -2880,9 +2886,23 @@
   .page--index .day__intro { font: 300 var(--step-1) / 1.5 var(--serif); color: var(--fg-2); max-inline-size: 24em; margin: 0; }
   /* the chart art keeps two labels under the 14px floor; the floor wins on this page */
   .page--index :is(.daychart__key, .daychart__now-label) { font-size: var(--step--2); }
-  /* "Now in Negril" sits beside the now line with a gap, never on it (at the chart's end, to the line's left) */
-  .page--index .daychart__now-label { transform: translateX(var(--s2)); }
-  .page--index .daychart__now[data-edge="end"] .daychart__now-label { transform: translateX(calc(-100% - var(--s2))); }
+  /* "Now in Negril" sits beside the now line with a gap, never on it (at the chart's end, to the line's left).
+     It wraps inside a measure and is clamped to the plate, so it stays in the chart at every hour and text size. */
+  .page--index .daychart__now-label {
+    --label-w: min(9.5rem, 100% - var(--s2));
+    inline-size: var(--label-w);
+    box-sizing: border-box;
+    padding: 0.125rem 0.375rem;
+    border-radius: 2px;
+    /* a sky-coloured knockout: where the label crosses the curve or the now line at large text, they pass behind it */
+    background: var(--day-sky-hi);
+    white-space: normal;
+    transform: none;
+    left: clamp(0px, calc(var(--x) + var(--s2)), calc(100% - var(--label-w)));
+  }
+  .page--index .daychart__now[data-edge="end"] .daychart__now-label {
+    left: clamp(0px, calc(var(--x) - var(--s2) - var(--label-w)), calc(100% - var(--label-w)));
+  }
   /* the key carries the chart's side padding; the base measure on <p> would crush it at wide screens */
   .page--index .daychart__key { max-inline-size: none; }
   @media (width >= 60rem) {
