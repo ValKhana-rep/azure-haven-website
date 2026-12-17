@@ -85,18 +85,18 @@ export default {
     const figure = (p) => {
       const pic = PICTURE[p.id] || (p.photo ? { photo: p.photo } : null)
       if (!pic || pic.lead || pic.type) return ''
-      return html`<figure class="package__figure">${img(pic.photo, { alt: ALT[pic.photo] || '', sizes: '(min-width: 56rem) 66vw, 100vw' })}</figure>`
+      return html`<figure class="package__figure">${img(pic.photo, { alt: ALT[pic.photo] || '', sizes: '(min-width: 56rem) min(50.5vw, 45.5rem), 100vw' })}</figure>`
     }
 
     return html`<section class="page-head offers offers__intro" aria-labelledby="offers-title">
   <div class="page-head__text offers__text">
     <h1 class="page-head__title offers__title" id="offers-title">${intro.subheading}</h1>
     <p class="page-head__lede offers__lede">${intro.body}</p>
-    <p class="price-note offers__notice">${data.priceNotice}</p>
+    <p class="price-note offers__price-note">${data.priceNotice}</p>
   </div>
   ${lead
     ? html`<figure class="page-head__aside offers__lead">
-    ${img(`${lead.photo}-portrait`, { alt: ALT[lead.photo] || '', sizes: '(min-width: 60rem) 38vw, 100vw', eager: true })}
+    ${img(`${lead.photo}-portrait`, { alt: ALT[lead.photo] || '', sizes: '(min-width: 56rem) min(36.1vw, 32.5rem), 100vw', eager: true })}
     <figcaption class="offers__lead-caption"><a href="#${lead.id}-title">${lead.name}</a>, ${nightsText(lead.nights)}</figcaption>
   </figure>`
     : ''}

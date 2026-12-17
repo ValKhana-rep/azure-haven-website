@@ -12,7 +12,7 @@
       var parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Jamaica', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())
       var get = function (t) { for (var i = 0; i < parts.length; i++) if (parts[i].type === t) return +parts[i].value; return 0 }
       var shown = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Jamaica', hour: 'numeric', minute: '2-digit' })
-        .format(new Date()).replace(/\s?AM$/, ' am').replace(/\s?PM$/, ' pm')
+        .format(new Date()).replace(/\s?AM$/, '\u00a0am').replace(/\s?PM$/, '\u00a0pm') // no-break: the time never wraps from its am/pm
       return { minutes: (get('hour') % 24) * 60 + get('minute'), shown: shown }
     } catch (e) { return null }
   }
@@ -73,8 +73,7 @@
       panel.setAttribute('role', 'tabpanel')
       panel.setAttribute('aria-labelledby', b.id)
       panel.tabIndex = 0
-      var im = li.querySelector('img')
-      if (im) im.loading = 'eager'
+      // Photos stay lazy (the markup's default). select() makes the open hour's photo and its neighbours' eager on interaction.
     })
     marks.appendChild(light)
     plate.insertAdjacentElement('afterend', tabs)
@@ -103,6 +102,16 @@
         buttons[k].setAttribute('aria-selected', on ? 'true' : 'false')
         buttons[k].tabIndex = on ? 0 : -1
         dots[k].setAttribute('data-state', on ? 'on' : 'off')
+      })
+      // Images: at start-up the open hour's photo stays lazy (the chart sits below the fold at every width, so it loads as
+      // the reader scrolls to it). Once the reader moves, the open hour and its neighbours load now. Every other photo
+      // stays lazy, so a phone fetches one or three photos, not nine.
+      hours.forEach(function (li, k) {
+        var im = li.querySelector('img')
+        if (!im) return
+        if (k === i) im.loading = first ? 'lazy' : 'eager'
+        else if (!first && Math.abs(k - i) === 1) im.loading = 'eager'
+        else im.loading = 'lazy'
       })
       root.setAttribute('data-tone', hours[i].getAttribute('data-tone'))
       light.style.setProperty('--x', hours[i].getAttribute('data-x') + '%')

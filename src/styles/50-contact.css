@@ -48,7 +48,7 @@
       text-decoration-color: var(--rule-strong);
       transition: text-decoration-color var(--quick) var(--ease-out);
     }
-    & .contact-intro__route-link:hover { text-decoration-color: var(--accent); }
+    & .contact-intro__route-link:hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
     & .contact-intro__route { color: var(--fg-2); max-inline-size: 34em; }
     & .contact-intro__aside { display: grid; place-items: center; }
     & .contact-intro__compass { --ink: var(--night-ink-2); inline-size: min(100%, 15rem); max-block-size: 18rem; opacity: 0.9; }
@@ -90,14 +90,13 @@
     @media (width >= 40rem) {
       & .contact-form__form { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 0; border-inline: var(--hair) solid var(--rule); }
       & .contact-form__field--topic, & .contact-form__field--message, & .contact-form__send, & .contact-form__status { grid-column: 1 / -1; }
-      & .contact-form__field--topic > select { max-inline-size: 24rem; }
     }
     @media (width >= 60rem) {
       & .contact-form { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: start; }
       & .contact-form__intro { padding-block-start: var(--s5); grid-column: 1; grid-row: 1; }
       & .contact-form__form { grid-column: 2; grid-row: 1 / span 2; }
       /* the other way in closes the left column level with the panel's foot */
-      & .contact-form__fallback { grid-column: 1; grid-row: 2; align-self: end; padding-block-start: var(--s4); border-block-start: var(--hair) solid var(--rule); }
+      & .contact-form__fallback { grid-column: 1; grid-row: 2; align-self: start; padding-block-start: var(--s4); border-block-start: var(--hair) solid var(--rule); }
     }
 
     /* ---------------------------------------------------------------- events: words 7, two numbers 5 */
@@ -149,23 +148,26 @@
   }
 }
 
-/* the hours table stacks under 40rem (a container query on its section): each place, then its hours, as labelled rows.
-   A four-column-wide table cannot fit 200% text in a phone column without sideways scrolling. */
+/* the hours table becomes a timetable under 40rem (a container query on its section), like the FAQ quick facts on a
+   phone: the place left and its hours right on one ruled line, the hours dropping below only when they do not fit
+   (a long note, or 200% text). One rule per row, the first strong, the table's own foot rule closing the list.
+   The selectors carry tbody so they out-rank the wide table's cell padding and cell rules above (no double rules). */
 @layer pages {
   [data-page="contact"] .contact-hours { inline-size: 100%; }
   @container (width < 40rem) {
     [data-page="contact"] .contact-hours,
-    [data-page="contact"] .contact-hours tbody,
-    [data-page="contact"] .contact-hours tr { display: block; }
+    [data-page="contact"] .contact-hours tbody { display: block; }
     [data-page="contact"] .contact-hours thead { display: none; }
     [data-page="contact"] .contact-hours tbody tr {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--s1);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--s1) var(--s4);
       padding-block: var(--s3);
-      border-block-end: var(--hair) solid var(--rule);
+      border-block-start: var(--hair) solid var(--rule);
     }
-    [data-page="contact"] .contact-hours :is(th, td) { display: block; inline-size: 100%; min-inline-size: 0; padding: 0; border: 0; text-align: start; }
-    [data-page="contact"] .contact-hours tbody th { inline-size: 100%; padding: 0; }
+    [data-page="contact"] .contact-hours tbody tr:first-child { border-block-start-color: var(--rule-strong); }
+    [data-page="contact"] .contact-hours tbody :is(th, td) { display: block; inline-size: auto; min-inline-size: 0; max-inline-size: 100%; padding: 0; border: 0; text-align: start; }
   }
 }

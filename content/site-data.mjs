@@ -276,7 +276,7 @@ const siteData = {
     eyebrow: "The Bath House",
     heading: "Salt, cedar and the sound of the sea",
     body:
-      "Six treatment rooms behind louvered shutters, an outdoor soaking pool and a team that works with what the island grows — sea moss, blue mountain coffee, cedar and salt. Day guests are welcome by appointment.",
+      "Six treatment rooms behind louvered shutters, an outdoor soaking pool and a team that works with what the island grows — sea moss, Blue Mountain coffee, cedar and salt. Day guests are welcome by appointment.",
     // Day-guest rule from the FAQ. "Book at least a day ahead in holiday season."
     dayGuestNote: "Day guests are welcome by appointment, subject to availability.",
   },

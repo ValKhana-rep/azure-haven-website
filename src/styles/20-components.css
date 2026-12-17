@@ -50,12 +50,13 @@
     text-decoration-thickness: 1px;
     text-underline-offset: 0.22em;
   }
-  .button--text:hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  .button--text:hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
   .button:focus-visible { outline-offset: 3px; border-radius: var(--radius-pill); }
   .button[aria-disabled="true"], :where(.button, dialog form button):disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
-  /* groups of actions */
-  :where([class$="__actions"], [class$="__action"], [class$="__cta"]) {
+  /* groups of actions. Never on a table cell: a flex td drops out of the row's table layout, its box ends short
+     of the other cells and the row rule steps at the button column (the index stays table at tablet widths). */
+  :where([class$="__actions"], [class$="__action"], [class$="__cta"]):where(:not(td, th)) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -93,7 +94,7 @@
   :where(.site-main) > .page-head:last-child { margin-block-end: 0; }
   .page-head__title, .page-head > h1, .page-head :where(h1) {
     font-size: clamp(2.5rem, 1.6rem + 3.6vw, 4.75rem);
-    max-inline-size: 17ch;
+    max-inline-size: 8.5em; /* 17ch of Spectral 300, in em: ch would be read from the fallback until the font lands, and the title rewrapped on swap */
   }
   .page-head__lede {
     margin-block-start: var(--s5);
@@ -122,7 +123,7 @@
     :is(.page-head, .page-head > .page-head__text:only-child) > :where(h1) + * { margin-block-start: 0; }
     /* holds the empty top cell of the right column, so the reading column stacks from row 2 down and sits at the bottom */
     .page-head:not(:has(> .page-head__aside, > figure, > [class$="__media"]))::before { content: ""; grid-column: 2; grid-row: 1; }
-    :is(.page-head, .page-head > .page-head__text:only-child) > :where(h1) { grid-column: 1; grid-row: 1 / -1; max-inline-size: 14ch; }
+    :is(.page-head, .page-head > .page-head__text:only-child) > :where(h1) { grid-column: 1; grid-row: 1 / -1; max-inline-size: 7em; /* 14ch of Spectral 300 */ }
     /* the hour label is positioned against the whole band, not a grid cell */
     :is(.page-head, .page-head > .page-head__text:only-child) > .page-head__hour.page-head__hour { grid-column: auto; grid-row: auto; }
 
@@ -179,7 +180,7 @@
     margin-block-end: var(--s6);
     border-block-end: var(--hair) solid var(--rule-strong);
   }
-  :where(.reserve__intro, .my-stays__head) :where(h1) { font-size: var(--step-4); max-inline-size: 17ch; }
+  :where(.reserve__intro, .my-stays__head) :where(h1) { font-size: var(--step-4); max-inline-size: 8.5em; /* 17ch of Spectral 300 */ }
   :where(.reserve__intro, .my-stays__head) > p:nth-of-type(1) { margin-block-start: var(--s4); font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 34em; }
   :where(.reserve__intro, .my-stays__head) > p + p { margin-block-start: var(--s3); font-size: var(--step--1); }
   @media (width >= 60rem) {
@@ -217,7 +218,8 @@
     position: relative;
     margin: 0;
   }
-  :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) > img {
+  :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) > img,
+  :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) > :where(picture) > img {
     block-size: 100%;
     inline-size: 100%;
     object-fit: cover;
@@ -258,7 +260,7 @@
   }
   :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div :where(h1) {
     font-size: clamp(2.5rem, 1.6rem + 3.2vw, 4.25rem);
-    max-inline-size: 15ch;
+    max-inline-size: 7.5em; /* 15ch of Spectral 300 */
   }
   :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div > * + * { margin-block-start: var(--s4); }
   :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div > :where(p:not([class$="actions"], [class$="action"])):first-child {
@@ -435,7 +437,7 @@
     letter-spacing: -0.01em;
   }
   .compare tbody th a { text-decoration-color: var(--rule); }
-  .compare tbody th a:hover { text-decoration-color: var(--accent); }
+  .compare tbody th a:hover { text-decoration-color: var(--fg); }
   /* rates: right-aligned, set in the serif, so the eye reads them as a rate card */
   .compare :is(td[class$="__price"], td[data-label="Per night"], td[data-label="Rate"], td[data-label="Price"], td[data-label="From"]) {
     text-align: end;
@@ -551,9 +553,22 @@
     justify-items: center;
     gap: var(--s4);
     text-align: center;
-    /* the contours stay in the bottom padding, never behind the text (DESIGN 5) */
-    background: var(--art-contours) center bottom / 100% calc(var(--section-y) + 2.5rem) no-repeat;
+    position: relative;
+    isolation: isolate;
     border-block-start: var(--hair) solid var(--rule);
+  }
+  /* the contours stay in the bottom padding, never behind the text (DESIGN 5). The art is cropped to that strip,
+     so its top edge fades out: no contour ends in a hard cut and no crest shows as a stray dash under the links. */
+  .closing::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    block-size: calc(var(--section-y) + 2.5rem);
+    z-index: -1;
+    pointer-events: none;
+    background: var(--art-contours) center bottom / cover no-repeat;
+    mask-image: linear-gradient(to top, #000 35%, transparent 95%);
   }
   .closing > :where(h2) { max-inline-size: 20ch; font-size: var(--step-4); }
   .closing > * + * { margin-block-start: 0; }
@@ -632,7 +647,7 @@
     background: linear-gradient(var(--accent), var(--accent)) center / 100% 1.5px no-repeat;
     transform: rotate(180deg);
   }
-  :where(.site-main) summary:hover { color: var(--fg); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
+  :where(.site-main) summary:hover { color: var(--fg); text-decoration: underline; text-decoration-color: var(--fg); text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
   :where(.site-main) summary:focus-visible { outline-offset: 2px; }
   :where(.site-main) details > :not(summary) { padding-block-end: var(--s5); max-inline-size: var(--measure); }
   :where(.site-main) details > :not(summary) > * + * { margin-block-start: var(--s3); }
@@ -656,19 +671,30 @@
     padding: 0.625rem 0.875rem;
     border: var(--hair) solid var(--field-border);
     border-radius: var(--radius-field);
-    background: var(--field-bg);
+    background-color: var(--field-bg);
     color: var(--fg);
     font: 400 var(--step-0) / 1.4 var(--sans);
     transition: border-color var(--quick) ease, box-shadow var(--quick) ease;
   }
   :is(textarea.field__input, .field > textarea), .field__input--area { min-block-size: 9rem; }
-  :is(select.field__input, .field > select) {
+  /* selects carry an ink chevron so they never read as a text box. It is two hairline diagonals in var(--fg), so
+     it follows the night tone, sized in rem so it grows with 200% text. The field rule above and the :disabled rule
+     below set only background-color: a background shorthand there out-ranked this rule and wiped the chevron.
+     :not([multiple]) lifts this rule to the field rule's weight, so its end padding (room for the chevron) wins too.
+     In forced colors the gradients go and the system arrow comes back. */
+  :is(select.field__input, .field > select):not([multiple]) {
+    --chevron: 0.4375rem;
     appearance: none;
-    padding-inline-end: 2.75rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23003F5C' stroke-width='1.5'/%3E%3C/svg%3E");
+    padding-inline-end: calc(2rem + var(--chevron) * 2);
+    background-image:
+      linear-gradient(to bottom left, transparent calc(50% - 0.06rem), var(--fg) calc(50% - 0.06rem) calc(50% + 0.06rem), transparent calc(50% + 0.06rem)),
+      linear-gradient(to bottom right, transparent calc(50% - 0.06rem), var(--fg) calc(50% - 0.06rem) calc(50% + 0.06rem), transparent calc(50% + 0.06rem));
     background-repeat: no-repeat;
-    background-position: right 1rem center;
-    background-size: 0.75rem;
+    background-size: var(--chevron) var(--chevron);
+    background-position: right calc(1rem + var(--chevron)) center, right 1rem center;
+  }
+  @media (forced-colors: active) {
+    :is(select.field__input, .field > select):not([multiple]) { appearance: auto; background-image: none; padding-inline-end: 0.875rem; }
   }
   :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):hover:not(:disabled) { border-color: var(--fg); }
   :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):focus-visible {
@@ -682,7 +708,7 @@
   }
   :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):disabled, :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea))[readonly] {
     border-style: dashed;
-    background: var(--tint);
+    background-color: var(--tint);
     color: var(--fg-2);
     cursor: not-allowed;
   }
@@ -827,8 +853,12 @@
     clip-path: inset(50%) !important;
     white-space: nowrap !important;
   }
+  /* fixed, not absolute: an absolute link sat at the top of the document, so a guest who had scrolled and then pressed
+     Tab got focus on a link above the viewport. Fixed, it shows in the viewport at any scroll, over the fixed header
+     (z-index 100 is above the header, menu, Reserve bar and Wren). The target, main, lands under the header through
+     the scroll padding in 10-base.css. No transition: it answers a key press. */
   .skip-link {
-    position: absolute;
+    position: fixed;
     inset-inline-start: var(--s4);
     inset-block-start: var(--s3);
     z-index: 100;

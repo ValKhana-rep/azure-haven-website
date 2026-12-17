@@ -49,7 +49,8 @@
   function toHM(min) { return pad(Math.floor(min / 60)) + ':' + pad(min % 60) }
   function clock(min) {
     var h = Math.floor(min / 60) % 24
-    return (h % 12 || 12) + ':' + pad(min % 60) + ' ' + (h < 12 ? 'am' : 'pm')
+    // a no-break space keeps "7:00 pm" on one line
+    return (h % 12 || 12) + ':' + pad(min % 60) + '\u00a0' + (h < 12 ? 'am' : 'pm')
   }
   /** "8:00 am – 8:00 pm" -> {open, close} in minutes. */
   function parseHours(text) {

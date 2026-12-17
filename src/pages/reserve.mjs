@@ -63,7 +63,7 @@ export default {
     return html`
 <div class="reserve" data-reserve data-delivery="${hub ? 'hub' : 'local'}">
   <header class="reserve__intro">
-    <h1 class="reserve__title">Request a reser&shy;va&shy;tion</h1>
+    <h1 class="reserve__title">Request a <span class="reserve__title-word">reser&shy;va&shy;tion</span></h1>
     <p class="reserve__lede">Request a stay, a holiday package, a treatment, a table or an experience. Three short steps; for your details we ask only a name, an email and a phone number.${hub ? ' It is a request, not a confirmed booking. You save it here, then raise it in My tickets with your Haven guest login.' : ''}</p>
     <p class="reserve__currency">Prices are in Jamaican dollars (JMD).</p>
   </header>
@@ -256,7 +256,7 @@ export default {
         ` : ''}<a class="button ${hub ? 'button--secondary' : 'button--primary'}" href="${c.emailHref}" data-reserve-mailto>Email this request to the front desk</a>
         <button class="button button--secondary" type="button" data-reserve-copy-details>Copy request details</button>
       </p>${hub ? html`
-      <p class="reserve-saved__hub">Sign in with your Haven guest login, then include your reference and dates in the request.</p>` : ''}
+      <p class="reserve-saved__hub">Sign in with your Haven guest login, then include your reference and dates in the request. In the form, choose Booking as the type.</p>` : ''}
       <p class="reserve-saved__copy-fallback" data-reserve-copy-fallback hidden>
         <label for="reserve-copy-text">Select the text and press Ctrl+C or Cmd+C to copy it.</label>
         <textarea id="reserve-copy-text" readonly rows="6" data-reserve-copy-text></textarea>

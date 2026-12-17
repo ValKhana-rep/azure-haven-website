@@ -108,6 +108,13 @@ describe('connected target', () => {
     assert.match(html, /data-testid="reference"/)
   })
 
+  test('both links to the request form say which type to choose, and the public site never does', () => {
+    for (const f of ['reserve.html', 'contact.html']) {
+      assert.match(read(out, f), /In the form, choose Booking as the type\./, f)
+      assert.doesNotMatch(read(SITE, f), /choose Booking as the type/, f)
+    }
+  })
+
   test('the request copy says it is a request, not a confirmed booking, and names the Haven guest login', () => {
     for (const f of ['reserve.html', 'my-stays.html', 'contact.html']) {
       const html = read(out, f)

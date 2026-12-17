@@ -45,21 +45,21 @@ Do not use: "Best rate, booked direct", "Five-star dining", "Verified after depa
 ### Landmarks
 - Skip link: Skip to main content <!-- src: ui -->
 - Nav label (aria): Main <!-- src: ui -->
-- Footer nav labels (aria): Stay, Wellness, Dining and experiences, Contact and directions <!-- src: orig#footer -->
+- Footer nav labels (aria): Stay; Spa, dining and experiences <!-- src: orig#footer, regrouped: the Haven joins Stay, Contact moves under Find us -->
 
 ### Primary navigation (order)
 Holiday offers, Stay, Spa, Dining, Experiences, The Haven, FAQ, Contact <!-- src: orig#hero nav, tightened -->
 
 - Header button: Request a reservation <!-- src: orig#hero "Reserve", expanded to name the one route -->
 - Short header button on narrow screens: Reserve <!-- src: orig#hero -->
-- Account link: My stays. There is no sign-in; no accounts exist. <!-- src: contract (no backend); the original's "Sign in" is dropped -->
+- Account link: My stays. There is no sign-in; no accounts exist. In the phone menu and the footer, not the wide header. <!-- src: contract (no backend); the original's "Sign in" is dropped -->
 
 ### Footer
 - Blurb: Thirty-one suites on a half-mile of quiet Jamaican coast. A salt-water spa, a kitchen that cooks what the island gives, and very little else asked of you. <!-- src: orig#footer verbatim -->
 - Find us: Norman Manley Boulevard, Negril, Jamaica <!-- src: orig#contact -->
 - Phone: +1 (876) 000-0000 <!-- src: orig#contact, placeholder as is -->
 - Email: stay@azurehaven.example <!-- src: orig#contact, placeholder as is -->
-- Column headings: Stay, Wellness, Dining and experiences, Contact and directions <!-- src: orig#footer -->
+- Column headings: Stay; Spa, dining and experiences; Find us <!-- src: orig#footer, regrouped -->
 - Legal line: © 2026 Azure Haven. All rights reserved. <!-- src: orig#footer -->
 - Utility links: Policies, Accessibility, My stays <!-- src: orig#footer; "Cancellation policy" now points to the full policies page -->
 

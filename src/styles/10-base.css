@@ -8,6 +8,9 @@
     /* Anchors and focus land below the header's real bottom edge (--header-bottom, from chrome.js), not the static
        --header-h token: at 200% text the header wraps and is taller than the token (WCAG 2.4.11). */
     scroll-padding-block-start: calc(var(--header-bottom, var(--header-h)) + var(--s4));
+    /* Focus and anchors also stay clear of the phone Reserve bar (WCAG 2.4.11). chrome.js sets --reserve-bar-h to the
+       bar's height while it is shown and to 0px when a form hides it; it is unset (0) on desktop and without JS. */
+    scroll-padding-block-end: calc(var(--reserve-bar-h, 0px) + var(--s4));
     background: var(--paper);
     color-scheme: light;
     hanging-punctuation: first last;
@@ -17,9 +20,12 @@
   @media (prefers-reduced-motion: no-preference) {
     html:focus-within { scroll-behavior: smooth; }
   }
-  /* Menu open: the page stays put underneath. The gutter keeps the scrollbar's width so nothing moves sideways, and
-     overflow-anchor stops the browser moving the page while the header shrinks (chrome.js restores scrollY itself). */
-  html[data-scroll-locked] { overflow: hidden; scrollbar-gutter: stable; overflow-anchor: none; }
+  /* Menu open: the page stays put underneath, and overflow-anchor stops the browser moving it (chrome.js restores
+     scrollY itself). data-scroll-locked="gutter" only when a classic scrollbar was taking room: the gutter then keeps its
+     width so nothing moves sideways. With overlay or hidden scrollbars (phones) a stable gutter would add room that was
+     not there and push the header row, the Menu button with it, sideways by the scrollbar's width. */
+  html[data-scroll-locked] { overflow: hidden; overflow-anchor: none; }
+  html[data-scroll-locked="gutter"] { scrollbar-gutter: stable; }
 
   body {
     margin: 0;
@@ -41,7 +47,8 @@
   /* ---- type ---- */
   :where(h1, h2, h3, h4) {
     margin: 0;
-    overflow-wrap: break-word; /* a single long word at 200% text wraps instead of scrolling the page */
+    hyphens: auto; /* lang="en" on <html>: a long word breaks at a syllable with a hyphen, not mid-word */
+    overflow-wrap: break-word; /* last resort: a word that still does not fit (200% text) wraps instead of scrolling the page */
     font-family: var(--serif);
     font-weight: 300;
     line-height: 1.08;
@@ -49,8 +56,10 @@
     text-wrap: balance;
     color: inherit;
   }
-  :where(h1) { font-size: var(--step-5); letter-spacing: -0.024em; line-height: 1.02; }
-  :where(h2) { font-size: var(--step-4); letter-spacing: -0.02em; }
+  /* Display sizes stop at a share of their own container (cqi) plus a rem floor, so the longest word ("December", "Catamaran")
+     fits at 360px and 200% text while the type still grows with root text. Desktop is unchanged: the cap is above the scale. */
+  :where(h1) { font-size: min(var(--step-5), calc(19cqi + 0.5rem)); letter-spacing: -0.024em; line-height: 1.02; }
+  :where(h2) { font-size: min(var(--step-4), calc(19cqi + 0.5rem)); letter-spacing: -0.02em; }
   :where(h3) { font-size: var(--step-2); font-weight: 400; line-height: 1.18; }
   :where(h4) { font-size: var(--step-1); font-weight: 400; line-height: 1.25; }
   :where(p, ul, ol, dl, figure, blockquote, address, fieldset, table) { margin: 0; }
@@ -69,7 +78,10 @@
   /* ---- media ---- */
   :where(img, svg, video) { display: block; max-inline-size: 100%; block-size: auto; }
   :where(figure) { margin: 0; }
-  :where(figure, [class$="__media"]) > img {
+  /* a photo with a second crop (img() art) sits in <picture>; the picture adds no box, so the img lays out as if it were the figure's child */
+  :where(figure, [class$="__media"]) > picture { display: contents; }
+  :where(figure, [class$="__media"]) > img,
+  :where(figure, [class$="__media"]) > :where(picture) > img {
     inline-size: 100%;
     background: var(--shoal);
   }
@@ -83,7 +95,7 @@
     text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
     transition: text-decoration-color var(--quick) ease, color var(--quick) ease;
   }
-  :where(a):hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  :where(a):hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
   /* phone numbers wrap at spaces (and anywhere, if the column is narrower than one number) instead of running off a zoomed phone */
   :where(a[href^="tel:"]) { overflow-wrap: anywhere; }
   /* an email address has no spaces; let it break only when it would otherwise run off a narrow or zoomed screen */
@@ -120,11 +132,25 @@
 
   /* section heading rhythm: heading, then a short intro, then content */
   :where(.site-main section, .site-main article, .site-main header) > :where(h2) + :where(p) { margin-block-start: var(--s4); }
-  :where(.site-main section) > :where(h2) { max-inline-size: 22ch; }
+  :where(.site-main section) > :where(h2) { max-inline-size: 11em; /* 22ch of Spectral 300, in em so the measure does not change when the font swaps in */ }
   :where(.site-main section) > :where(h2, p) + :where(table, ul, ol, dl, div, figure, form, nav) { margin-block-start: var(--s6); }
   :where(.site-main section) > :where(table, ul, ol, dl, div, figure, form) + :where(p) { margin-block-start: var(--s5); }
   :where(.site-main section) > :where(p) + :where(p) { margin-block-start: var(--s3); }
   :where(.site-main :is(section, article, div)) > :where(*) + :where(h3) { margin-block-start: var(--s6); }
   :where(.site-main :is(section, article, div)) > :where(h3) + :where(*) { margin-block-start: var(--s2); }
   :where(.site-main :is(section, article, div)) > :where(p, ul, ol, dl, table, div, form) + :where(p, ul, ol, dl, div, form, table) { margin-block-start: var(--s4); }
+
+  /* Reduced motion: no transitions or animations anywhere. Durations go to 1ms rather than none, so transitionend and
+     animationend still fire for scripts. Presses stop moving (no scale). Focus rings are static, so they stay visible. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 1ms !important;
+      animation-delay: 0s !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      transition-delay: 0s !important;
+      scroll-behavior: auto !important;
+    }
+    .button:active, :where(dialog form button):active { transform: none !important; }
+  }
 }

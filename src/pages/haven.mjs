@@ -1,4 +1,4 @@
-import { html, img, href, reserveHref } from '../lib/helpers.mjs'
+import { html, img, href, reserveHref, OPENER_ART } from '../lib/helpers.mjs'
 import { routeMap, spot } from '../lib/chart.mjs'
 
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
@@ -32,10 +32,10 @@ export default {
 
     // Places on the coast, in the order a guest meets them through the day. Each line is the item's own words.
     const shore = [
-      { name: catamaran.name, when: catamaran.duration, line: catamaran.description, to: href('experiences', catamaran.id) },
-      { name: seaGrape.name, when: `Sleeps ${seaGrape.guests}`, line: firstSentence(seaGrape.description), to: href('stay', seaGrape.id) },
-      { name: mangoWalk.name, when: `Sleeps ${mangoWalk.guests}`, line: lastSentence(mangoWalk.description), to: href('stay', mangoWalk.id) },
-      { name: firefly.name, when: firefly.meal, line: firefly.description, to: href('dining', `outlet-${firefly.id}`) },
+      { name: catamaran.name, when: catamaran.duration, line: catamaran.description, to: href('experiences', `${catamaran.id}-h`) },
+      { name: seaGrape.name, when: `Sleeps ${seaGrape.guests}`, line: firstSentence(seaGrape.description), to: href('stay', `${seaGrape.id}-h`) },
+      { name: mangoWalk.name, when: `Sleeps ${mangoWalk.guests}`, line: lastSentence(mangoWalk.description), to: href('stay', `${mangoWalk.id}-h`) },
+      { name: firefly.name, when: firefly.meal, line: firefly.description, to: href('dining', `${firefly.id}-title`) },
     ]
 
     return html`
@@ -47,7 +47,8 @@ export default {
   <figure class="haven-intro__figure">
     ${img('photo-06', {
       alt: 'The infinity pool at Azure Haven, with palms and the deep blue sea beyond.',
-      sizes: '(max-width: 40rem) 190vw, (max-width: 64rem) 150vw, 100vw',
+      sizes: '100vw',
+      art: OPENER_ART('photo-06-portrait'),
       cls: 'haven-intro__img',
       eager: true,
     })}
@@ -91,7 +92,7 @@ export default {
       <p class="haven-coast__line">${p.line}</p>
     </li>`)}
   </ol>
-  <p class="haven-coast__trip">A trip out from here: <a href="${href('experiences', blueHole.id)}">${blueHole.name}</a>. ${blueHole.description} ${blueHole.duration}.</p>
+  <p class="haven-coast__trip">A trip out from here: <a href="${href('experiences', `${blueHole.id}-h`)}">${blueHole.name}</a>. ${blueHole.description} ${blueHole.duration}.</p>
 </section>
 
 <section class="haven-quote" aria-labelledby="haven-quote-title">

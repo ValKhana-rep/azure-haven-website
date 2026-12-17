@@ -40,6 +40,12 @@
     [data-page="stay"] .stay-compare__table td[data-label="Size"] { grid-column: 1 / -1; }
     [data-page="stay"] .stay-compare__size .scalebar__bar { inline-size: calc(var(--m) * 1.5px); }
   }
+  /* enlarged text on a phone (an em query, so it follows the text size): a name such as "Driftwood" is wider than what
+     the rate leaves beside it and ran under the price. The rate drops to its own line under the name. */
+  @container (width < 15em) {
+    [data-page="stay"] .stay-compare__table tbody th { grid-column: 1 / -1; }
+    [data-page="stay"] .stay-compare__table td[data-label="Per night"] { grid-column: 1 / -1; grid-row: 2; text-align: start; }
+  }
   [data-page="stay"] .stay-compare__note { max-inline-size: 34em; color: var(--fg-2); }
 
   /* ------------------------------------------------------------ the four stays: shared frame */
@@ -193,4 +199,17 @@
   [data-page="stay"] .stay-arrival__note { max-inline-size: 30em; }
   [data-page="stay"] .stay-close { margin-block-start: var(--section-y); }
   [data-page="stay"] .stay-close__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s6); }
+}
+
+/* paper: the Blue Mahoe band drops its dark ground (printers do not print it), so its ink turns black too */
+@layer pages {
+  @media print {
+    [data-page="stay"] .stay--blue-mahoe-house {
+      --bg: #fff; --fg: #000; --fg-2: #222; --rule: #999; --rule-strong: #000;
+      --accent: #000; --ink: #000; --paper: #fff;
+      color-scheme: light;
+      background: none;
+      color: #000;
+    }
+  }
 }

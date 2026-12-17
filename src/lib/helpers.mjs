@@ -22,32 +22,63 @@ const out = (v) => {
 export const html = (strings, ...vals) =>
   raw(strings.reduce((acc, s, i) => acc + s + (i < vals.length ? out(vals[i]) : ''), ''))
 
+/** A no-break space between a time and its am/pm ("7:00&nbsp;pm", "6&nbsp;pm"), so a line never breaks between
+    them. For a whole document: <script> and <style> contents are left alone (JSON and CSS must not get an entity). */
+export const keepTimes = (doc) =>
+  String(doc).split(/(<(script|style)\b[\s\S]*?<\/\2>)/i)
+    .map((part, i) => (i % 3 === 0 ? part.replace(/(\d) (am|pm)\b/g, '$1&nbsp;$2') : i % 3 === 1 ? part : ''))
+    .join('')
+
 /** J$1,240 (Jamaican dollars, decided by the owner). */
 export const price = (n) => `J$${Number(n).toLocaleString('en-US')}`
 export const href = (page, hash) => `${page}.html${hash ? `#${hash}` : ''}`
-export const reserveHref = (itemId) =>
-  itemId ? `reserve.html?item=${encodeURIComponent(itemId)}` : 'reserve.html'
+export const reserveHref = (itemId, kind) => {
+  const query = [itemId ? `item=${encodeURIComponent(itemId)}` : '', kind ? `kind=${encodeURIComponent(kind)}` : ''].filter(Boolean)
+  return query.length ? `reserve.html?${query.join('&')}` : 'reserve.html'
+}
 
-/** Responsive image. name = file stem in site/assets/img without the width, e.g. 'photo-10' or 'cascade-plate'. */
-export const img = (name, { alt = '', sizes = '100vw', cls = '', eager = false } = {}) => {
+const renditions = (name) => {
   const widths = fs.readdirSync(path.join(ROOT, 'site/assets/img'))
     .map((f) => f.match(new RegExp(`^${name}-(\\d+)\\.webp$`)))
     .filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b)
   if (!widths.length) throw new Error(`img(): no files for "${name}" in site/assets/img`)
   const file = (w) => `assets/img/${name}-${w}.webp`
   const meta = imageMeta(`${name}-${widths.at(-1)}.webp`)
+  return {
+    src: file(widths[Math.min(1, widths.length - 1)]),
+    srcset: widths.map((w) => `${file(w)} ${w}w`).join(', '),
+    dims: meta ? `width="${meta.width}" height="${meta.height}"` : '',
+  }
+}
+
+/** Responsive image. name = file stem in site/assets/img without the width, e.g. 'photo-10' or 'cascade-plate'.
+ *  sizes must describe the width the <img> box is laid out at (measure it; do not inflate it for object-fit: cover):
+ *  when a box is much taller than the photo, give it a crop that fits through `art` instead.
+ *  art = { name, media, sizes }: a second crop (e.g. 'photo-06-portrait') served through <picture> when `media` matches.
+ *  eager = the page's LCP photo: fetchpriority="high" and no lazy. Every other photo is lazy. */
+export const img = (name, { alt = '', sizes = '100vw', cls = '', eager = false, art = null } = {}) => {
+  const r = renditions(name)
   const attrs = [
-    `src="${file(widths[Math.min(1, widths.length - 1)])}"`,
-    `srcset="${widths.map((w) => `${file(w)} ${w}w`).join(', ')}"`,
+    `src="${r.src}"`,
+    `srcset="${r.srcset}"`,
     `sizes="${esc(sizes)}"`,
     `alt="${esc(alt)}"`,
-    meta ? `width="${meta.width}" height="${meta.height}"` : '',
+    r.dims,
     cls ? `class="${esc(cls)}"` : '',
     eager ? 'fetchpriority="high"' : 'loading="lazy"',
     'decoding="async"',
   ]
-  return raw(`<img ${attrs.filter(Boolean).join(' ')}>`)
+  const tag = `<img ${attrs.filter(Boolean).join(' ')}>`
+  if (!art) return raw(tag)
+  const a = renditions(art.name)
+  const source = [`media="${esc(art.media)}"`, `srcset="${a.srcset}"`, `sizes="${esc(art.sizes || sizes)}"`, a.dims].filter(Boolean).join(' ')
+  return raw(`<picture><source ${source}>${tag}</picture>`)
 }
+
+/** The full-bleed opener (index, haven) is a 4:5 box on phones (20-components, width < 40rem) and a tall box on
+ *  portrait tablets, so a 3:2 photo there is cropped to half its width and the phone fetches twice the pixels it shows.
+ *  Those screens get the photo's 4:5 crop instead, at the box's own width. */
+export const OPENER_ART = (name) => ({ name, media: '(width < 40rem), (orientation: portrait)', sizes: '100vw' })
 
 let metaCache
 const imageMeta = (file) => {

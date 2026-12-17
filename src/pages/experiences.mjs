@@ -1,5 +1,4 @@
 import { html, price, img, reserveHref } from '../lib/helpers.mjs'
-import { spot } from '../lib/chart.mjs'
 import { scene } from '../lib/scenes.mjs'
 
 // Experiences: each one drawn as its shape in time. Facts come from `data`; only connecting copy is written here.
@@ -28,7 +27,6 @@ const catamaran = (e) => html`<article class="experience experience--${e.id}" id
     <h2 class="experience__title" id="${e.id}-h">${e.name}</h2>
     <p class="experience__lede">${e.description}</p>
     <div class="experience__course">
-      ${spot('catamaran', { cls: 'experience__boat' })}
       <ol class="experience__shape experience__shape--sail" aria-label="The shape of the sail">
         <li class="experience__stage"><strong class="experience__verb">First light</strong> <span class="experience__note">The boat leaves.</span></li>
         <li class="experience__stage"><strong class="experience__verb">The reef</strong> <span class="experience__note">Out and back.</span></li>
@@ -48,7 +46,7 @@ const cookingClass = (e) => {
       <p class="experience__lede">${e.description}</p>
     </div>
     <figure class="experience__photo">
-      ${img('verandah', { alt: 'A verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, and a bowl of sea moss and ginger.', sizes: '(min-width: 82.5rem) 33rem, (min-width: 56rem) 38vw, 100vw', cls: 'experience__img' })}
+      ${img('verandah', { alt: 'A verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, and a bowl of sea moss and ginger.', sizes: '(min-width: 56rem) min(35.7vw, 32.125rem), 100vw', cls: 'experience__img' })}
     </figure>
     <div class="experience__close">
       ${facts(e)}

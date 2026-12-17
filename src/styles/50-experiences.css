@@ -83,8 +83,12 @@
       & .experience__boat { margin-block-end: var(--s2); }
     }
     @media (width >= 56rem) {
+      /* display: grid was missing, so on wide screens the drawing sat centred over the text with empty margins on both
+         sides; now it is a 7/5 split, the mirror of the falls below */
       & .experience--sunrise-catamaran {
+        display: grid;
         grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        column-gap: clamp(2.5rem, 6vw, 6rem);
         align-items: center;
       }
       & .experience--sunrise-catamaran { padding-block-start: var(--s8); }
@@ -188,6 +192,18 @@
     }
     & .experience__shape--half > .experience__stage { padding-block-start: var(--s4); }
     & .experience__shape--half > .experience__stage + .experience__stage { padding-inline-start: var(--s4); border-inline-start: var(--hair) solid var(--rule); }
+    /* narrow body (phones, enlarged text): the two parts stack, divided by a rule, so the second part never runs across
+       the vertical hairline. An em container query, the same as the sail. */
+    & .experience--blue-hole-and-falls > .experience__body { container-type: inline-size; }
+    @container (width < 26em) {
+      & .experience__shape--half { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      & .experience__shape--half > .experience__stage + .experience__stage {
+        padding-inline-start: 0;
+        border-inline-start: 0;
+        padding-block-start: var(--s4);
+        border-block-start: var(--hair) solid var(--rule);
+      }
+    }
     @media (width >= 56rem) {
       & .experience--blue-hole-and-falls { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(2.5rem, 6vw, 6rem); align-items: center; }
       & .experience--blue-hole-and-falls > .experience__media { grid-column: 2; grid-row: 1; }
@@ -211,6 +227,9 @@
     & .experiences-practical__list {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+      /* the base <dl> measure stopped the three columns at 960px and left a fourth of the row empty at 1440;
+         each column keeps a short measure of its own */
+      max-inline-size: none;
       gap: var(--s5) var(--s7);
     }
   }

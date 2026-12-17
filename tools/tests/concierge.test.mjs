@@ -235,6 +235,7 @@ check('Wren says the site does not say when it has no answer on smoking', /does 
 check('every answer has an attribution question and a link', wren.entries.every((e) => e.question && e.links.length))
 check('every bookable item links to reserve.html?item=<id>', ['stays', 'packages', 'treatments', 'outlets', 'experiences'].every((k) => data[k].every((i) => wren.byId[i.id].links.some((l) => l.href === `reserve.html?item=${i.id}`))))
 check('every FAQ answer links to faq.html#<id>', data.faq.items.every((f) => wren.byId[f.id].links.some((l) => l.href === `faq.html#${f.id}`)))
+check('only a couples treatment with no stated unit gets the per couple or per person caveat', data.treatments.every((t) => { const line = wren.byId[t.id].lines.join(' '); return /couple/i.test(t.name) && !t.priceUnit ? /per couple or per person/.test(line) : !/per couple or per person/.test(line) }) && data.treatments.some((t) => /couple/i.test(t.name) && !t.priceUnit) && data.treatments.some((t) => !/couple/i.test(t.name) && !t.priceUnit))
 check('every related id resolves', wren.entries.every((e) => e.related.every((id) => wren.byId[id])))
 check('suggested questions each find an answer', wren.suggested.every((q) => wren.search(q).type === 'answer'))
 check('first three suggested questions are the published ones', wren.search(wren.suggested[0]).entry.id === 'offers' && wren.search(wren.suggested[1]).entry.id === 'airport-transfers' && wren.search(wren.suggested[2]).entry.id === 'spa-day-guests')

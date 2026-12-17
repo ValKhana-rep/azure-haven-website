@@ -10,6 +10,19 @@
 @font-face { font-family: "Spectral"; src: url("../fonts/Spectral-400i.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 @font-face { font-family: "Hanken Grotesk"; src: url("../fonts/HankenGrotesk-var.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 
+/* Metric-matched fallbacks: the local face is scaled to the web font's advance widths and line box, so the text that
+   paints before the woff2 arrives wraps to the same lines and the swap does not move the page (it moved the stay
+   page's compare table about 55px at 768, and the my-stays empty state at 360). Values measured in Chromium
+   against the files above: size-adjust = web-font width / fallback width over a sample paragraph; the overrides are
+   the web font's ascent and descent divided by size-adjust; Spectral and Hanken have no line gap. */
+@font-face { font-family: "Spectral Fallback"; src: local("Georgia"); font-weight: 100 349; font-style: normal; size-adjust: 97.55%; ascent-override: 108.67%; descent-override: 47.16%; line-gap-override: 0%; }
+@font-face { font-family: "Spectral Fallback"; src: local("Georgia"); font-weight: 350 900; font-style: normal; size-adjust: 99.3%; ascent-override: 106.75%; descent-override: 46.33%; line-gap-override: 0%; }
+@font-face { font-family: "Spectral Fallback"; src: local("Georgia Italic"), local("Georgia-Italic"); font-weight: 100 349; font-style: italic; size-adjust: 88.81%; ascent-override: 119.35%; descent-override: 51.79%; line-gap-override: 0%; }
+@font-face { font-family: "Spectral Fallback"; src: local("Georgia Italic"), local("Georgia-Italic"); font-weight: 350 900; font-style: italic; size-adjust: 90.31%; ascent-override: 117.37%; descent-override: 50.94%; line-gap-override: 0%; }
+@font-face { font-family: "Hanken Grotesk Fallback"; src: local("Arial"), local("ArialMT"), local("Arimo"), local("Liberation Sans"); font-weight: 100 449; font-style: normal; size-adjust: 99.93%; ascent-override: 100.07%; descent-override: 30.02%; line-gap-override: 0%; }
+@font-face { font-family: "Hanken Grotesk Fallback"; src: local("Arial"), local("ArialMT"), local("Arimo"), local("Liberation Sans"); font-weight: 450 549; font-style: normal; size-adjust: 100.41%; ascent-override: 99.59%; descent-override: 29.88%; line-gap-override: 0%; }
+@font-face { font-family: "Hanken Grotesk Fallback"; src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"); font-weight: 550 900; font-style: normal; size-adjust: 94.68%; ascent-override: 105.62%; descent-override: 31.69%; line-gap-override: 0%; }
+
 @layer tokens {
   :root {
     /* ---- tier 1: the chart's inks ---- */
@@ -81,8 +94,8 @@
     --focus: var(--magenta);
 
     /* ---- type ---- */
-    --serif: "Spectral", Georgia, "Times New Roman", serif;
-    --sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --serif: "Spectral", "Spectral Fallback", Georgia, "Times New Roman", serif;
+    --sans: "Hanken Grotesk", "Hanken Grotesk Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
     --step--2: 0.875rem;   /* the floor: no text on the site is smaller than 14px */
     --step--1: 0.9375rem;
     --step-0: 1.0625rem;
