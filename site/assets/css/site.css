@@ -97,8 +97,6 @@
     --inset: max(var(--gutter), (100% - var(--page-max)) / 2);
     --section-y: clamp(3.5rem, 2rem + 4.5vw, 6.5rem);
     --header-h: 4.5rem;
-    --wren-w: 6.5rem;        /* the Ask Wren launcher, fixed into the header's last slot */
-    --wren-gap: var(--s5);
 
     /* ---- shape, line, motion ---- */
     --hair: 1px;
@@ -120,9 +118,8 @@
     --art-contours-night: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 320' preserveAspectRatio='xMidYMax slice'%3E%3Cg fill='none' stroke='%232E5A70' stroke-width='1'%3E%3Cpath d='M0 300 C180 250 300 310 470 262 S760 190 930 236 1120 280 1200 236'/%3E%3Cpath d='M0 268 C170 214 320 282 480 230 S770 150 940 204 1120 246 1200 198'/%3E%3Cpath d='M0 236 C160 180 330 250 500 196 S780 112 950 170 1130 210 1200 160'/%3E%3Cpath d='M0 200 C150 150 340 214 520 160 S790 74 960 134 1140 172 1200 120'/%3E%3Cpath d='M0 160 C140 118 360 176 540 122 S800 38 970 96 1150 132 1200 80' opacity='.7'/%3E%3Cpath d='M0 116 C130 84 380 136 560 82 S810 4 980 58 1160 92 1200 40' opacity='.5'/%3E%3C/g%3E%3C/svg%3E");
   }
 
-  /* phones: Ask Wren is its dot alone, so the header reserves the dot's width, not the full label's */
   @media (width < 40rem) {
-    :root { --header-h: 4rem; --wren-gap: var(--s2); --wren-w: 2.75rem; }
+    :root { --header-h: 4rem; }
   }
 
   /* ---- each page lives at one hour of the day (DESIGN.md, "Per-page assignments") ---- */
@@ -1158,10 +1155,6 @@
     min-block-size: var(--header-h);
     padding-inline: var(--inset);
   }
-  /* Wren's launcher is fixed into the header's last slot (see Wren below); the header keeps room for it */
-  html[data-js] .site-header__inner { padding-inline-end: calc(var(--inset) + var(--wren-w) + var(--wren-gap)); }
-  /* menu open: Wren is hidden, so the close button takes the corner */
-  html[data-js][data-menu-open] .site-header__inner { padding-inline-end: var(--inset); }
   .site-header__brand {
     display: inline-flex;
     align-items: center;
@@ -1177,6 +1170,15 @@
      container query follows the text size, so at 100% text this never applies (12rem = 192px; the narrowest
      phone leaves about 208px). */
   .site-header__inner { container: site-header / inline-size; }
+  /* Ask Wren keeps its label while the header row has room for it. 19rem (304px at 100% text) is the row width
+     below which brand, Menu and the label would collide; at 200% text the row is far narrower, so the label
+     collapses to the dot. The label stays in the DOM and the button keeps "Ask Wren" as its name. */
+  @container site-header (width < 19rem) {
+    .wren__launcher { inline-size: 2.75rem; padding: 0; }
+    .wren__launcher-label {
+      position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+  }
   @container site-header (width < 12rem) {
     .site-header__brand { flex: none; }
     .site-header__name { display: none; }
@@ -1291,11 +1293,6 @@
     .site-header__inner { gap: var(--s2); }
     .site-header__brand { min-inline-size: 0; }
     .site-header__reserve { padding-inline: 1rem; }
-    /* Ask Wren is its dot on phones; its name stays in the button for assistive tech */
-    .wren__launcher { inline-size: var(--wren-w); padding: 0; }
-    .wren__launcher-label {
-      position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-    }
     /* JS on: the phone Reserve bar carries the action and the header holds brand, menu and Wren.
        JS off: no bar and no Wren, so the header keeps Reserve and the nav wraps below. */
     html[data-js] .site-header__inner { flex-wrap: nowrap; }
@@ -1446,21 +1443,18 @@
 
   /* ================================================================ Wren, the concierge.
      A search with a log, not a chat. Never covers the Reserve actions (see design/pages/concierge.md). */
-  /* The launcher lives in the header's last slot on every width, so it never covers body text
-     and never competes with the phone Reserve bar. It is appended to <body> by concierge.js, so it
-     is placed with position: fixed against the sticky header. */
+  /* The launcher is the header's last item on every width (concierge.js mounts it in .site-header__inner), so it
+     never covers body text and never competes with the phone Reserve bar. It is in the flow, so the header row
+     makes room for it. Its label collapses to the dot only through the header container query above. */
   .wren__launcher {
-    position: fixed;
-    inset-block-start: calc((var(--header-h) - 2.75rem) / 2);
-    inset-inline-end: var(--inset);
-    z-index: var(--z-wren);
+    position: relative;
+    flex: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: var(--s2);
-    inline-size: var(--wren-w);
     min-block-size: 2.75rem;
-    padding: 0;
+    padding: 0 var(--s3);
     border: var(--hair) solid var(--sea-blue);
     border-radius: var(--radius-pill);
     background: var(--paper);

@@ -639,7 +639,9 @@
     foot.appendChild(document.createTextNode(' on the reserve page. The front desk is open 24 hours.'))
     dlg.appendChild(foot)
 
-    document.body.appendChild(launcher)
+    // In the header's last slot, so the header's container query can collapse its label (30-chrome.css).
+    var host = document.querySelector('.site-header__inner') || document.body
+    host.appendChild(launcher)
     document.body.appendChild(dlg)
 
     var opener = launcher

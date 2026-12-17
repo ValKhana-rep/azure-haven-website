@@ -95,8 +95,6 @@
     --inset: max(var(--gutter), (100% - var(--page-max)) / 2);
     --section-y: clamp(3.5rem, 2rem + 4.5vw, 6.5rem);
     --header-h: 4.5rem;
-    --wren-w: 6.5rem;        /* the Ask Wren launcher, fixed into the header's last slot */
-    --wren-gap: var(--s5);
 
     /* ---- shape, line, motion ---- */
     --hair: 1px;
@@ -118,9 +116,8 @@
     --art-contours-night: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 320' preserveAspectRatio='xMidYMax slice'%3E%3Cg fill='none' stroke='%232E5A70' stroke-width='1'%3E%3Cpath d='M0 300 C180 250 300 310 470 262 S760 190 930 236 1120 280 1200 236'/%3E%3Cpath d='M0 268 C170 214 320 282 480 230 S770 150 940 204 1120 246 1200 198'/%3E%3Cpath d='M0 236 C160 180 330 250 500 196 S780 112 950 170 1130 210 1200 160'/%3E%3Cpath d='M0 200 C150 150 340 214 520 160 S790 74 960 134 1140 172 1200 120'/%3E%3Cpath d='M0 160 C140 118 360 176 540 122 S800 38 970 96 1150 132 1200 80' opacity='.7'/%3E%3Cpath d='M0 116 C130 84 380 136 560 82 S810 4 980 58 1160 92 1200 40' opacity='.5'/%3E%3C/g%3E%3C/svg%3E");
   }
 
-  /* phones: Ask Wren is its dot alone, so the header reserves the dot's width, not the full label's */
   @media (width < 40rem) {
-    :root { --header-h: 4rem; --wren-gap: var(--s2); --wren-w: 2.75rem; }
+    :root { --header-h: 4rem; }
   }
 
   /* ---- each page lives at one hour of the day (DESIGN.md, "Per-page assignments") ---- */
