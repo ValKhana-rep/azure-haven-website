@@ -656,7 +656,7 @@
       return w.length > 4 && w !== 'cancer' && (distance(w, 'cancel', 1) <= 1 || distance(w, 'cancellation', 2) <= 2 || distance(w, 'refund', 1) <= 1)
     }
     // 'I can't make our reservation, the form won't submit': trouble with the page, not a cancellation.
-    var FORM_TROUBLE = /\b(forms?|submit\w*|buttons?|web ?page|this page|website|errors?|broken|not working|wont work|doesnt work|wont load|glitch\w*)\b/
+    var FORM_TROUBLE = /\b(forms?|submit\w*|buttons?|web ?page|this page|website|errors?|broken|not working|wont work|doesnt work|wont load|glitch\w*|payments?|pay|paying|cards?|declined|charged?|checkout page)\b/
     function asksToCancel(q) {
       var lower = foldAccents(q.toLowerCase()).replace(/[‘’`']/g, '').replace(/\s+/g, ' ').replace(/\bchanging (rooms?|tables?)\b/g, ' ')
       return CANCEL_RE.test(lower) || CANT_MAKE_IT.test(lower) || (CANT_MAKE_BOOKING.test(lower) && !FORM_TROUBLE.test(lower)) || CHANGE_RE.test(lower) || lower.split(/[^a-z]+/).some(nearCancel)
@@ -689,7 +689,9 @@
     var NUM = '(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)'
     var ADULTS_RE = new RegExp('\\b' + NUM + '\\s*(adults?|grown[- ]?ups?|parents?)\\b')
     // '2 guests and 2 kids': guests or people are the adults only when the children are named right after them
-    var GUESTS_AND_RE = new RegExp('\\b' + NUM + '\\s*(guests?|people|persons?),?\\s+(and|with|plus)\\s+(\\d|one|two|three|four|five|six|seven|eight|nine|ten|a|an)\\b')
+    var GUESTS_AND_RE = new RegExp('\\b' + NUM + '\\s*(guests?|people|persons?),?\\s+(and|plus)\\s+(\\d|one|two|three|four|five|six|seven|eight|nine|ten|a|an)\\b(?![^.?!]*\\b(included|including|among them|of whom)\\b)')
+    var PARENT_RE = /\b(a|one|single) (parent|adult|mum|mom|dad|grandparent)\b/
+    var OUR_KID_RE = /\b(our|my) (baby|child|toddler|infant|newborn|son|daughter|kid)\b(?!\s+(menus?|clubs?|pools?))/g
     var COUPLE_RE = /\b(a|one) couple\b|\b(my|our) (partner|wife|husband|spouse) and (i|me)\b|\b(me|i) and my (partner|wife|husband|spouse)\b/
     // '2 school-age children' or 'one small child': a number may come before up to two describing words; 'a'/'an' only right before the noun.
     var KID = '(kids?|children|child|babies|baby|infants?|toddlers?|teens?|teenagers?)\\b(?!\\s+(menus?|clubs?|pools?|areas?|activit\\w*|programs?|programmes?|polic\\w*|friendly))'
@@ -705,13 +707,16 @@
       var ad = ADULTS_RE.exec(lower), fam = FAMILY_RE.exec(lower), kids = 0, km
       KIDS_RE.lastIndex = 0
       while ((km = KIDS_RE.exec(lower))) kids += count(km[1] || km[2]) || 0 // '1 child and 1 infant' is 2
-      var people = PARTY_PEOPLE.exec(lower)
-      var forAny = people ? null : PARTY_FOR.exec(lower)
-      var v = people ? people[1] : forAny ? forAny[2] : null
-      var n = !v ? 0 : /^\d+$/.test(v) ? parseInt(v, 10) : NUMBER_WORDS[v] || 0
+      OUR_KID_RE.lastIndex = 0
+      while (OUR_KID_RE.exec(lower)) kids += 1 // 'our baby'
+      // every stated headcount is read, and the largest wins: '2 adults and 2 kids. There are 6 of us in all.' is 6
+      var n = 0, pm, pre = new RegExp(PARTY_PEOPLE.source, 'g')
+      while ((pm = pre.exec(lower))) n = Math.max(n, count(pm[1]) || 0)
+      var forAny = n ? null : PARTY_FOR.exec(lower)
+      if (forAny) n = count(forAny[2]) || 0
       if (kids > n && n) n = kids // 'room for 1 with 2 kids': at least the children
       var ga = ad ? null : GUESTS_AND_RE.exec(lower)
-      var adults = ad ? count(ad[1]) : ga ? count(ga[1]) : COUPLE_RE.test(lower) ? 2 : 0
+      var adults = ad ? count(ad[1]) : ga ? count(ga[1]) : COUPLE_RE.test(lower) ? 2 : PARENT_RE.test(lower) ? 1 : 0
       if (adults && kids) n = Math.max(n, adults + kids) // '7 people including 2 adults and 2 kids' stays 7
       if (fam) n = Math.max(n, count(fam[1]) || 0)
       return n >= 1 ? n : null
@@ -755,7 +760,7 @@
       // Topics the site says nothing about are checked on the raw words before any stemmed matching: "smoke" must not
       // find "pimento-smoked snapper" (smoked is a different word, and the regex is whole-word).
       // Children at the spa: the site publishes no rule, so no named treatment, headcount or room answer may say yes.
-      if (/\b(kids?|child(ren)?|toddlers?|teens?|teenagers?|infants?|babies|baby)\b/.test(lower0) && /\b(spa|bath[\s-]?house|treatments?|massages?|rituals?|scrubs?|wraps?)\b/.test(lower0)) return { type: 'none', tokens: [] }
+      if (/\b(kids?|child(ren)?|toddlers?|teens?|teenagers?|infants?|babies|baby|sons?|daughters?|minors?|under[\s-]?(1[0-8]|age)|\d{1,2}[\s-]?(years?|yrs?)[\s-]?olds?)\b/.test(lower0) && /\b(spa|bath[\s-]?house|treatments?|massages?|rituals?|scrubs?|wraps?)\b/.test(lower0)) return { type: 'none', tokens: [] }
       for (var u = 0; u < UNKNOWN_TOPICS.length; u++) {
         if (UNKNOWN_TOPICS[u][0].test(lower0)) return { type: 'none', tokens: [], topic: UNKNOWN_TOPICS[u][1] }
       }
