@@ -852,6 +852,8 @@
     function ask(q) {
       q = String(q || '').trim()
       if (!q) { say({ type: 'empty' }); return }
+      // One question at a time: while the AI is answering, a new question waits in the box (Ask and the chips are disabled).
+      if (busy) { if (!dlg.open) openPanel(); return }
       if (!dlg.open) openPanel()
       addMessage('You', function (b) { paragraphs(b, [q]) })
       var local = engine.search(q)
@@ -864,12 +866,25 @@
 
     // The remote answers first; Wren's own answer (local) is shown when it fails. The log is aria-live polite, so
     // "Thinking…" and then the answer are announced as they are added. Remote text goes in with textContent only.
+    // While it answers, only one request is in flight: Ask and the chips are disabled and the log is aria-busy, so each
+    // answer follows its own question and repeated Enter presses do not start more requests.
+    var busy = false
+    function setBusy(on) {
+      busy = on
+      if (on) log.setAttribute('aria-busy', 'true')
+      else log.removeAttribute('aria-busy')
+      send.disabled = on
+      var chips = dlg.querySelectorAll('.wren__chip')
+      for (var i = 0; i < chips.length; i++) chips[i].disabled = on
+    }
+
     function askAi(q, local) {
       var thinking = addMessage('Wren', function (b, m) {
         m.setAttribute('data-wren-thinking', '')
         m.setAttribute('data-testid', 'wren-thinking')
         b.appendChild(el('p', { class: 'wren__p wren__source' }, 'Thinking…'))
       })
+      setBusy(true)
       function settle() { if (thinking.parentNode) thinking.parentNode.removeChild(thinking) }
       askRemote(remote, q).then(function (r) {
         settle()
@@ -882,7 +897,8 @@
       }, function () {
         settle()
         say(local)
-      })
+      }).then(idle, idle) // even if showing the answer throws, Wren takes questions again
+      function idle() { setBusy(false) }
     }
 
     // Keep the Reserve action uncovered: measure fixed or sticky links to the reserve page and leave room for them.
