@@ -661,8 +661,9 @@
     }
     // "The Cascade for four people" names a table, not a room: the thing named is the answer. Stays keep the party answer, and
     // so does any question that also asks for a room.
+    var EVENT_RE = /\b(weddings?|receptions?|boardroom|meetings?|conferences?|(corporate|company|team|work|business) (retreat|offsite|day)|offsites?|functions?|events?|celebrations?|part(y|ies)(?! of))\b/
     var ROOM_RE = /\b(rooms?|suites?|villas?|house|stays?|accommodations?|sleeps?|lodging)\b/
-    var NOT_ROOM_RE = /\b(massages?|treatments?|spa|bath ?house|rituals?|tables?|restaurants?|breakfast|brunch|lunch|dinner|supper|class(es)?|tours?|trips?|excursions?|catamaran|boat|experiences?|transfers?)\b/
+    var NOT_ROOM_RE = /\b(massages?|treatments?|spa|bath ?house|rituals?|tables?|restaurants?|breakfast|brunch|lunch|dinner|supper|class(es)?|tours?|trips?|excursions?|catamaran|boat|experiences?|transfers?|taxis?|airport|shuttles?|rides?|pick[- ]?ups?)\b/
     function plainName(s) { return foldAccents(String(s).toLowerCase()).replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '') }
     var named = []
     ;['outlets', 'treatments', 'experiences', 'packages'].forEach(function (k) {
@@ -679,7 +680,16 @@
       var hit = named.filter(function (n) { return text.indexOf(' ' + n[0] + ' ') >= 0 })[0]
       return hit ? byId[hit[1]] : null
     }
+    var NUM = '(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)'
+    var ADULTS_RE = new RegExp('\\b' + NUM + '\\s*(adults?|grown[- ]?ups?)\\b')
+    var KIDS_RE = new RegExp('\\b(' + NUM.slice(1, -1) + '|a|an)\\s*(kids?|children|child|babies|baby|infants?|toddlers?|teens?|teenagers?)\\b')
+    var FAMILY_RE = new RegExp('\\bfamily of\\s*' + NUM + '\\b')
+    function count(v) { return /^\d+$/.test(v) ? parseInt(v, 10) : v === 'a' || v === 'an' ? 1 : NUMBER_WORDS[v] }
     function partySize(lower) {
+      // '2 adults and 2 kids' is 4 guests; 'a family of 4' is 4
+      var ad = ADULTS_RE.exec(lower), kd = KIDS_RE.exec(lower), fam = FAMILY_RE.exec(lower)
+      if (fam) return count(fam[1]) || null
+      if (ad && kd) return (count(ad[1]) + count(kd[1])) || null
       var people = PARTY_PEOPLE.exec(lower)
       var forAny = people ? null : PARTY_FOR.exec(lower)
       var v = people ? people[1] : forAny ? forAny[2] : null
@@ -733,6 +743,8 @@
       var forN = /\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/.test(lower0) && !ROOM_RE.test(lower0) && namedEntry(q)
       if (forN) return { type: 'answer', entry: forN, score: 99, cov: 1, alts: [], tokens: [] }
       var party = partySize(lower0)
+      // 'A wedding for 50 guests', 'a boardroom day for 15 people': an event headcount, not a room search.
+      if (party && byId['events-and-weddings'] && EVENT_RE.test(lower0)) return { type: 'answer', entry: byId['events-and-weddings'], score: 99, cov: 1, alts: [], tokens: [] }
       if (party && !ROOM_RE.test(lower0.replace(/\bbath[\s-]?house\b/g, ' '))) {
         var thing = namedEntry(q)
         if (thing) return { type: 'answer', entry: thing, score: 99, cov: 1, alts: [], tokens: [] }
