@@ -1,0 +1,95 @@
+/* 50-faq.css: Guest FAQ (owner: faq/policies/404 page designer). Late morning, type-led.
+   An answer in seconds: the head names 11 am check-out on the arc, the quick facts are set as a
+   tide table (large figures, ruled), and every group is a 4/8 split: the group's name on the
+   left, its questions ruled on the right, so the eye runs straight down the question column. */
+@layer pages {
+  /* ---------------------------------------------------------------- head: text left, cocoa and coffee right */
+  .faq-intro__aside { color: var(--fg); }
+  .faq-intro__aside > svg { inline-size: 100%; }
+  @media (width >= 60rem) {
+    .faq-intro.faq-intro { align-items: end; }
+    .faq-intro__aside { justify-self: center; inline-size: min(100%, 15rem); padding-block-end: var(--s4); }
+  }
+  @media (width < 60rem) {
+    /* narrow: the engraving leaves the arc and sits in the flow after the head's text, at the right. The hour label
+       (absolute, over the arc) can grow at 200% text, so the art must not share its box at any size. */
+    .faq-intro__aside {
+      inline-size: clamp(4.5rem, 18vw, 7rem);
+      margin: var(--s6) 0 0 auto;
+      justify-self: end;
+    }
+  }
+  .faq-intro__jump { margin-block-start: var(--s6); }
+  /* the shared opener rule (20-components, ":first-child > div > .page-head__hour") also catches a
+     page-head__text with an aside and puts the label at the band's left edge; put it back on the dot */
+  .faq-intro > .faq-intro__text > .page-head__hour {
+    inset-inline-start: calc(var(--hour-x) * 100%);
+    inset-block-end: calc(var(--hour-y) * var(--arc-h) * 0.925 + var(--arc-h) * 0.05 + 0.875rem);
+  }
+
+  /* ---------------------------------------------------------------- the 4/8 split shared by every block below the head */
+  [data-page="faq"] :is(.faq-facts, .faq-group) { margin-block: var(--s9) 0; }
+  [data-page="faq"] .faq-facts { margin-block-start: var(--s8); }
+  [data-page="faq"] .faq-group + .faq-group { margin-block-start: var(--s8); }
+  [data-page="faq"] .faq-help { margin-block-start: var(--s9); }
+  .faq-facts__title, .faq-group__title { font-size: var(--step-3); margin: 0 0 var(--s5); }
+  [data-page="faq"] :is(.faq-facts__list, .faq-group__items) { margin-block-start: 0; }
+
+  @media (width >= 60rem) {
+    [data-page="faq"] :is(.faq-facts, .faq-group) {
+      display: grid;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-items: start;
+    }
+    .faq-facts__title, .faq-group__title {
+      margin: 0;
+      padding-block-start: var(--s3);
+      border-block-start: var(--hair) solid var(--rule-strong);
+    }
+  }
+
+  /* ---------------------------------------------------------------- quick facts: a tide table */
+  .faq-facts__list.faq-facts__list {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    max-inline-size: none;
+    gap: 0 var(--s5);
+  }
+  .faq-facts__row { grid-column: span 2; }
+  .faq-facts__row:nth-child(4), .faq-facts__row:nth-child(5) { grid-column: span 3; }
+  .faq-facts__row--wide.faq-facts__row--wide { grid-column: 1 / -1; }
+  .faq-facts__list > .faq-facts__row:first-child,
+  .faq-facts__list > .faq-facts__row:nth-child(2),
+  .faq-facts__list > .faq-facts__row:nth-child(3) { border-block-start-color: var(--rule-strong); }
+  .faq-facts__row:not(.faq-facts__row--wide) dd {
+    font-size: var(--step-2);
+    font-weight: 300;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  .faq-facts__row--wide dd { max-inline-size: 31em; }
+  .faq-facts__row--wide dd a { margin-inline-start: 0.25em; font: 500 var(--step--1) / 1.6 var(--sans); }
+  /* phones: a timetable, label left and time right, one ruled line each; cancellation stays a sentence */
+  @media (width < 40rem) {
+    .faq-facts__list.faq-facts__list { grid-template-columns: minmax(0, 1fr); }
+    .faq-facts__row.faq-facts__row { grid-column: 1; }
+    .faq-facts__row:not(.faq-facts__row--wide) {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--s4);
+    }
+    .faq-facts__row:not(.faq-facts__row--wide) dd { margin: 0; font-size: var(--step-1); font-weight: 400; }
+    .faq-facts__list > .faq-facts__row:nth-child(n + 2) { border-block-start-color: var(--rule); }
+  }
+
+  /* ---------------------------------------------------------------- the questions */
+  .faq-group__items > .faq__item { max-inline-size: none; }
+  .faq-group__items > .faq__item:first-child { border-block-start-color: var(--rule-strong); }
+  .faq-group__items > .faq__item:last-child { border-block-end: var(--hair) solid var(--rule); }
+  .faq__question { padding-block: var(--s4); }
+  .faq__item[open] > .faq__question { color: var(--fg); }
+  .faq__answer { padding-block-end: var(--s6); }
+  .faq__answer > p:first-child { font-size: var(--step-0); line-height: 1.6; }
+  .faq__next { font-weight: 500; font-size: var(--step--1); }
+
+  /* ---------------------------------------------------------------- not answered here */
+  .faq-help > p { max-inline-size: 34em; }
+  .faq-help__links { margin-block-start: var(--s3); }
+}

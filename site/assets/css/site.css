@@ -1979,6 +1979,262 @@
 
 } /* @layer components */
 
+/* ---- src/styles/50-404.css ---- */
+/* 50-404.css: Page not found (owner: faq/policies/404 page designer). Night.
+   A patch of empty chart: depth contours and a compass, nothing else charted. The title stands
+   in that open water; the way back (two actions and a short index) sits in the right column.
+   The art never runs behind body text: on wide screens it holds the left 7 columns, on phones it
+   fades out above the lede. */
+@layer pages {
+  .not-found.not-found {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+    gap: var(--s6);
+    min-block-size: clamp(30rem, 72svh, 46rem);
+    padding-block: var(--s9) var(--s8);
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .not-found.not-found::before { content: none; }
+
+  .not-found__chart {
+    --ink: var(--fg-2);
+    position: absolute;
+    inset: 0 0 auto 0;
+    block-size: calc(var(--s9) + 6rem);
+    z-index: -1;
+    pointer-events: none;
+    mask-image: linear-gradient(to bottom, black 40%, transparent);
+  }
+  .not-found__contours path { opacity: .55; }
+  .not-found__compass {
+    position: absolute;
+    inset-block-start: var(--s6);
+    inset-inline-end: var(--gutter);
+    inline-size: clamp(4.5rem, 3rem + 5vw, 7.5rem);
+  }
+
+  .not-found__head { position: relative; }
+  .not-found__head > h1 { max-inline-size: 11ch; }
+  .not-found__mark {
+    margin-block-start: var(--s4);
+    font: italic 300 var(--step-1) / 1.4 var(--serif);
+    color: var(--fg-2);
+  }
+
+  .not-found__body > * + * { margin-block-start: var(--s5); }
+  .not-found__lead.not-found__lead { margin-block-start: 0; }
+  .not-found__actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
+
+  .not-found__links > ul {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s5);
+  }
+  .not-found__links li { margin: 0; border-block-start: var(--hair) solid var(--rule); }
+  .not-found__links a {
+    display: block;
+    padding-block: var(--s3);
+    font-weight: 500;
+    text-decoration-color: transparent;
+  }
+  .not-found__links a:hover { text-decoration-color: var(--accent); }
+  .not-found__desk { font-size: var(--step--1); color: var(--fg-2); max-inline-size: 30em; }
+
+  @media (width >= 60rem) {
+    .not-found.not-found {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-items: end;
+      padding-block: var(--s9);
+    }
+    .not-found__chart {
+      inset: 0 auto 0 0;
+      inline-size: 60%;
+      block-size: auto;
+      mask-image: linear-gradient(to right, black 70%, transparent);
+    }
+    .not-found__compass { inset-block-start: var(--s8); inset-inline: var(--inset) auto; }
+    .not-found__head { padding-block-end: var(--s2); }
+  }
+}
+
+/* ---- src/styles/50-contact.css ---- */
+/* 50-contact.css: Contact (owner: contact page designer). The night end of the day.
+   Order of the eye: a person, now (phone and email set large on the night band, the desk open 24 hours
+   on the arc); then the message form in one quiet panel; then Blue Mahoe House in two big numbers;
+   then where we are and when things are open. Scoped to [data-page="contact"]; tokens only. */
+@layer pages {
+  [data-page="contact"] {
+    /* every local grid starts as one shrinkable column, so long words and selects never widen the page */
+    & :is(.contact-form, .contact-events, .contact-find) { grid-template-columns: minmax(0, 1fr); }
+    /* addresses and numbers may break at zoomed text sizes rather than push the page sideways */
+    & .site-main a { white-space: normal; overflow-wrap: anywhere; }
+    /* words wrap at spaces; "anywhere" made the column's minimum width the width of one letter, so "Bath House" broke as "Hous e" */
+    & .contact-hours :is(th, td) { overflow-wrap: break-word; }
+    & :is(.contact-intro__text, .contact-form__intro, .contact-events__text, .contact-find__where) { min-inline-size: 0; }
+
+    /* ---------------------------------------------------------------- head (night tone from 00-tokens) */
+    & .contact-intro .page-head__hour-name { font-weight: 400; font-family: var(--serif); font-size: var(--step-1); margin-inline-end: 0.4em; }
+    /* the hour sits at the right end of the arc: hang its label from the right, above the dot, at every width */
+    & .contact-intro .page-head__hour {
+      inset-inline-start: auto;
+      inset-inline-end: var(--inset);
+      inset-block-end: calc(var(--hour-y) * var(--arc-h) * 0.925 + var(--arc-h) * 0.05 + var(--s6));
+      translate: none;
+      white-space: normal;
+      text-align: end;
+      max-inline-size: calc(100% - 2 * var(--gutter));
+      padding-inline: 0;
+    }
+    & .contact-intro__text > * + * { margin-block-start: var(--s5); }
+    & .contact-intro__ways { margin: var(--s7) 0 0; display: grid; gap: var(--s4); }
+    & .contact-intro__way {
+      display: grid;
+      grid-template-columns: 4rem minmax(0, 1fr);
+      align-items: baseline;
+      column-gap: var(--s4);
+      padding-block-start: var(--s4);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .contact-intro__label { color: var(--fg-2); font-size: var(--step--1); font-weight: 500; }
+    & .contact-intro__ways dd { margin: 0; min-inline-size: 0; }
+    & .contact-intro__route-link {
+      display: inline-block;
+      font: 300 var(--step-3) / 1.15 var(--serif);
+      font-variant-numeric: lining-nums;
+      color: var(--fg);
+      overflow-wrap: anywhere;
+      text-decoration-thickness: var(--hair);
+      text-underline-offset: 0.18em;
+      text-decoration-color: var(--rule-strong);
+      transition: text-decoration-color var(--quick) var(--ease-out);
+    }
+    & .contact-intro__route-link:hover { text-decoration-color: var(--accent); }
+    & .contact-intro__route { color: var(--fg-2); max-inline-size: 34em; }
+    & .contact-intro__aside { display: grid; place-items: center; }
+    & .contact-intro__compass { --ink: var(--night-ink-2); inline-size: min(100%, 15rem); max-block-size: 18rem; opacity: 0.9; }
+    @media (width < 60rem) {
+      & .contact-intro__aside { display: none; }
+    }
+    @media (width < 40rem) {
+      /* the hour dot sits at the right edge: hang the label from the right gutter */
+      & .contact-intro .page-head__hour { inset-block-end: calc(var(--arc-h) + var(--s3)); }
+      & .contact-intro:has(.page-head__hour) { padding-block-end: calc(var(--arc-h) + var(--s8) + var(--s6)); }
+      & .contact-intro__way { grid-template-columns: minmax(0, 1fr); row-gap: var(--s1); }
+    }
+
+    /* ---------------------------------------------------------------- the form: words 5, panel 7 */
+    & .contact-form { display: grid; gap: var(--s6); }
+    & .contact-form__intro > * + * { margin-block-start: var(--s4); }
+    & .contact-form__title { max-inline-size: none; }
+    & .contact-form__how { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 24em; }
+    & .contact-form__fallback { color: var(--fg-2); max-inline-size: 28em; }
+    & .contact-form__form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s5) var(--s5);
+      padding: clamp(1.25rem, 0.75rem + 2.5vw, 3rem);
+      background: var(--tint);
+      border: var(--hair) solid var(--rule);
+      margin-inline: calc(var(--gutter) * -1);
+      border-inline: 0;
+    }
+    & .contact-form__form > .field { margin: 0; max-inline-size: none; }
+    & .contact-form__field > :is(input, select, textarea) { inline-size: 100%; max-inline-size: none; }
+    & .contact-form__field > textarea { min-block-size: 10rem; }
+    & .contact-form__send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); margin-block-start: var(--s2); }
+    & .contact-form__note { margin: 0; color: var(--fg-2); font-size: var(--step--1); max-inline-size: 30em; flex: 1 1 16rem; }
+    & .contact-form__status { margin: 0; font-weight: 500; }
+    /* the live region stays in the accessibility tree from page load, so its first message is announced. Empty, it takes
+       no box and no grid gap: it is pulled out of flow and clipped to nothing (the visually-hidden pattern). */
+    & .contact-form__status:empty { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (width >= 40rem) {
+      & .contact-form__form { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 0; border-inline: var(--hair) solid var(--rule); }
+      & .contact-form__field--topic, & .contact-form__field--message, & .contact-form__send, & .contact-form__status { grid-column: 1 / -1; }
+      & .contact-form__field--topic > select { max-inline-size: 24rem; }
+    }
+    @media (width >= 60rem) {
+      & .contact-form { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: start; }
+      & .contact-form__intro { padding-block-start: var(--s5); grid-column: 1; grid-row: 1; }
+      & .contact-form__form { grid-column: 2; grid-row: 1 / span 2; }
+      /* the other way in closes the left column level with the panel's foot */
+      & .contact-form__fallback { grid-column: 1; grid-row: 2; align-self: end; padding-block-start: var(--s4); border-block-start: var(--hair) solid var(--rule); }
+    }
+
+    /* ---------------------------------------------------------------- events: words 7, two numbers 5 */
+    & .contact-events {
+      margin-block: 0;
+      padding-block: var(--section-y);
+      border-block: var(--hair) solid var(--rule-strong);
+      display: grid;
+      gap: var(--s7);
+    }
+    & .contact-events__text > * + * { margin-block-start: var(--s4); }
+    & .contact-events__text > h2 + p { margin-block-start: var(--s5); font: 300 var(--step-1) / 1.5 var(--serif); }
+    & .contact-events__title { max-inline-size: 18ch; font-size: var(--step-4); }
+    & .contact-events__text p { max-inline-size: 34em; }
+    & .contact-events__facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--s5); }
+    & .contact-events__fact {
+      display: flex;
+      flex-direction: column-reverse;
+      justify-content: flex-end;
+      gap: var(--s2);
+      padding-block-start: var(--s4);
+      border-block-start: var(--hair) solid var(--rule-strong);
+    }
+    & .contact-events__fact dd { margin: 0; font: 300 clamp(2.5rem, 1.6rem + 3.6vw, 5rem) / 1.15 var(--serif); letter-spacing: -0.02em; }
+    & .contact-events__fact dt { color: var(--fg-2); font-size: var(--step--1); font-weight: 500; }
+    @media (width >= 60rem) {
+      & .contact-events { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: center; }
+      & .contact-events__facts { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
+    }
+
+    /* ---------------------------------------------------------------- find us: where 7, hours 5 */
+    & .contact-find { display: grid; gap: var(--s7); }
+    & .contact-find__where > * + * { margin-block-start: var(--s4); }
+    & .contact-find__address { margin-block-start: var(--s5); font: 300 var(--step-3) / 1.2 var(--serif); font-style: normal; max-inline-size: 16em; }
+    & .contact-find__where p { max-inline-size: 34em; }
+    & .contact-find__where > .contact-find__times { margin-block-start: var(--s6); grid-template-columns: repeat(2, minmax(0, 1fr)); max-inline-size: 30rem; }
+    & .contact-find__early { color: var(--fg-2); }
+    & .contact-find__subtitle { font-size: var(--step-2); }
+    & .contact-hours { inline-size: 100%; margin-block-start: var(--s4); border-collapse: collapse; border-block-end: var(--hair) solid var(--rule); }
+    & .contact-hours thead th { padding-block: 0 var(--s2); color: var(--fg-2); font: 500 var(--step--1) / 1.35 var(--sans); text-align: start; }
+    & .contact-hours tbody :is(th, td) { padding-block: var(--s4); border-block-start: var(--hair) solid var(--rule); vertical-align: baseline; text-align: start; }
+    & .contact-hours tbody tr:first-child > * { border-block-start-color: var(--rule-strong); }
+    & .contact-hours tbody th { padding-inline-end: var(--s4); font-weight: 500; inline-size: 45%; }
+    & .contact-hours td { font: 400 var(--step-0) / 1.4 var(--serif); font-variant-numeric: tabular-nums lining-nums; }
+    @media (width >= 60rem) {
+      & .contact-find { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: start; }
+      & .contact-find__hours { padding-block-start: calc(var(--step-4) * 1.1 + var(--s5)); }
+    }
+  }
+}
+
+/* the hours table stacks under 40rem (a container query on its section): each place, then its hours, as labelled rows.
+   A four-column-wide table cannot fit 200% text in a phone column without sideways scrolling. */
+@layer pages {
+  [data-page="contact"] .contact-hours { inline-size: 100%; }
+  @container (width < 40rem) {
+    [data-page="contact"] .contact-hours,
+    [data-page="contact"] .contact-hours tbody,
+    [data-page="contact"] .contact-hours tr { display: block; }
+    [data-page="contact"] .contact-hours thead { display: none; }
+    [data-page="contact"] .contact-hours tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s1);
+      padding-block: var(--s3);
+      border-block-end: var(--hair) solid var(--rule);
+    }
+    [data-page="contact"] .contact-hours :is(th, td) { display: block; inline-size: 100%; min-inline-size: 0; padding: 0; border: 0; text-align: start; }
+    [data-page="contact"] .contact-hours tbody th { inline-size: 100%; padding: 0; }
+  }
+}
+
 /* ---- src/styles/50-dining.css ---- */
 /* Dining: three kitchens across the day. Sorrel & Sea Moss in morning light, Firefly on the bright sand
    at noon, The Cascade in a night band. Each band abuts the next so the page itself turns from morning
@@ -1986,6 +2242,12 @@
 @layer pages {
   [data-page="dining"] {
 
+    @media (width < 40rem) {
+      /* the 6 pm dot sits right of centre: hang the label from the right gutter so it never squeezes */
+      & .page-head__hour { white-space: normal; inset-inline-start: auto; inset-inline-end: var(--gutter); translate: none; max-inline-size: calc(100% - var(--gutter) * 2); text-align: end; }
+      /* room for a label that wraps to a second line (text zoom) above the arc */
+      & .page-head:has(> .page-head__hour) { padding-block-end: calc(var(--arc-h) + var(--s8) + var(--s7)); }
+    }
     /* ---- head: title and promise left, the sorrel drawing right */
     & .dining-intro__art { display: grid; place-items: center; }
     & .dining-intro__art > svg { --spot: 100%; max-inline-size: 19rem; max-block-size: 19rem; color: var(--fg); }
@@ -2111,13 +2373,22 @@
 
 /* ---- src/styles/50-experiences.css ---- */
 /* Experiences: three outings, each drawn as its shape in time.
-   Catamaran: the reef photo large, the boat drawn on an out-and-back course line.
-   Cooking class: a shoal band with a clock line, stops placed by their real hours (--at from the data).
-   Blue Hole & Falls: the falls drawing, a half day in two parts.
+   Catamaran: the generated dawn scene as the lead (a spot-sized engraving), the boat drawn on an out-and-back course line.
+   Cooking class: a shoal band with the verandah photo and a clock line, stops placed by their real hours.
+   Blue Hole & Falls: the generated falls-pool scene as the lead, a half day in two parts.
    Scoped to [data-page="experiences"]; tokens only. */
 @layer pages {
   [data-page="experiences"] {
 
+    /* the hour label sits above the arc, never across it, at every width (as spa does): the arc's crest runs
+       under the label, so its foot clears the arc's top by a gap */
+    & .page-head > .page-head__hour { inset-block-end: calc(var(--arc-h) + var(--s3)); }
+
+    @media (width < 40rem) {
+      & .page-head__hour { white-space: normal; max-inline-size: calc(100% - var(--gutter)); }
+      /* room for a label that wraps to a second line (text zoom) above the arc */
+      & .page-head:has(> .page-head__hour) { padding-block-end: calc(var(--arc-h) + var(--s8) + var(--s7)); }
+    }
     /* ---- head: the hour label is not a clock time, so it is a span styled like the shared <time> */
     & .page-head__hour-name { font-weight: 400; font-family: var(--serif); font-size: var(--step-1); margin-inline-end: 0.4em; }
 
@@ -2144,9 +2415,7 @@
     & .experience--sunrise-catamaran { padding-block: var(--section-y); }
     @media (width < 56rem) {
       & .experience--sunrise-catamaran { padding-block-start: 0; }
-      & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 4 / 5; max-block-size: 34rem; }
     }
-    & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 4 / 5; --crop: 55% 50%; }
     & .experience__course { margin-block-start: var(--s7); }
     & .experience__boat { --spot: 6.5rem; color: var(--fg); margin-block-end: calc(var(--s2) * -1); }
     & .experience__shape--sail {
@@ -2168,13 +2437,31 @@
       background: var(--bg);
     }
     & .experience__shape--sail > .experience__stage:nth-child(2)::before { background: var(--rule-strong); }
+    /* narrow (phones, or enlarged text): the same course drawn down a vertical rule, like the class.
+       An em container query, so 200% text falls back to the rule instead of overflowing the columns. */
+    & .experience__course { container-type: inline-size; }
+    @container (width < 26em) {
+      & .experience__shape--sail {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--s5);
+        margin-inline-start: var(--s2);
+        padding-inline-start: var(--s5);
+        border-block-start: 0;
+        border-inline-start: var(--hair) solid var(--rule-strong);
+      }
+      & .experience__shape--sail > .experience__stage { padding-block-start: 0; }
+      & .experience__shape--sail > .experience__stage::before {
+        inset-block-start: 0.45rem;
+        inset-inline-start: calc(var(--s5) * -1 - var(--s2) - 0.5px);
+      }
+      & .experience__boat { margin-block-end: var(--s2); }
+    }
     @media (width >= 56rem) {
       & .experience--sunrise-catamaran {
         grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
         align-items: center;
       }
       & .experience--sunrise-catamaran { padding-block-start: var(--s8); }
-      & .experience--sunrise-catamaran > .experience__media { aspect-ratio: 1; }
     }
 
     /* ---- 2. the class: a shoal band, the clock line full width, stops at their real hours */
@@ -2185,10 +2472,13 @@
       border-block: var(--hair) solid var(--rule);
     }
     & .experience--yard-cooking-class .experience__intro > * + * { margin-block-start: var(--s4); }
+    /* the verandah table: square file, cropped a little wide; edge to edge on phones */
+    & .experience__photo { margin-block: var(--s6) 0; margin-inline: calc(var(--gutter) * -1); aspect-ratio: 3 / 2; overflow: hidden; }
+    & .experience__photo > img { inline-size: 100%; block-size: 100%; object-fit: cover; object-position: 50% 55%; }
     & .experience__shape--day { margin-block-start: var(--s8); }
     & .experience__at {
       display: block;
-      font: 300 var(--step-5) / 1 var(--serif);
+      font: 300 var(--step-5) / 1.15 var(--serif);
       font-variant-numeric: lining-nums tabular-nums;
       letter-spacing: -0.02em;
     }
@@ -2214,21 +2504,28 @@
       border: var(--hair) solid var(--rule-strong);
       background: var(--shoal-2);
     }
-    & .experience__shape--day .experience__verb { margin-block-start: var(--s2); }
+    & .experience__shape--day .experience__verb { margin-block-start: var(--s3); }
 
     @media (width >= 56rem) {
       & .experience--yard-cooking-class .experience__body {
         display: grid;
         grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-        grid-template-areas: "intro close" "shape shape";
+        grid-template-areas: "intro photo" "close photo" "shape shape";
+        grid-template-rows: auto 1fr auto;
         column-gap: clamp(2.5rem, 6vw, 6rem);
-        align-items: end;
+        align-items: start;
       }
+      & .experience--yard-cooking-class .experience__body > :not(.experience__shape) { margin-block-start: 0; }
       & .experience--yard-cooking-class .experience__intro { grid-area: intro; }
-      & .experience--yard-cooking-class .experience__close { grid-area: close; margin-block-start: 0; justify-self: end; }
+      & .experience--yard-cooking-class .experience__photo { grid-area: photo; margin-inline: 0; aspect-ratio: 5 / 4; }
+      & .experience--yard-cooking-class .experience__close { grid-area: close; align-self: end; margin-block-start: var(--s6); }
       & .experience--yard-cooking-class .experience__shape--day { grid-area: shape; }
 
-      /* the clock line: a rule across the band; each stop sits at (hour - first) / (last - first) */
+    }
+
+    /* the clock line: a rule across the band; each stop sits at (hour - first) / (last - first).
+       An em container query, so enlarged text falls back to the vertical rule instead of colliding. */
+    @container (width >= 56em) {
       & .experience__shape--day {
         position: relative;
         display: block;
@@ -2242,13 +2539,12 @@
         position: absolute;
         inset-block-start: 0;
         inset-inline-start: calc(var(--at) * 100%);
-        translate: calc(var(--at) * -100%) 0;
         padding-block-start: var(--s5);
         text-align: start;
         inline-size: max-content;
         max-inline-size: 18rem;
       }
-      & .experience__shape--day > .experience__stage:last-child { text-align: end; }
+      & .experience__shape--day > .experience__stage:last-child { text-align: end; translate: -100% 0; }
       & .experience__shape--day > .experience__stage::before {
         inset-block-start: calc(var(--s2) * -1 - 0.5px);
         inset-inline-start: 0;
@@ -2256,17 +2552,8 @@
       & .experience__shape--day > .experience__stage:last-child::before { inset-inline-start: auto; inset-inline-end: 0; }
     }
 
-    /* ---- 3. the falls: drawing at right, a half day in two parts */
+    /* ---- 3. the falls: photo-08 at right, a half day in two parts */
     & .experience--blue-hole-and-falls { padding-block: var(--section-y); }
-    & .experience__media--art {
-      display: grid;
-      place-items: center;
-      aspect-ratio: auto;
-      overflow: visible;
-      margin-inline: 0;
-      padding-block: var(--s5);
-    }
-    & .experience__falls { --spot: 100%; max-inline-size: 22rem; color: var(--fg); }
     & .experience__shape--half {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -2279,11 +2566,19 @@
       & .experience--blue-hole-and-falls { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(2.5rem, 6vw, 6rem); align-items: center; }
       & .experience--blue-hole-and-falls > .experience__media { grid-column: 2; grid-row: 1; }
       & .experience--blue-hole-and-falls > .experience__body { grid-column: 1; grid-row: 1; }
-      & .experience__falls { max-inline-size: 26rem; }
     }
-    @media (width < 56rem) {
-      & .experience__falls { max-inline-size: 14rem; }
-    }
+
+    /* ---- the leads of the sail and the falls are generated engravings (DESIGN.md section 5), sized like the dining
+       sorrel: no panel, the drawing centred in its column at most 19rem. Hairlines: non-scaling strokes at 1.25px
+       (contours and hatching finer). The tint and the hatch colours are tokens. */
+    & .experience__media--scene { display: grid; place-items: center; margin: 0; aspect-ratio: auto; overflow: visible; }
+    & .experience__scene, & .experience__falls { --spot: 100%; max-inline-size: 19rem; max-block-size: 19rem; color: var(--sea-blue); }
+    & .experience__media--scene .spot { stroke-width: 1.5px; }
+    & .experience__media--scene .spot * { vector-effect: non-scaling-stroke; }
+    & .experience__media--scene .sc-tint { fill: var(--shoal); }
+    & .experience__media--scene .sc-knock { fill: var(--paper); }
+    & .experience__media--scene .sc-contour { stroke: var(--contour); stroke-width: 1px; }
+    & .experience__media--scene .sc-hatch { stroke: var(--contour); stroke-width: 0.75px; }
 
     /* ---- before you request */
     & .experiences-practical { padding-block-start: var(--section-y); border-block-start: var(--hair) solid var(--rule); margin-block-start: 0; }
@@ -2292,6 +2587,281 @@
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
       gap: var(--s5) var(--s7);
     }
+  }
+}
+
+/* ---- src/styles/50-faq.css ---- */
+/* 50-faq.css: Guest FAQ (owner: faq/policies/404 page designer). Late morning, type-led.
+   An answer in seconds: the head names 11 am check-out on the arc, the quick facts are set as a
+   tide table (large figures, ruled), and every group is a 4/8 split: the group's name on the
+   left, its questions ruled on the right, so the eye runs straight down the question column. */
+@layer pages {
+  /* ---------------------------------------------------------------- head: text left, cocoa and coffee right */
+  .faq-intro__aside { color: var(--fg); }
+  .faq-intro__aside > svg { inline-size: 100%; }
+  @media (width >= 60rem) {
+    .faq-intro.faq-intro { align-items: end; }
+    .faq-intro__aside { justify-self: center; inline-size: min(100%, 15rem); padding-block-end: var(--s4); }
+  }
+  @media (width < 60rem) {
+    /* narrow: the engraving leaves the arc and sits in the flow after the head's text, at the right. The hour label
+       (absolute, over the arc) can grow at 200% text, so the art must not share its box at any size. */
+    .faq-intro__aside {
+      inline-size: clamp(4.5rem, 18vw, 7rem);
+      margin: var(--s6) 0 0 auto;
+      justify-self: end;
+    }
+  }
+  .faq-intro__jump { margin-block-start: var(--s6); }
+  /* the shared opener rule (20-components, ":first-child > div > .page-head__hour") also catches a
+     page-head__text with an aside and puts the label at the band's left edge; put it back on the dot */
+  .faq-intro > .faq-intro__text > .page-head__hour {
+    inset-inline-start: calc(var(--hour-x) * 100%);
+    inset-block-end: calc(var(--hour-y) * var(--arc-h) * 0.925 + var(--arc-h) * 0.05 + 0.875rem);
+  }
+
+  /* ---------------------------------------------------------------- the 4/8 split shared by every block below the head */
+  [data-page="faq"] :is(.faq-facts, .faq-group) { margin-block: var(--s9) 0; }
+  [data-page="faq"] .faq-facts { margin-block-start: var(--s8); }
+  [data-page="faq"] .faq-group + .faq-group { margin-block-start: var(--s8); }
+  [data-page="faq"] .faq-help { margin-block-start: var(--s9); }
+  .faq-facts__title, .faq-group__title { font-size: var(--step-3); margin: 0 0 var(--s5); }
+  [data-page="faq"] :is(.faq-facts__list, .faq-group__items) { margin-block-start: 0; }
+
+  @media (width >= 60rem) {
+    [data-page="faq"] :is(.faq-facts, .faq-group) {
+      display: grid;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-items: start;
+    }
+    .faq-facts__title, .faq-group__title {
+      margin: 0;
+      padding-block-start: var(--s3);
+      border-block-start: var(--hair) solid var(--rule-strong);
+    }
+  }
+
+  /* ---------------------------------------------------------------- quick facts: a tide table */
+  .faq-facts__list.faq-facts__list {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    max-inline-size: none;
+    gap: 0 var(--s5);
+  }
+  .faq-facts__row { grid-column: span 2; }
+  .faq-facts__row:nth-child(4), .faq-facts__row:nth-child(5) { grid-column: span 3; }
+  .faq-facts__row--wide.faq-facts__row--wide { grid-column: 1 / -1; }
+  .faq-facts__list > .faq-facts__row:first-child,
+  .faq-facts__list > .faq-facts__row:nth-child(2),
+  .faq-facts__list > .faq-facts__row:nth-child(3) { border-block-start-color: var(--rule-strong); }
+  .faq-facts__row:not(.faq-facts__row--wide) dd {
+    font-size: var(--step-2);
+    font-weight: 300;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  .faq-facts__row--wide dd { max-inline-size: 31em; }
+  .faq-facts__row--wide dd a { margin-inline-start: 0.25em; font: 500 var(--step--1) / 1.6 var(--sans); }
+  /* phones: a timetable, label left and time right, one ruled line each; cancellation stays a sentence */
+  @media (width < 40rem) {
+    .faq-facts__list.faq-facts__list { grid-template-columns: minmax(0, 1fr); }
+    .faq-facts__row.faq-facts__row { grid-column: 1; }
+    .faq-facts__row:not(.faq-facts__row--wide) {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--s4);
+    }
+    .faq-facts__row:not(.faq-facts__row--wide) dd { margin: 0; font-size: var(--step-1); font-weight: 400; }
+    .faq-facts__list > .faq-facts__row:nth-child(n + 2) { border-block-start-color: var(--rule); }
+  }
+
+  /* ---------------------------------------------------------------- the questions */
+  .faq-group__items > .faq__item { max-inline-size: none; }
+  .faq-group__items > .faq__item:first-child { border-block-start-color: var(--rule-strong); }
+  .faq-group__items > .faq__item:last-child { border-block-end: var(--hair) solid var(--rule); }
+  .faq__question { padding-block: var(--s4); }
+  .faq__item[open] > .faq__question { color: var(--fg); }
+  .faq__answer { padding-block-end: var(--s6); }
+  .faq__answer > p:first-child { font-size: var(--step-0); line-height: 1.6; }
+  .faq__next { font-weight: 500; font-size: var(--step--1); }
+
+  /* ---------------------------------------------------------------- not answered here */
+  .faq-help > p { max-inline-size: 34em; }
+  .faq-help__links { margin-block-start: var(--s3); }
+}
+
+/* ---- src/styles/50-haven.css ---- */
+/* 50-haven.css: The Haven (owner: haven page designer). Noon, the brightest page.
+   Order of the eye: the pool full bleed under the title box; the house in prose beside its four true
+   numbers set as a ledger; the coast as a numbered list of places, like the reference list on a chart;
+   one quote on a shoal band; the route chart. Scoped to [data-page="haven"]; tokens only. */
+@layer pages {
+  [data-page="haven"] {
+    & :is(.haven-family, .haven-coast, .haven-getting-here__grid) { grid-template-columns: minmax(0, 1fr); }
+    & :is(.haven-family > div, .haven-coast > *, .haven-getting-here__grid > div) { min-inline-size: 0; }
+
+    /* ---------------------------------------------------------------- opener */
+    & .haven-intro__img { --crop: 50% 62%; }
+    & .haven-intro__text { inline-size: min(100%, 44rem); }
+    & .haven-intro .haven-intro__lead { margin-block-start: var(--s5); max-inline-size: 34em; font-size: var(--step-1); }
+    @media (width < 40rem) { & .haven-intro .haven-intro__lead { font-size: var(--step-0); line-height: 1.55; } }
+
+    /* ---------------------------------------------------------------- the house: prose 7, figures 5 */
+    & .haven-family { display: grid; gap: var(--s8); }
+    & .haven-family__title { max-inline-size: 14ch; }
+    & .haven-family__text > * + * { margin-block-start: var(--s4); }
+    & .haven-family__text > h2 + p { margin-block-start: var(--s6); }
+    & .haven-family__text p { max-inline-size: 34em; }
+    & .haven-family__runin {
+      font: 400 var(--step-1) / 1 var(--serif);
+      margin-inline-end: 0.25em;
+    }
+    & .haven-family__links {
+      list-style: none;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s2) var(--s6);
+    }
+    & .haven-family__text > .haven-family__links { margin-block-start: var(--s6); }
+    & .haven-family__links > li { margin: 0; }
+    /* at rest these underline in ink; magenta (the accent) appears on hover only */
+    & .haven-family__links a { display: inline-block; padding-block: var(--s2); font-weight: 500; text-decoration-color: var(--ink); }
+    & .haven-family__links a:hover { text-decoration-color: var(--accent); }
+
+    & .haven-facts__title { font-size: var(--step-2); max-inline-size: none; }
+    & .haven-facts__list {
+      margin: var(--s5) 0 0;
+      display: grid;
+      grid-template-columns: fit-content(60%) minmax(0, 1fr);
+      column-gap: var(--s5);
+      border-block-end: var(--hair) solid var(--rule);
+    }
+    & .haven-facts__item {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      grid-template-areas: "value label";
+      align-items: baseline;
+      padding-block: var(--s4) var(--s5);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .haven-facts__item:first-child { border-block-start-color: var(--rule-strong); }
+    & .haven-facts__value {
+      grid-area: value;
+      margin: 0;
+      font: 300 clamp(2.75rem, 2rem + 2.4vw, 4.25rem) / 1 var(--serif);
+      font-variant-numeric: lining-nums;
+      letter-spacing: -0.02em;
+    }
+    & .haven-facts__label { grid-area: label; color: var(--fg-2); font-size: var(--step--1); line-height: 1.4; max-inline-size: 16em; }
+    @media (width < 26rem) { & .haven-facts__value { font-size: 2.5rem; } & .haven-facts__list { column-gap: var(--s4); } }
+    /* at 200% text the figure and its label no longer fit side by side: stack them (container rem follows the root size) */
+    & .haven-facts { container-type: inline-size; }
+    @container (width < 14rem) {
+      & .haven-facts__list { grid-template-columns: minmax(0, 1fr); }
+      & .haven-facts__item { grid-template-areas: "value" "label"; row-gap: var(--s2); }
+    }
+    @media (width >= 60rem) {
+      & .haven-family { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(3rem, 7vw, 8rem); align-items: start; }
+      & .haven-facts { padding-block-start: var(--s3); }
+    }
+
+    /* ---------------------------------------------------------------- the coast: head 5, places 7 */
+    & .haven-coast {
+      margin-block: 0;
+      padding-block: var(--section-y);
+      background: var(--tint);
+      border-block: var(--hair) solid var(--rule);
+      display: grid;
+      gap: var(--s7);
+    }
+    & .haven-coast__head > * + * { margin-block-start: var(--s4); }
+    & .haven-coast__art { --spot: clamp(6rem, 4rem + 6vw, 10rem); color: var(--fg); margin-block-end: var(--s5); }
+    & .haven-coast__intro { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 22em; }
+    & .haven-coast__list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      counter-reset: place;
+      display: block;
+      border-block-end: var(--hair) solid var(--rule);
+    }
+    & .haven-coast__place {
+      counter-increment: place;
+      display: grid;
+      grid-template-columns: 2.25rem minmax(0, 1fr);
+      grid-template-areas: "num name" "num when" "num line";
+      gap: 0 var(--s4);
+      block-size: auto;
+      padding-block: var(--s5);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .haven-coast__place:first-child { border-block-start-color: var(--rule-strong); }
+    & .haven-coast__place::before {
+      content: counter(place);
+      grid-area: num;
+      align-self: start;
+      display: grid;
+      place-items: center;
+      inline-size: 2rem;
+      block-size: 2rem;
+      margin-block-start: 0.1rem;
+      border: var(--hair) solid var(--rule-strong);
+      border-radius: 50%;
+      font: 400 var(--step--1) / 1 var(--serif);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    & .haven-coast__name { grid-area: name; margin: 0; font-size: var(--step-2); }
+    & .haven-coast__name a { color: inherit; text-decoration-thickness: var(--hair); text-underline-offset: 0.2em; text-decoration-color: var(--rule); }
+    & .haven-coast__name a:hover { text-decoration-color: var(--accent); }
+    & .haven-coast__when { grid-area: when; margin: var(--s1) 0 0; color: var(--fg-2); font-size: var(--step--1); font-weight: 500; }
+    & .haven-coast__line { grid-area: line; margin: var(--s3) 0 0; max-inline-size: 34em; }
+    & .haven-coast__trip { margin: 0; max-inline-size: 34em; }
+    @media (width >= 48rem) {
+      & .haven-coast__place {
+        grid-template-columns: 2.25rem minmax(0, 5fr) minmax(0, 6fr);
+        grid-template-areas: "num name line" "num when line" "num . line";
+        grid-template-rows: auto auto 1fr;
+        column-gap: var(--s5);
+        align-items: baseline;
+      }
+      & .haven-coast__line { margin: 0; align-self: start; padding-block-start: 0.35rem; }
+    }
+    @media (width >= 64rem) {
+      & .haven-coast { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: start; }
+    }
+
+    /* ---------------------------------------------------------------- the quote: alone, set large */
+    & .haven-quote { margin-block: var(--section-y); }
+    & .haven-quote__heading { font: 500 var(--step--1) / 1.4 var(--sans); color: var(--fg-2); letter-spacing: 0; margin-block-end: var(--s5); }
+    & .haven-quote__figure { max-inline-size: 52rem; margin-inline: auto; }
+    & .haven-quote__text p { font: 300 var(--step-3) / 1.3 var(--serif); text-wrap: balance; }
+    & .haven-quote__cite { margin-block-start: var(--s5); font-size: var(--step--1); color: var(--fg-2); }
+
+    /* ---------------------------------------------------------------- getting here: text 5, chart 7 */
+    & .haven-getting-here { padding-block-start: var(--section-y); border-block-start: var(--hair) solid var(--rule); margin-block-start: 0; }
+    & .haven-getting-here__grid { display: grid; gap: var(--s7); }
+    & .haven-getting-here__text > * + * { margin-block-start: var(--s4); }
+    & .haven-getting-here__lede { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 26em; }
+    & .haven-getting-here__text > .haven-getting-here__details { margin-block-start: var(--s6); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    & .haven-getting-here__address { grid-column: 1 / -1; }
+    & .haven-getting-here__ask { color: var(--fg-2); }
+    & .haven-getting-here__text > .haven-getting-here__ask { margin-block-start: var(--s5); }
+    /* the chart's labels never under 14px: on phones the plate runs nearly edge to edge and the type is set
+       larger in the chart's own units (600 wide), so 25 units >= 14px from a 340px plate up */
+    @media (width < 40rem) {
+      & .haven-getting-here__map { margin-inline: calc(var(--gutter) * -1 + 0.375rem); }
+      & .haven-getting-here__map .chart__label { font-size: 25px; }
+      & .haven-getting-here__map .chart__water { font-size: 26px; }
+      & .haven-getting-here__map .routemap__caption { padding-inline: calc(var(--gutter) - 0.375rem); }
+    }
+    & .haven-getting-here__map .compass__n { font-size: 30px; }
+    @media (width < 40rem) { & .haven-getting-here__map .compass__n { font-size: 46px; } }
+    @media (width >= 64rem) {
+      & .haven-getting-here__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: center; }
+    }
+
+    /* ---------------------------------------------------------------- closing */
+    & .haven-reserve > p:not([class]) { max-inline-size: 34em; }
+    & .haven-reserve__note { color: var(--fg-2); font-size: var(--step--1); max-inline-size: 34em; }
   }
 }
 
@@ -2304,7 +2874,12 @@
   .page--index .hero__photo { --crop: 42% 62%; }
   .page--index .hero__place { font-size: var(--step--1); color: var(--fg-2); }
   .page--index .hero__body { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 30em; }
-  .page--index .hero__actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
+  .page--index .hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); }
+  /* one action, two quiet ways on: the secondaries read as links, not three equal pills */
+  .page--index .hero__link { min-block-size: 24px; display: inline-flex; align-items: center; }
+  /* magenta is the one action, focus and the hour dot: at rest these underline in ink; hover keeps the accent */
+  .page--index .hero__link { text-decoration-color: var(--ink); }
+  .page--index .hero__link:hover { text-decoration-color: var(--accent); }
   .page--index .hero__facts {
     list-style: none; padding: 0;
     padding-block-start: var(--s4);
@@ -2330,6 +2905,50 @@
   .page--index .day__intro { font: 300 var(--step-1) / 1.5 var(--serif); color: var(--fg-2); max-inline-size: 24em; margin: 0; }
   /* the chart art keeps two labels under the 14px floor; the floor wins on this page */
   .page--index :is(.daychart__key, .daychart__now-label) { font-size: var(--step--2); }
+  /* "Now in Negril" gets a strip of its own above the chart art. The plate becomes a grid: columns 1 and 3 are the
+     day-field gutters, column 2 is the art's width; row 1 is the label strip (sized by the label, at every text size),
+     row 2 is the art at its old height. The art, marks, sky and sea are placed on row 2, so every dot and tab keeps its
+     place and nothing can sit under the label. The strip is sky-coloured, so the label's knockout chip is invisible. */
+  .page--index .daychart__plate {
+    --art-h: clamp(260px, 26vw, 400px);
+    height: auto;
+    display: grid;
+    grid-template-columns: var(--day-field) minmax(0, 1fr) var(--day-field);
+    grid-template-rows: auto var(--art-h);
+    background: var(--day-sky-hi);
+  }
+  .page--index .daychart__plate[hidden] { display: none; }
+  .page--index :is(.daychart__sky, .daychart__sea) { grid-column: 1 / -1; grid-row: 2; }
+  .page--index :is(.daychart__art, .daychart__marks) { grid-column: 2; grid-row: 2; left: 0; right: 0; }
+  .page--index .daychart__art { width: 100%; }
+  /* the wrapper sits in the strip only (a spanning item would not size the strip); its now line is drawn down
+     through the art row by the line's own height */
+  .page--index .daychart__now {
+    position: relative; top: auto; bottom: auto; left: auto; right: auto;
+    grid-column: 2; grid-row: 1;
+  }
+  .page--index .daychart__now::before { bottom: auto; height: calc(100% + var(--art-h) - 30px); }
+  /* "Now in Negril" sits in the strip, aligned to the now line (at the chart's end, to the line's left). It wraps
+     inside a measure and is clamped to the chart's width, so it never runs past the plate at any hour or text size. */
+  .page--index .daychart__now-label {
+    --label-w: min(9.5rem, 100% - var(--s2));
+    position: relative; top: auto; bottom: auto; left: auto;
+    display: block;
+    inline-size: var(--label-w);
+    box-sizing: border-box;
+    margin-block-start: var(--s1);
+    margin-inline-start: clamp(0px, calc(var(--x) + var(--s2)), calc(100% - var(--label-w)));
+    padding: 0.125rem 0.375rem;
+    border-radius: 2px;
+    /* the knockout matches the strip, so it reads as plain text; the dashed now line starts under it */
+    background: var(--day-sky-hi);
+    white-space: normal;
+    transform: none;
+  }
+  .page--index .daychart__now[data-edge="end"] .daychart__now-label {
+    transform: none;
+    margin-inline-start: clamp(0px, calc(var(--x) - var(--s2) - var(--label-w)), calc(100% - var(--label-w)));
+  }
   /* the key carries the chart's side padding; the base measure on <p> would crush it at wide screens */
   .page--index .daychart__key { max-inline-size: none; }
   @media (width >= 60rem) {
@@ -2339,18 +2958,29 @@
   /* ---------------------------------------------------------------- the stays: the table */
   .page--index .stays__intro { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 30em; }
   .page--index .stays__caption { font-size: var(--step--2); color: var(--fg-2); }
+  /* the stays table stacks by its data-label cells under 40rem; the stacking query needs a container ancestor,
+     and this section is the table's only one (index has no compare__wrap). Without it, 200% text scrolls sideways. */
+  .page--index .stays { container-type: inline-size; }
   /* tablets: keep each fact on one line so the six columns read across */
   @container (width >= 40rem) {
     .page--index .stays__table tbody :is(.stays__sleeps, .stays__size) { white-space: nowrap; }
+    /* at large text the button label may wrap so the table never runs past the screen */
+    .page--index .stays__table tbody :is(.stays__price, .stays__action, .stays__action .button) { white-space: normal; }
+    .page--index .stays__table tbody .stays__action .button { text-align: center; }
+    .page--index .stays__table tbody .stays__price data { white-space: nowrap; }
   }
-  /* phones: name and rate on one line, the three facts on the next, a modest button under them */
+  /* phones: the name, then the rate, then the facts in pairs, then a modest button. Two columns, not three:
+     at 200% text the rate and the facts in a third of the width ran past the screen. */
   @container (width < 40rem) {
-    .page--index .compare.stays__table tbody .stays__row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); padding-block: var(--s4); }
-    .page--index .compare.stays__table tbody .stays__name { grid-column: 1 / 3; grid-row: 1; align-self: center; }
-    .page--index .compare.stays__table tbody .stays__price { grid-column: 3; grid-row: 1; text-align: end; align-self: center; }
+    .page--index .compare.stays__table tbody .stays__row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3) var(--s4); padding-block: var(--s4); }
+    .page--index .compare.stays__table tbody .stays__name { grid-column: 1 / -1; grid-row: 1; }
+    .page--index .compare.stays__table tbody .stays__price { grid-column: 1 / -1; grid-row: 2; text-align: start; }
     .page--index .compare.stays__table tbody .stays__price::before { display: none; }
     .page--index .compare.stays__table tbody .stays__price data { display: block; }
-    .page--index .compare.stays__table tbody .stays__action { margin-block-start: 0; }
+    .page--index .compare.stays__table tbody .stays__suits { grid-column: 1; grid-row: 3; }
+    .page--index .compare.stays__table tbody .stays__sleeps { grid-column: 2; grid-row: 3; }
+    .page--index .compare.stays__table tbody .stays__size { grid-column: 1; grid-row: 4; }
+    .page--index .compare.stays__table tbody .stays__action { grid-column: 1 / -1; grid-row: 5; margin-block-start: 0; }
     .page--index .compare.stays__table tbody .stays__action .button { inline-size: auto; }
   }
 
@@ -2386,7 +3016,9 @@
     }
     .page--index .season > :not(.season__list) { grid-column: 1; }
     .page--index .season__intro, .page--index .season__more { margin-block-start: 0; }
-    .page--index .season__list { grid-column: 2; grid-row: 1 / span 4; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+    .page--index .season__list { grid-column: 2; grid-row: 1 / span 3; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+    /* the link follows the list in reading and tab order, so it sits under it */
+    .page--index .season > .season__more { grid-column: 2; grid-row: 4; }
   }
 
   /* ---------------------------------------------------------------- the Bath House and the table: splits */
@@ -2420,6 +3052,12 @@
 @layer pages {
   /* at 200% text the long button labels must wrap rather than push the page sideways */
   .page--index :is(.hero__actions, .closing__action) .button { white-space: normal; max-inline-size: 100%; text-align: center; }
+
+  /* forced colours: the day tabs keep a visible edge; the open hour gets a heavier one */
+  @media (forced-colors: active) {
+    .page--index .daychart__tab { border: 1px solid ButtonText; }
+    .page--index .daychart__tab[aria-selected="true"] { border-width: 3px; }
+  }
 }
 
 /* ---- src/styles/50-offers.css ---- */
@@ -2554,20 +3192,10 @@
   [data-page="offers"] .package--the-solstice-wellness-package .package__figure > img { --crop: 50% 50%; }
   @media (width >= 56rem) {
     [data-page="offers"] .package__figure { aspect-ratio: 5 / 4; }
-  }
-
-  /* Twelve Days of Haven: no photograph suits it, so the engraved cocoa pod and coffee beans sit on a
-     shallow-water plate inside the chart's double neatline. */
-  [data-page="offers"] .package__figure--drawing {
-    display: grid;
-    place-items: center;
-    background: var(--tint) var(--art-contours) no-repeat center bottom / 100% 26%;
-    border: var(--neatline);
-    color: var(--fg);
-  }
-  [data-page="offers"] .package__figure--drawing > .spot { --spot: min(54%, 20rem); margin-block-end: 12%; }
-  @media (width < 56rem) {
-    [data-page="offers"] .package__figure--drawing { margin-inline: 0; aspect-ratio: 4 / 3; }
+    /* Twelve Days between them is type-led, so the second photograph takes the other side by hand */
+    [data-page="offers"] .package--the-solstice-wellness-package { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+    [data-page="offers"] .package--the-solstice-wellness-package > .package__figure { grid-column: 2; grid-row: 1; }
+    [data-page="offers"] .package--the-solstice-wellness-package > .package__body { grid-column: 1; grid-row: 1; }
   }
 
   /* Festive Family Escape: its photograph is the page's lead, so here it is type-led, set on the
@@ -2578,20 +3206,27 @@
     background: var(--hour-low);
     border-block: var(--hair) solid var(--rule-strong);
   }
-  [data-page="offers"] .package--lead .package__title { font-size: var(--step-4); }
-  [data-page="offers"] .package--lead .package__description { font-size: var(--step-2); max-inline-size: 22em; }
+  /* type-led entries (Twelve Days, and Festive on its band): title in the 5, text in the 7 */
+  [data-page="offers"] .package--type .package__title { font-size: var(--step-4); }
+  [data-page="offers"] .package--type:not(.package--lead) { padding-block-start: var(--s8); border-block-start: var(--hair) solid var(--rule); }
+  [data-page="offers"] .package--type:not(.package--lead) + .package {
+    margin-block-start: var(--s8);
+    padding-block-start: var(--s8);
+    border-block-start: var(--hair) solid var(--rule);
+  }
+  [data-page="offers"] .package--type .package__description { font-size: var(--step-2); max-inline-size: 22em; }
   @media (width >= 56rem) {
-    [data-page="offers"] .package--lead .package__body {
+    [data-page="offers"] .package--type .package__body {
       display: grid;
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
       column-gap: clamp(2.5rem, 5vw, 6rem);
       align-items: start;
     }
-    [data-page="offers"] .package--lead .package__body > * { grid-column: 2; margin-block-start: 0; }
-    [data-page="offers"] .package--lead .package__body > .package__title { grid-column: 1; grid-row: 1 / span 2; }
-    [data-page="offers"] .package--lead .package__body > .package__badge { grid-column: 1; grid-row: 3; align-self: start; margin-block-start: var(--s5); }
-    [data-page="offers"] .package--lead .package__body > .package__facts { margin-block-start: var(--s6); }
-    [data-page="offers"] .package--lead .package__body > .package__deal { margin-block-start: var(--s5); }
+    [data-page="offers"] .package--type .package__body > * { grid-column: 2; margin-block-start: 0; }
+    [data-page="offers"] .package--type .package__body > .package__title { grid-column: 1; grid-row: 1 / span 2; }
+    [data-page="offers"] .package--type .package__body > .package__badge { grid-column: 1; grid-row: 3; align-self: start; margin-block-start: var(--s5); }
+    [data-page="offers"] .package--type .package__body > .package__facts { margin-block-start: var(--s6); }
+    [data-page="offers"] .package--type .package__body > .package__deal { margin-block-start: var(--s5); }
   }
 
   /* ---------------------------------------------------------------- terms: the quiet last word */
@@ -2609,30 +3244,117 @@
   }
 }
 
-/* ---- src/styles/50-spa.css ---- */
-/* 50-spa.css: The Bath House (owner: spa page designer). The dark, quiet page.
-   Every section carries data-tone="night" in markup, so roles (--bg --fg --fg-2 --accent --rule)
-   are already re-mapped; this file only composes. Sections abut (padding, not margins) so the
-   night runs unbroken from the opener to the footer. */
+/* ---- src/styles/50-policies.css ---- */
+/* 50-policies.css: Policies (owner: faq/policies/404 page designer). Plain noon, no art.
+   The most restrained page: a ruled register. Each policy is a 4/8 split, its name on the left
+   under a strong rule, the text on the right in one reading column. The cancellation rule is the
+   one sentence set large. "Not yet published" sits in the shallows, as a notice. */
 @layer pages {
-  [data-page="spa"] .site-main { background: var(--night); }
-  [data-page="spa"] .site-main > [data-tone="night"]:not(.spa-intro) {
+  [data-page="policies"] .policy { margin-block: var(--s9) 0; }
+  [data-page="policies"] .policies-head + .policy { margin-block-start: var(--s8); }
+  [data-page="policies"] .site-main > .policy:last-child { margin-block-end: 0; }
+
+  .policy > h2 { font-size: var(--step-3); margin: 0 0 var(--s5); max-inline-size: 16ch; }
+  .policy > :not(h2) { max-inline-size: var(--measure); }
+  .policy > * + :not(h2) { margin-block-start: var(--s4); }
+  .policy > h3 {
+    margin-block-start: var(--s7);
+    font-size: var(--step-2);
+  }
+  .policy > h3 + * { margin-block-start: var(--s3); }
+
+  @media (width >= 60rem) {
+    .policy {
+      display: grid;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-content: start;
+    }
+    .policy > * { grid-column: 2; }
+    .policy > h2 {
+      grid-column: 1;
+      grid-row: 1 / span 40;
+      align-self: start;
+      margin: 0;
+      padding-block-start: var(--s3);
+      border-block-start: var(--hair) solid var(--rule-strong);
+    }
+    .policy > h2 + * { margin-block-start: 0; }
+    /* the right column also opens on a rule, so both columns start on one line */
+    .policy > h2 + * { padding-block-start: var(--s3); border-block-start: var(--hair) solid var(--rule-strong); }
+  }
+
+  /* the one sentence the page exists for */
+  .policy__rule {
+    font: 300 var(--step-2) / 1.4 var(--serif);
+    text-wrap: pretty;
+  }
+
+  .policy__facts.policy__facts { max-inline-size: 40rem; }
+  @media (width >= 60rem) { .policy > .policy__facts:first-of-type { border: 0; padding-block-start: 0; } }
+
+  .policy a[href^="mailto:"] { overflow-wrap: anywhere; white-space: normal; }
+  .policy__list { padding-inline-start: 1.1em; }
+  .policy__list > li { padding-inline-start: var(--s2); }
+  .policy__list > li + li { margin-block-start: var(--s3); }
+  .policy__list > li::marker { content: "\2013"; color: var(--fg-2); }
+
+  /* not yet published: a notice in the shallows, full bleed */
+  [data-page="policies"] .policy--open {
+    margin-block-start: var(--s9);
+    padding-block: var(--s8) var(--section-y);
+    background: var(--shoal-2);
+    border-block-start: var(--hair) solid var(--rule-strong);
+  }
+  [data-page="policies"] .policy--open > h2 { border-block-start: 0; }
+  @media (width >= 60rem) {
+    [data-page="policies"] .policy--open > h2 + * { border-block-start: 0; padding-block-start: var(--s3); }
+    .policy--open .policy__list { columns: 2; column-gap: var(--s7); }
+    .policy--open .policy__list > li { break-inside: avoid; }
+  }
+}
+
+/* ---- src/styles/50-spa.css ---- */
+/* 50-spa.css: The Bath House (owner: spa page designer). The morning page: the opener sits on the
+   8 am sky (--hour-top/--hour-low from the page's hour), the menu on paper, the visit on a shoal band.
+   Sections abut (padding, not margins), divided by hairlines. */
+@layer pages {
+  [data-page="spa"] .site-main > section:not(.spa-intro) {
     margin-block: 0;
     padding-block: var(--section-y);
   }
-  [data-page="spa"] .site-main > [data-tone="night"] + [data-tone="night"] { border-block-start: var(--hair) solid var(--rule); }
+  [data-page="spa"] .site-main > section + section:not(.spa-visit) { border-block-start: var(--hair) solid var(--rule); }
+  [data-page="spa"] .spa-intro.spa-intro { background: linear-gradient(to bottom, var(--hour-top), var(--hour-low)); }
+  [data-page="spa"] .spa-visit { background: var(--shoal-2); border-block-start: var(--hair) solid var(--rule-strong); }
 
   /* ---------------------------------------------------------------- opener
      The shared opener runs the photograph full bleed. The treatment crop is portrait, so on wide
-     screens it takes the right 7 columns at full height and the title box sits on the night to its
+     screens it takes the right 7 columns at full height and the title box sits on the morning sky to its
      left, its neatline crossing onto the photograph. */
   .spa-intro.spa-intro { margin-block: 0; }
   .spa-intro__figure > img { --crop: 66% 38%; }
   .spa-intro__facts { color: var(--fg-2); font-size: var(--step--1); }
-  .spa-intro .page-head__hour { white-space: normal; }
+  /* the hour label keeps to one line unless the box is very narrow in text terms (zoomed text) */
+  .spa-intro .spa-intro__text { container-type: inline-size; }
+  @container (inline-size < 14rem) {
+    .spa-intro .page-head__hour { position: static; translate: none; white-space: normal; padding-inline: 0; margin-block-start: var(--s5); }
+  }
   .spa-intro .spa-intro__text { padding-block-end: calc(var(--arc-h) + var(--s4) + 2.75em); }
+  /* the hour label sits above the arc, never across it: the crest of the arc runs under the label's width,
+     so the label's foot clears the arc's top by a gap at every width */
+  .spa-intro .spa-intro__text > .page-head__hour { inset-block-end: calc(var(--arc-h) + var(--s3)); }
   .spa-intro__action .button { white-space: normal; max-inline-size: 100%; }
+  /* phones: the arc climbs steeply, so the label sits clear of its crest instead of across it */
+  @media (width < 40rem) {
+    .spa-intro .spa-intro__text > .page-head__hour { inset-block-end: calc(var(--s3) + var(--arc-h) + var(--s2)); }
+  }
 
+  /* tablets: the photograph keeps a square of its own above the title box, which overlaps only its foot */
+  @media (40rem <= width < 60rem) {
+    .spa-intro.spa-intro { grid-template-rows: auto var(--s8) auto; }
+    .spa-intro.spa-intro > .spa-intro__figure { grid-row: 1 / 3; block-size: min(100vw, 80svh); aspect-ratio: auto; max-block-size: none; }
+    .spa-intro.spa-intro > .spa-intro__text { grid-row: 2 / 4; }
+  }
   @media (width >= 60rem) {
     .spa-intro.spa-intro {
       grid-template-columns: [full-start] var(--inset) [content-start] minmax(0, 5fr) [split] minmax(0, 7fr) [content-end] var(--inset) [full-end];
@@ -2690,6 +3412,7 @@
   .treatment__amount { font: 300 var(--step-2) / 1.2 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
   .treatment__unit { display: block; font-size: var(--step--2); color: var(--fg-2); }
   .treatment__minutes { grid-column: 1 / -1; margin: 0; color: var(--fg-2); }
+  .treatment__minutes > .duration { font: 400 var(--step-0) / 1.2 var(--serif); color: var(--fg-2); }
   .treatment__minutes .duration__line { stroke: var(--accent); }
   .treatment__minutes .duration__rule { width: calc(var(--min) * 2.4px); }
   .treatment__what { grid-column: 1 / -1; margin: 0; color: var(--fg-2); max-inline-size: 34em; }
@@ -2718,7 +3441,7 @@
     .spa-menu__item.spa-menu__item { padding-block: var(--s6); }
     .treatment__name.treatment__name { grid-column: 1; grid-row: 1; }
     .treatment__minutes { grid-column: 1; grid-row: 2; }
-    .treatment__what { grid-column: 1; grid-row: 3; }
+    .treatment__what { grid-column: 1 / 3; grid-row: 3; }
     .treatment__price { grid-column: 2; grid-row: 1 / span 2; }
     .treatment__reserve.treatment__reserve { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
     .treatment__minutes .duration__rule { width: calc(var(--min) * 3.2px); }
@@ -2734,7 +3457,7 @@
   }
 
   /* ---------------------------------------------------------------- the cistern and the pool
-     The quiet passage: the soaking pool drawn large in night ink, a few lines beside it. */
+     The quiet passage: the soaking pool drawn large, a few lines beside it. */
   .spa-place.spa-place {
     display: grid;
     gap: var(--s6);
@@ -2849,11 +3572,18 @@
   @media (width < 60rem) {
     [data-page="stay"] .stay-list > .stay { display: block; }
     [data-page="stay"] .stay__media { margin-inline: calc(var(--gutter) * -1); aspect-ratio: 3 / 2; }
-    [data-page="stay"] .stay--driftwood-studio > .stay__media { aspect-ratio: 4 / 5; max-block-size: 36rem; }
+    [data-page="stay"] .stay--driftwood-studio > .stay__media { aspect-ratio: 4 / 5; }
     [data-page="stay"] .stay__body { margin-block-start: var(--s6); }
+  }
+  @media (width < 40rem) {
     [data-page="stay"] .stay__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     [data-page="stay"] .stay__fact--price { grid-column: 1 / -1; }
     [data-page="stay"] .stay__action .button { inline-size: 100%; }
+  }
+  /* tablet: tall and square crops would fill the screen; give them a landscape frame */
+  @media (40rem <= width < 60rem) {
+    [data-page="stay"] .stay--driftwood-studio > .stay__media { aspect-ratio: 4 / 3; --crop: 50% 60%; }
+    [data-page="stay"] .stay--blue-mahoe-house > .stay__media.stay__media { aspect-ratio: 3 / 2; }
   }
 
   @media (width >= 60rem) {

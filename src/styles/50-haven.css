@@ -1,0 +1,176 @@
+/* 50-haven.css: The Haven (owner: haven page designer). Noon, the brightest page.
+   Order of the eye: the pool full bleed under the title box; the house in prose beside its four true
+   numbers set as a ledger; the coast as a numbered list of places, like the reference list on a chart;
+   one quote on a shoal band; the route chart. Scoped to [data-page="haven"]; tokens only. */
+@layer pages {
+  [data-page="haven"] {
+    & :is(.haven-family, .haven-coast, .haven-getting-here__grid) { grid-template-columns: minmax(0, 1fr); }
+    & :is(.haven-family > div, .haven-coast > *, .haven-getting-here__grid > div) { min-inline-size: 0; }
+
+    /* ---------------------------------------------------------------- opener */
+    & .haven-intro__img { --crop: 50% 62%; }
+    & .haven-intro__text { inline-size: min(100%, 44rem); }
+    & .haven-intro .haven-intro__lead { margin-block-start: var(--s5); max-inline-size: 34em; font-size: var(--step-1); }
+    @media (width < 40rem) { & .haven-intro .haven-intro__lead { font-size: var(--step-0); line-height: 1.55; } }
+
+    /* ---------------------------------------------------------------- the house: prose 7, figures 5 */
+    & .haven-family { display: grid; gap: var(--s8); }
+    & .haven-family__title { max-inline-size: 14ch; }
+    & .haven-family__text > * + * { margin-block-start: var(--s4); }
+    & .haven-family__text > h2 + p { margin-block-start: var(--s6); }
+    & .haven-family__text p { max-inline-size: 34em; }
+    & .haven-family__runin {
+      font: 400 var(--step-1) / 1 var(--serif);
+      margin-inline-end: 0.25em;
+    }
+    & .haven-family__links {
+      list-style: none;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s2) var(--s6);
+    }
+    & .haven-family__text > .haven-family__links { margin-block-start: var(--s6); }
+    & .haven-family__links > li { margin: 0; }
+    /* at rest these underline in ink; magenta (the accent) appears on hover only */
+    & .haven-family__links a { display: inline-block; padding-block: var(--s2); font-weight: 500; text-decoration-color: var(--ink); }
+    & .haven-family__links a:hover { text-decoration-color: var(--accent); }
+
+    & .haven-facts__title { font-size: var(--step-2); max-inline-size: none; }
+    & .haven-facts__list {
+      margin: var(--s5) 0 0;
+      display: grid;
+      grid-template-columns: fit-content(60%) minmax(0, 1fr);
+      column-gap: var(--s5);
+      border-block-end: var(--hair) solid var(--rule);
+    }
+    & .haven-facts__item {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      grid-template-areas: "value label";
+      align-items: baseline;
+      padding-block: var(--s4) var(--s5);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .haven-facts__item:first-child { border-block-start-color: var(--rule-strong); }
+    & .haven-facts__value {
+      grid-area: value;
+      margin: 0;
+      font: 300 clamp(2.75rem, 2rem + 2.4vw, 4.25rem) / 1 var(--serif);
+      font-variant-numeric: lining-nums;
+      letter-spacing: -0.02em;
+    }
+    & .haven-facts__label { grid-area: label; color: var(--fg-2); font-size: var(--step--1); line-height: 1.4; max-inline-size: 16em; }
+    @media (width < 26rem) { & .haven-facts__value { font-size: 2.5rem; } & .haven-facts__list { column-gap: var(--s4); } }
+    /* at 200% text the figure and its label no longer fit side by side: stack them (container rem follows the root size) */
+    & .haven-facts { container-type: inline-size; }
+    @container (width < 14rem) {
+      & .haven-facts__list { grid-template-columns: minmax(0, 1fr); }
+      & .haven-facts__item { grid-template-areas: "value" "label"; row-gap: var(--s2); }
+    }
+    @media (width >= 60rem) {
+      & .haven-family { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(3rem, 7vw, 8rem); align-items: start; }
+      & .haven-facts { padding-block-start: var(--s3); }
+    }
+
+    /* ---------------------------------------------------------------- the coast: head 5, places 7 */
+    & .haven-coast {
+      margin-block: 0;
+      padding-block: var(--section-y);
+      background: var(--tint);
+      border-block: var(--hair) solid var(--rule);
+      display: grid;
+      gap: var(--s7);
+    }
+    & .haven-coast__head > * + * { margin-block-start: var(--s4); }
+    & .haven-coast__art { --spot: clamp(6rem, 4rem + 6vw, 10rem); color: var(--fg); margin-block-end: var(--s5); }
+    & .haven-coast__intro { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 22em; }
+    & .haven-coast__list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      counter-reset: place;
+      display: block;
+      border-block-end: var(--hair) solid var(--rule);
+    }
+    & .haven-coast__place {
+      counter-increment: place;
+      display: grid;
+      grid-template-columns: 2.25rem minmax(0, 1fr);
+      grid-template-areas: "num name" "num when" "num line";
+      gap: 0 var(--s4);
+      block-size: auto;
+      padding-block: var(--s5);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .haven-coast__place:first-child { border-block-start-color: var(--rule-strong); }
+    & .haven-coast__place::before {
+      content: counter(place);
+      grid-area: num;
+      align-self: start;
+      display: grid;
+      place-items: center;
+      inline-size: 2rem;
+      block-size: 2rem;
+      margin-block-start: 0.1rem;
+      border: var(--hair) solid var(--rule-strong);
+      border-radius: 50%;
+      font: 400 var(--step--1) / 1 var(--serif);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    & .haven-coast__name { grid-area: name; margin: 0; font-size: var(--step-2); }
+    & .haven-coast__name a { color: inherit; text-decoration-thickness: var(--hair); text-underline-offset: 0.2em; text-decoration-color: var(--rule); }
+    & .haven-coast__name a:hover { text-decoration-color: var(--accent); }
+    & .haven-coast__when { grid-area: when; margin: var(--s1) 0 0; color: var(--fg-2); font-size: var(--step--1); font-weight: 500; }
+    & .haven-coast__line { grid-area: line; margin: var(--s3) 0 0; max-inline-size: 34em; }
+    & .haven-coast__trip { margin: 0; max-inline-size: 34em; }
+    @media (width >= 48rem) {
+      & .haven-coast__place {
+        grid-template-columns: 2.25rem minmax(0, 5fr) minmax(0, 6fr);
+        grid-template-areas: "num name line" "num when line" "num . line";
+        grid-template-rows: auto auto 1fr;
+        column-gap: var(--s5);
+        align-items: baseline;
+      }
+      & .haven-coast__line { margin: 0; align-self: start; padding-block-start: 0.35rem; }
+    }
+    @media (width >= 64rem) {
+      & .haven-coast { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: start; }
+    }
+
+    /* ---------------------------------------------------------------- the quote: alone, set large */
+    & .haven-quote { margin-block: var(--section-y); }
+    & .haven-quote__heading { font: 500 var(--step--1) / 1.4 var(--sans); color: var(--fg-2); letter-spacing: 0; margin-block-end: var(--s5); }
+    & .haven-quote__figure { max-inline-size: 52rem; margin-inline: auto; }
+    & .haven-quote__text p { font: 300 var(--step-3) / 1.3 var(--serif); text-wrap: balance; }
+    & .haven-quote__cite { margin-block-start: var(--s5); font-size: var(--step--1); color: var(--fg-2); }
+
+    /* ---------------------------------------------------------------- getting here: text 5, chart 7 */
+    & .haven-getting-here { padding-block-start: var(--section-y); border-block-start: var(--hair) solid var(--rule); margin-block-start: 0; }
+    & .haven-getting-here__grid { display: grid; gap: var(--s7); }
+    & .haven-getting-here__text > * + * { margin-block-start: var(--s4); }
+    & .haven-getting-here__lede { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 26em; }
+    & .haven-getting-here__text > .haven-getting-here__details { margin-block-start: var(--s6); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    & .haven-getting-here__address { grid-column: 1 / -1; }
+    & .haven-getting-here__ask { color: var(--fg-2); }
+    & .haven-getting-here__text > .haven-getting-here__ask { margin-block-start: var(--s5); }
+    /* the chart's labels never under 14px: on phones the plate runs nearly edge to edge and the type is set
+       larger in the chart's own units (600 wide), so 25 units >= 14px from a 340px plate up */
+    @media (width < 40rem) {
+      & .haven-getting-here__map { margin-inline: calc(var(--gutter) * -1 + 0.375rem); }
+      & .haven-getting-here__map .chart__label { font-size: 25px; }
+      & .haven-getting-here__map .chart__water { font-size: 26px; }
+      & .haven-getting-here__map .routemap__caption { padding-inline: calc(var(--gutter) - 0.375rem); }
+    }
+    & .haven-getting-here__map .compass__n { font-size: 30px; }
+    @media (width < 40rem) { & .haven-getting-here__map .compass__n { font-size: 46px; } }
+    @media (width >= 64rem) {
+      & .haven-getting-here__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: center; }
+    }
+
+    /* ---------------------------------------------------------------- closing */
+    & .haven-reserve > p:not([class]) { max-inline-size: 34em; }
+    & .haven-reserve__note { color: var(--fg-2); font-size: var(--step--1); max-inline-size: 34em; }
+  }
+}

@@ -6,7 +6,12 @@
   .page--index .hero__photo { --crop: 42% 62%; }
   .page--index .hero__place { font-size: var(--step--1); color: var(--fg-2); }
   .page--index .hero__body { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 30em; }
-  .page--index .hero__actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
+  .page--index .hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); }
+  /* one action, two quiet ways on: the secondaries read as links, not three equal pills */
+  .page--index .hero__link { min-block-size: 24px; display: inline-flex; align-items: center; }
+  /* magenta is the one action, focus and the hour dot: at rest these underline in ink; hover keeps the accent */
+  .page--index .hero__link { text-decoration-color: var(--ink); }
+  .page--index .hero__link:hover { text-decoration-color: var(--accent); }
   .page--index .hero__facts {
     list-style: none; padding: 0;
     padding-block-start: var(--s4);
@@ -32,6 +37,50 @@
   .page--index .day__intro { font: 300 var(--step-1) / 1.5 var(--serif); color: var(--fg-2); max-inline-size: 24em; margin: 0; }
   /* the chart art keeps two labels under the 14px floor; the floor wins on this page */
   .page--index :is(.daychart__key, .daychart__now-label) { font-size: var(--step--2); }
+  /* "Now in Negril" gets a strip of its own above the chart art. The plate becomes a grid: columns 1 and 3 are the
+     day-field gutters, column 2 is the art's width; row 1 is the label strip (sized by the label, at every text size),
+     row 2 is the art at its old height. The art, marks, sky and sea are placed on row 2, so every dot and tab keeps its
+     place and nothing can sit under the label. The strip is sky-coloured, so the label's knockout chip is invisible. */
+  .page--index .daychart__plate {
+    --art-h: clamp(260px, 26vw, 400px);
+    height: auto;
+    display: grid;
+    grid-template-columns: var(--day-field) minmax(0, 1fr) var(--day-field);
+    grid-template-rows: auto var(--art-h);
+    background: var(--day-sky-hi);
+  }
+  .page--index .daychart__plate[hidden] { display: none; }
+  .page--index :is(.daychart__sky, .daychart__sea) { grid-column: 1 / -1; grid-row: 2; }
+  .page--index :is(.daychart__art, .daychart__marks) { grid-column: 2; grid-row: 2; left: 0; right: 0; }
+  .page--index .daychart__art { width: 100%; }
+  /* the wrapper sits in the strip only (a spanning item would not size the strip); its now line is drawn down
+     through the art row by the line's own height */
+  .page--index .daychart__now {
+    position: relative; top: auto; bottom: auto; left: auto; right: auto;
+    grid-column: 2; grid-row: 1;
+  }
+  .page--index .daychart__now::before { bottom: auto; height: calc(100% + var(--art-h) - 30px); }
+  /* "Now in Negril" sits in the strip, aligned to the now line (at the chart's end, to the line's left). It wraps
+     inside a measure and is clamped to the chart's width, so it never runs past the plate at any hour or text size. */
+  .page--index .daychart__now-label {
+    --label-w: min(9.5rem, 100% - var(--s2));
+    position: relative; top: auto; bottom: auto; left: auto;
+    display: block;
+    inline-size: var(--label-w);
+    box-sizing: border-box;
+    margin-block-start: var(--s1);
+    margin-inline-start: clamp(0px, calc(var(--x) + var(--s2)), calc(100% - var(--label-w)));
+    padding: 0.125rem 0.375rem;
+    border-radius: 2px;
+    /* the knockout matches the strip, so it reads as plain text; the dashed now line starts under it */
+    background: var(--day-sky-hi);
+    white-space: normal;
+    transform: none;
+  }
+  .page--index .daychart__now[data-edge="end"] .daychart__now-label {
+    transform: none;
+    margin-inline-start: clamp(0px, calc(var(--x) - var(--s2) - var(--label-w)), calc(100% - var(--label-w)));
+  }
   /* the key carries the chart's side padding; the base measure on <p> would crush it at wide screens */
   .page--index .daychart__key { max-inline-size: none; }
   @media (width >= 60rem) {
@@ -41,18 +90,29 @@
   /* ---------------------------------------------------------------- the stays: the table */
   .page--index .stays__intro { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 30em; }
   .page--index .stays__caption { font-size: var(--step--2); color: var(--fg-2); }
+  /* the stays table stacks by its data-label cells under 40rem; the stacking query needs a container ancestor,
+     and this section is the table's only one (index has no compare__wrap). Without it, 200% text scrolls sideways. */
+  .page--index .stays { container-type: inline-size; }
   /* tablets: keep each fact on one line so the six columns read across */
   @container (width >= 40rem) {
     .page--index .stays__table tbody :is(.stays__sleeps, .stays__size) { white-space: nowrap; }
+    /* at large text the button label may wrap so the table never runs past the screen */
+    .page--index .stays__table tbody :is(.stays__price, .stays__action, .stays__action .button) { white-space: normal; }
+    .page--index .stays__table tbody .stays__action .button { text-align: center; }
+    .page--index .stays__table tbody .stays__price data { white-space: nowrap; }
   }
-  /* phones: name and rate on one line, the three facts on the next, a modest button under them */
+  /* phones: the name, then the rate, then the facts in pairs, then a modest button. Two columns, not three:
+     at 200% text the rate and the facts in a third of the width ran past the screen. */
   @container (width < 40rem) {
-    .page--index .compare.stays__table tbody .stays__row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); padding-block: var(--s4); }
-    .page--index .compare.stays__table tbody .stays__name { grid-column: 1 / 3; grid-row: 1; align-self: center; }
-    .page--index .compare.stays__table tbody .stays__price { grid-column: 3; grid-row: 1; text-align: end; align-self: center; }
+    .page--index .compare.stays__table tbody .stays__row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3) var(--s4); padding-block: var(--s4); }
+    .page--index .compare.stays__table tbody .stays__name { grid-column: 1 / -1; grid-row: 1; }
+    .page--index .compare.stays__table tbody .stays__price { grid-column: 1 / -1; grid-row: 2; text-align: start; }
     .page--index .compare.stays__table tbody .stays__price::before { display: none; }
     .page--index .compare.stays__table tbody .stays__price data { display: block; }
-    .page--index .compare.stays__table tbody .stays__action { margin-block-start: 0; }
+    .page--index .compare.stays__table tbody .stays__suits { grid-column: 1; grid-row: 3; }
+    .page--index .compare.stays__table tbody .stays__sleeps { grid-column: 2; grid-row: 3; }
+    .page--index .compare.stays__table tbody .stays__size { grid-column: 1; grid-row: 4; }
+    .page--index .compare.stays__table tbody .stays__action { grid-column: 1 / -1; grid-row: 5; margin-block-start: 0; }
     .page--index .compare.stays__table tbody .stays__action .button { inline-size: auto; }
   }
 
@@ -88,7 +148,9 @@
     }
     .page--index .season > :not(.season__list) { grid-column: 1; }
     .page--index .season__intro, .page--index .season__more { margin-block-start: 0; }
-    .page--index .season__list { grid-column: 2; grid-row: 1 / span 4; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+    .page--index .season__list { grid-column: 2; grid-row: 1 / span 3; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+    /* the link follows the list in reading and tab order, so it sits under it */
+    .page--index .season > .season__more { grid-column: 2; grid-row: 4; }
   }
 
   /* ---------------------------------------------------------------- the Bath House and the table: splits */
@@ -122,4 +184,10 @@
 @layer pages {
   /* at 200% text the long button labels must wrap rather than push the page sideways */
   .page--index :is(.hero__actions, .closing__action) .button { white-space: normal; max-inline-size: 100%; text-align: center; }
+
+  /* forced colours: the day tabs keep a visible edge; the open hour gets a heavier one */
+  @media (forced-colors: active) {
+    .page--index .daychart__tab { border: 1px solid ButtonText; }
+    .page--index .daychart__tab[aria-selected="true"] { border-width: 3px; }
+  }
 }
