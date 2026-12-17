@@ -259,8 +259,9 @@ export default {
       </div>
       <p class="reserve-saved__actions">
         ${hub ? html`<a class="button button--primary" href="${HUB_LINK}" data-reserve-if-saved>${HUB_SEND}</a>
-        ` : ''}<a class="button button--secondary" href="${c.emailHref}" data-reserve-mailto data-reserve-if-saved>${hub ? 'Email this request to the front desk' : 'Email this request (example address)'}</a>
-        <button class="button ${hub ? 'button--secondary' : 'button--primary'}" type="button" data-reserve-copy-details>Copy request details</button>
+        ` : ''}${hub ? '' : html`<button class="button button--primary" type="button" data-reserve-copy-details>Copy request details</button>
+        `}<a class="button button--secondary" href="${c.emailHref}" data-reserve-mailto data-reserve-if-saved>${hub ? 'Email this request to the front desk' : 'Email this request (example address)'}</a>${hub ? html`
+        <button class="button button--secondary" type="button" data-reserve-copy-details>Copy request details</button>` : ''}
       </p>${hub ? html`
       <p class="reserve-saved__hub" data-reserve-if-saved>First use <strong>Copy request details</strong>. Then sign in with your Haven guest login and paste the details, with your reference, into the request; the link does not carry them. In the form, choose Booking as the type.</p>
       <p class="reserve-saved__hub" data-reserve-if-unsaved hidden>Copy the request details first. Then open <a href="${HUB_LINK}">My tickets</a>, sign in with your Haven guest login and paste them into the request; there is no reference to include. In the form, choose Booking as the type.</p>` : ''}
