@@ -644,8 +644,8 @@
     // "I can't make it" is about cancelling only at the end of its clause, with a day, or for something booked. "Can't make it
     // before midnight" (a late check-in), "to the front desk" or "up the stairs" is about something else.
     // 'I won't be able to make my appointment': missing something already booked.
-    var CANT_MAKE_BOOKING = /\b((cant|cannot|can not|wont|will not)( be able to)?|unable to|not able to|not be able to|be unable to) make (my|our|the) (\w+ ){0,3}?(reservations?|bookings?|stays?|weddings?|events?|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|breakfasts?|brunch|lunch|tables?|catamaran|excursions?|spa)\b(?!\s+(online|here|through|via|using|form|work|(on|in|with|from) (this|the) (page|site|website|form|app|link)))/
-    var CANT_MAKE_IT = /\b(cant|cannot|can not|wont|will not|unable to|not able to)( be able to)? make it(?=\s*([.,;:!?)]|$)| (and|but|so|or|because|since|due|do|does|will|what|can|is|are)\b| (today|tonight|tomorrow|after all|any ?more|this (?!far|way)\w+|next \w+)\b| on (the )?(\d|mon|tues?|wed|thur?s?|fri|sat|sun|jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)| (to|for) (dinner|breakfast|brunch|lunch|(my|our|the) (\w+ )?(reservations?|bookings?|stays?|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|breakfasts?|brunch(es)?|lunch(es)?|tables?|catamaran|excursions?|spa|weddings?|events?))\b)/
+    var CANT_MAKE_BOOKING = /\b((cant|cannot|can not|wont|will not)( be able to)?|unable to|not able to|not be able to|be unable to) make (my|our|the) (\w+ ){0,3}?(reservations?|bookings?|stays?|weddings?|events?|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|breakfasts?|brunch|lunch|tables?|catamaran|excursions?|spa)\b(?!\s+(online|here|through|via|using|form|work|(on|in|with|from) (this|the|your|my|our) (page|site|website|web ?site|form|app|link|phone|mobile|computer|laptop|browser)))/
+    var CANT_MAKE_IT = /\b(cant|cannot|can not|wont|will not|unable to|not able to)( be able to)? make it(?=\s*([.,;:!?)]|$)| (and|but|so|or|because|since|due|do|does|will|what|can|is|are)\b| (today|tonight|tomorrow|after all|any ?more|this (?!far|way)\w+|next \w+)\b| on (the )?(\d|mon|tues?|wed|thur?s?|fri|sat|sun|jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)| (to|for) (dinner|breakfast|brunch|lunch|(my|our|the) (\w+ ){0,3}?(reservations?|bookings?|stays?|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|breakfasts?|brunch(es)?|lunch(es)?|tables?|catamaran|excursions?|spa|weddings?|events?))\b)/
     // Cancelling, refunds and changes. Every such question gets the same answer (cancellationLines), whatever it names:
     // the words are never used to decide whether the stay rule applies, because the answer says so itself.
     var CANCEL_RE = /\b(cancel\w*|cancle\w*|cansel\w*|(non-?)?refund\w*|reimburse\w*|money back|call(ed|ing)? (it |this |that |everything )?off|reschedul\w*|postpon\w*|withdraw\w*|deposits? back|no longer (want|need)|no[- ]?shows?|not show(ing)? up|dont show up|(?<!\b(not|dont|never|to|wanna) )miss(ed|es|ing)? (my|our|the|this|that|a) (\w+ )?(reservations?|bookings?|stays?|arrival|check[- ]?in|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|tables?|catamaran|excursions?|spa)|back(ed|ing|s)? out|pull(ed|ing|s)? out of|push(ed|es|ing)? (my|our|the|this|that) (\w+ )?(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival|check-?in|trip|visit|dinner) (\w+ ){0,2}back|bring(ing|s)? (my|our|the|this|that) (\w+ )?(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival|check-?in|trip|visit|dinner) (\w+ ){0,2}forward|mov(e|ed|es|ing) (\w+ ){1,2}(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival))\b/
@@ -667,7 +667,7 @@
     // A room asked for in so many words ('a room for four attending a wedding'); 'house' is left out, since Blue Mahoe House hosts events.
     var ASKS_ROOM_RE = /\b(rooms?|suites?|villas?|stays?|accommodations?|lodging|sleeps?)\b/
     // Getting somewhere: 'a ride for four from our room to the airport' is not a room search.
-    var TRANSPORT_RE = /\b(transfers?|taxis?|airport|shuttles?|rides?|pick(ing|s|ed)?[- ]?ups?|drop[- ]?offs?|cabs?)\b/
+    var TRANSPORT_RE = /\b(pick (me|us|you|them) up|transfers?|taxis?|airport|shuttles?|rides?|pick(ing|s|ed)?[- ]?ups?|drop[- ]?offs?|cabs?)\b/
     var ROOM_RE = /\b(rooms?|suites?|villas?|house|stays?|accommodations?|sleeps?|lodging)\b/
     var NOT_ROOM_RE = /\b((things )?to do|activit(y|ies)|massages?|treatments?|spa|bath ?house|rituals?|tables?|restaurants?|breakfast|brunch|lunch|dinner|supper|class(es)?|tours?|trips?|excursions?|catamaran|boat|experiences?|transfers?|taxis?|airport|shuttles?|rides?|pick(ing|s|ed)?[- ]?ups?)\b/
     function plainName(s) { return foldAccents(String(s).toLowerCase()).replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '') }
@@ -687,7 +687,10 @@
       return hit ? byId[hit[1]] : null
     }
     var NUM = '(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)'
-    var ADULTS_RE = new RegExp('\\b' + NUM + '\\s*(adults?|grown[- ]?ups?)\\b')
+    var ADULTS_RE = new RegExp('\\b' + NUM + '\\s*(adults?|grown[- ]?ups?|parents?)\\b')
+    // '2 guests and 2 kids': guests or people are the adults only when the children are named right after them
+    var GUESTS_AND_RE = new RegExp('\\b' + NUM + '\\s*(guests?|people|persons?),?\\s+(and|with|plus)\\s+(\\d|one|two|three|four|five|six|seven|eight|nine|ten|a|an)\\b')
+    var COUPLE_RE = /\b(a|one) couple\b|\b(my|our) (partner|wife|husband|spouse) and (i|me)\b|\b(me|i) and my (partner|wife|husband|spouse)\b/
     // '2 school-age children' or 'one small child': a number may come before up to two describing words; 'a'/'an' only right before the noun.
     var KID = '(kids?|children|child|babies|baby|infants?|toddlers?|teens?|teenagers?)\\b(?!\\s+(menus?|clubs?|pools?|areas?|activit\\w*|programs?|programmes?|polic\\w*|friendly))'
     var KIDS_RE = new RegExp('\\b(?:' + NUM + '\\s+(?:(?!(?:adults?|grown|and|with|plus|or|for|in|of|years?|yrs?|months?|old)\\b)[a-z]+[\\s-]+){0,2}?|(a|an)\\s+(?:' + NUM + '[\\s-]+(?:years?|yrs?|weeks?|months?)[\\s-]+old\\s+|(?!(?:kids?|child)\\b)(?:small|little|young|newborn|new|toddler|teenage|older|younger)\\s+)?)' + KID, 'g')
@@ -706,8 +709,10 @@
       var forAny = people ? null : PARTY_FOR.exec(lower)
       var v = people ? people[1] : forAny ? forAny[2] : null
       var n = !v ? 0 : /^\d+$/.test(v) ? parseInt(v, 10) : NUMBER_WORDS[v] || 0
-      if (kids > n && (n || ROOM_RE.test(lower))) n = kids // children alone count only when a room is asked for
-      if (ad && kids) n = Math.max(n, count(ad[1]) + kids) // '7 people including 2 adults and 2 kids' stays 7
+      if (kids > n && n) n = kids // 'room for 1 with 2 kids': at least the children
+      var ga = ad ? null : GUESTS_AND_RE.exec(lower)
+      var adults = ad ? count(ad[1]) : ga ? count(ga[1]) : COUPLE_RE.test(lower) ? 2 : 0
+      if (adults && kids) n = Math.max(n, adults + kids) // '7 people including 2 adults and 2 kids' stays 7
       if (fam) n = Math.max(n, count(fam[1]) || 0)
       return n >= 1 ? n : null
     }
@@ -749,6 +754,8 @@
       if (byId.demo && REAL_RE.test(lower0)) return { type: 'answer', entry: byId.demo, score: 99, cov: 1, alts: [], tokens: [] }
       // Topics the site says nothing about are checked on the raw words before any stemmed matching: "smoke" must not
       // find "pimento-smoked snapper" (smoked is a different word, and the regex is whole-word).
+      // Children at the spa: the site publishes no rule, so no named treatment, headcount or room answer may say yes.
+      if (/\b(kids?|child(ren)?|toddlers?|teens?|teenagers?|infants?|babies|baby)\b/.test(lower0) && /\b(spa|bath[\s-]?house|treatments?|massages?|rituals?|scrubs?|wraps?)\b/.test(lower0)) return { type: 'none', tokens: [] }
       for (var u = 0; u < UNKNOWN_TOPICS.length; u++) {
         if (UNKNOWN_TOPICS[u][0].test(lower0)) return { type: 'none', tokens: [], topic: UNKNOWN_TOPICS[u][1] }
       }
@@ -757,7 +764,6 @@
       var forN = /\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/.test(lower0) && !ROOM_RE.test(lower0) && namedEntry(q)
       if (forN) return { type: 'answer', entry: forN, score: 99, cov: 1, alts: [], tokens: [] }
       var party = partySize(lower0)
-      if (party && /\b(kids?|child(ren)?|toddlers?|teens?|teenagers?|infants?|babies|baby)\b/.test(lower0) && /\b(spa|bath[\s-]?house|treatments?|massages?|rituals?)\b/.test(lower0)) return { type: 'none', tokens: [] }
       var whereless = lower0.replace(/\b(our|my) (rooms?|suites?|villas?|stays?|house)\b/g, ' ')
       // 'A wedding for 50 guests', 'a boardroom day for 15 people': an event headcount, not a room search.
       if (party && byId['events-and-weddings'] && EVENT_RE.test(lower0) && !ASKS_ROOM_RE.test(whereless)) return { type: 'answer', entry: byId['events-and-weddings'], score: 99, cov: 1, alts: [], tokens: [] }
