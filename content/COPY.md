@@ -214,7 +214,7 @@ Wren searches the answers published on this site. It is not a person and not an 
 - Button on each: Request this stay
 - Times: Check-in from 3:00 pm. Check-out by 11:00 am. Early arrival and late departure can usually be arranged: write to the front desk the day before you travel. <!-- src: cat HR-06/07/08 -->
 - Count: Thirty-one suites and villas across the Haven. This page shows four kinds. Ask the front desk what is free for your dates. <!-- src: orig#hero, cat WI-17 -->
-- Events (Blue Mahoe House): Holds twenty for a boardroom day and sixty for a reception. Write to events@azurehaven.example and we will send the pack. <!-- src: cat FQ-06 -->
+- Events (Blue Mahoe House): Holds twenty for a boardroom day and sixty for a reception. Our events address is events@azurehaven.example (example address). In this demo it is an example, so for the events pack phone the front desk on +1 (876) 899-5492. <!-- src: cat FQ-06 -->
 - Work: Fibre Wi-Fi throughout, a quiet library, and two desks in Blue Mahoe House for guests who need to take a call. <!-- src: cat FQ-07 -->
 - Empty (no stay fits the guest count): No stay fits that many guests. The largest sleeps eight. Try fewer guests, or write to the front desk. <!-- src: orig#rooms -->
 
@@ -316,7 +316,7 @@ Wren searches the answers published on this site. It is not a person and not an 
 3. **Is the spa open to guests who are not staying?** The Bath House welcomes day guests by appointment, subject to availability. Ask for a time at least a day ahead in holiday season. <!-- src: cat FQ-03 -->
 4. **Are children welcome?** Very. The Little Turtle programme runs every morning in holiday season, and family villas sleep up to five. <!-- src: cat FQ-04 -->
 5. **What is the cancellation policy?** Free cancellation up to seven days before arrival. Inside seven days, the first night is retained. <!-- src: cat FQ-05 -->
-6. **Can I host a business function or a wedding?** Blue Mahoe House holds twenty for a boardroom day and sixty for a reception. Write to events@azurehaven.example and we will send the pack. <!-- src: cat FQ-06 -->
+6. **Can I host a business function or a wedding?** Blue Mahoe House holds twenty for a boardroom day and sixty for a reception. Our events address is events@azurehaven.example (example address). In this demo it is an example, so for the events pack phone the front desk on +1 (876) 899-5492. <!-- src: cat FQ-06 -->
 7. **Is there Wi-Fi and somewhere to work?** Fibre Wi-Fi throughout, a quiet library, and two desks in Blue Mahoe House for guests who need to take a call. <!-- src: cat FQ-07 -->
 8. **What should I pack?** Linen, sandals and one collared shirt for dinner. We keep towels, reef-safe sunscreen and hats at the pool. <!-- src: cat FQ-08 -->
 

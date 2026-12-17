@@ -63,7 +63,7 @@ const stayBlock = (data, s) => {
       ${s.amenities.map((a) => html`<li>${a.replace(/^Boardroom for \d+$/, 'Boardroom')}</li>`)}
     </ul>` : ''}
     ${extra ? html`<p class="stay__note">${extra}</p>` : ''}
-    ${s.id === 'blue-mahoe-house' && data.contact?.eventsEmail ? html`<p class="stay__note">Planning a boardroom day or a reception? Write to <a href="mailto:${data.contact.eventsEmail}">${data.contact.eventsEmail}</a> ${data.contact.emailNote} and we will send the events pack.</p>` : ''}
+    ${s.id === 'blue-mahoe-house' && data.contact?.eventsEmail ? html`<p class="stay__note">Planning a boardroom day or a reception? Our events address is <a href="mailto:${data.contact.eventsEmail}">${data.contact.eventsEmail}</a> ${data.contact.emailNote}. In this demo it is an example, so for the events pack phone the front desk on <a href="${data.contact.phoneHref}">${data.contact.phone}</a>.</p>` : ''}
     <p class="stay__action"><a class="button button--primary" href="${reserveHref(s.id)}">Request this stay<span class="visually-hidden">: ${s.name}</span></a></p>
     </div>
   </div>
