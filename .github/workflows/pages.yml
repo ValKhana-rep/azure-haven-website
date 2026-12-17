@@ -62,6 +62,13 @@ jobs:
             echo "tools/qa/guard.mjs is not on this branch; skipping the public-site guard."
           fi
 
+      # GitHub Pages serves 404.html for nested missing URLs too, where its relative links would break.
+      # Only the deployed copy changes; the committed site/ stays all-relative.
+      - name: Root-relative URLs in 404.html
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: node tools/deploy/root-404.mjs site "/$REPO_NAME/"
+
       - name: Upload site/ as the Pages artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
