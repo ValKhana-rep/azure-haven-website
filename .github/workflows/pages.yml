@@ -20,6 +20,8 @@ concurrency:
 jobs:
   build:
     name: build
+    # Manual runs deploy only from main; any other ref is skipped.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
