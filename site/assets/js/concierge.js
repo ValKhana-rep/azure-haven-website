@@ -267,7 +267,9 @@
     faqItems.forEach(function (f) {
       var x = faqExtra[f.id] || { keys: '', links: [], related: [] }
       var links = [{ label: 'Read the full answer on the FAQ', href: 'faq.html#' + f.id }].concat(x.links.filter(function (l) { return l.href !== 'mailto:' }))
-      add({ id: f.id, kind: 'faq', title: f.question, question: f.question, lines: [f.answer], links: links, keys: x.keys, related: x.related })
+      // the cancellation rule never goes out without the sentence that says what it covers
+      var scope = f.id === 'cancellation-policy' && data.policies ? data.policies.cancellationScopeNote : ''
+      add({ id: f.id, kind: 'faq', title: f.question, question: f.question, lines: [f.answer, scope], links: links, keys: x.keys, related: x.related })
     })
 
     // Hours
@@ -543,7 +545,7 @@
     // A question about price ("cheapest place for one person") is answered by the price search, not the stays list.
     var PRICE_RE = /\b(cheap\w*|price\w*|cost\w*|how much|afford\w*|budget|expensive|rates?)\b/
     var PACKAGE_RE = /\b(packages?|offers?|deals?|holidays?|festive|christmas|new\s*year|nye|solstice|twelve days|family escape|special|discount|save)\b/
-    // "What time is breakfast?" asks for that meal's hours: the outlet that serves it, or the front desk when the data names none.
+    // "What time is breakfast?" asks for that meal's hours: the outlet that serves it, or what the site does say about it and the front desk when the data names none.
     var MEAL_RE = /\b(breakfast|brunch|lunch|dinner|supper)\b/
     var MEAL_ASK_RE = /\b(what time|when|hours?|opens?|closes?|served?|serving|where)\b/
     function mealOutlet(meal) {
@@ -552,6 +554,45 @@
       return ((data && data.outlets) || []).filter(function (o) {
         return re.test(o.meal) || hours.some(function (h) { return h.place.indexOf(o.name) === 0 && re.test(h.place) })
       })[0] || null
+    }
+    /** A meal with no hours in the data: what the site does say, then the front desk. */
+    function mealAnswer(meal) {
+      var c = (data && data.contact) || {}
+      var pol = (data && data.policies) || {}
+      var name = meal.charAt(0).toUpperCase() + meal.slice(1)
+      var included = new RegExp('\\b' + meal + '\\b', 'i').test(pol.packagesInclude || '') ? pol.packagesInclude : ''
+      var allDay = ((data && data.outlets) || []).filter(function (o) { return /\ball day\b/i.test(o.meal) })
+      var links = [{ label: 'See the dining', href: 'dining.html' }, { label: 'Contact the front desk', href: 'contact.html' }]
+      if (c.phoneHref) links.push({ label: 'Call ' + c.phone, href: c.phoneHref })
+      return {
+        id: 'meal-' + meal, kind: 'overview', title: name, question: 'When is ' + meal + '?',
+        lines: [included, allDay.length ? list(allDay.map(function (o) { return o.name })) + (allDay.length > 1 ? ' are' : ' is') + ' open all day.' : '',
+          name + ' times are not listed here; the front desk (24 hours) can tell you.'].filter(Boolean).map(plain),
+        keys: '', links: links, related: included ? ['offers', 'dining', 'hours'] : ['dining', 'hours'],
+      }
+    }
+    // Cancelling something. The published rule covers stays only, so a package, treatment, table or experience gets the
+    // scope note and the front desk, never the stay rule. A question that names a stay gets the rule, which carries the note.
+    var CANCEL_RE = /\b(cancel\w*|refund\w*|reimburse\w*)\b/
+    var NOT_STAY_RE = /\b(packages?|offers?|deals?|treatments?|massages?|scrubs?|wraps?|rituals?|sound bath|spa|bath house|tables?|dinner|lunch|breakfast|brunch|restaurants?|dining|experiences?|excursions?|tours?|activity|activities|catamaran|class|classes|events?|weddings?)\b/
+    var STAY_RE = /\b(stays?|rooms?|suites?|villas?|studio)\b/
+    function namesOne(lower, items) {
+      return (items || []).some(function (i) { return lower.indexOf(i.name.toLowerCase()) >= 0 })
+    }
+    function cancelAnswer(lower) {
+      if (!CANCEL_RE.test(lower) || /\bdeposits?\b/.test(lower) || !byId['cancellation-policy']) return null
+      var d = data || {}
+      if (STAY_RE.test(lower) || namesOne(lower, d.stays)) return byId['cancellation-policy']
+      if (!NOT_STAY_RE.test(lower) && !namesOne(lower, d.packages) && !namesOne(lower, d.treatments) && !namesOne(lower, d.outlets) && !namesOne(lower, d.experiences)) return null
+      var c = d.contact || {}
+      var links = [{ label: 'Contact the front desk', href: 'contact.html' }]
+      if (c.phoneHref) links.push({ label: 'Call ' + c.phone, href: c.phoneHref })
+      if (c.emailHref) links.push({ label: 'Email ' + c.email, href: c.emailHref })
+      return {
+        id: 'cancellation-scope', kind: 'faq', title: 'Cancelling a package, treatment, table or experience', question: 'What does the cancellation policy cover?',
+        lines: [(d.policies && d.policies.cancellationScopeNote) || 'Ask the front desk.', 'The front desk is open 24 hours' + (c.phone ? ': phone ' + c.phone : '') + (c.email ? ' or email ' + c.email : '') + '.'].map(plain),
+        keys: '', links: links, related: ['cancellation-policy', 'contact'],
+      }
     }
     function partySize(lower) {
       var people = PARTY_PEOPLE.exec(lower)
@@ -597,6 +638,8 @@
       for (var u = 0; u < UNKNOWN_TOPICS.length; u++) {
         if (UNKNOWN_TOPICS[u][0].test(lower0)) return { type: 'none', tokens: [], topic: UNKNOWN_TOPICS[u][1] }
       }
+      var cancel = cancelAnswer(lower0)
+      if (cancel) return { type: 'answer', entry: cancel, score: 99, cov: 1, alts: [], tokens: [] }
       // "Room for 4 people" asks for the stays that fit. Packages come only when the guest asks about them.
       var party = partySize(lower0)
       if (party && !PACKAGE_RE.test(lower0) && !PRICE_RE.test(lower0)) return { type: 'answer', entry: partyAnswer(party, q), score: 99, cov: 1, alts: [], tokens: [] }
@@ -605,7 +648,7 @@
         !((data && data.outlets) || []).some(function (o) { return lower0.indexOf(o.name.toLowerCase()) >= 0 })) {
         var mo = mealOutlet(meal[1])
         if (mo && byId[mo.id]) return { type: 'answer', entry: byId[mo.id], score: 99, cov: 1, alts: [], tokens: [] }
-        return { type: 'none', tokens: [], topic: meal[1] + ' is served at set hours' }
+        return { type: 'answer', entry: mealAnswer(meal[1]), score: 99, cov: 1, alts: [], tokens: [] }
       }
       // Questions the site publishes no answer to, checked on the raw words so a near-spelling (weather -> whether) or an
       // unrelated mention (reef-safe sunscreen) cannot produce a confident but wrong answer.

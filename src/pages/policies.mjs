@@ -42,7 +42,7 @@ export default {
   <h2 id="cancellation-title">Cancellation</h2>
   <p class="policy__rule">${p.cancellation}</p>
   <p>${p.cancellationScopeNote}</p>
-  <p><a href="${href('contact')}">Ask the front desk</a></p>
+  <p><a class="link" href="${href('contact')}">Ask the front desk</a></p>
 </section>
 
 <section class="policy" id="arrival" aria-labelledby="arrival-title">
@@ -68,7 +68,7 @@ export default {
 
   <h3>How to reserve</h3>
   <p>There is one route: the reservation request, for stays, packages, treatments, tables and experiences alike. We ask for a name, an email and a phone number, and nothing more. We do not have a booking system on this website yet. A request is saved only in your browser and nothing is sent to us, so follow it up by email or phone.</p>
-  <p><a href="${reserveHref()}">Request a reservation</a></p>
+  <p><a class="link" href="${reserveHref()}">Request a reservation</a></p>
 </section>
 
 <section class="policy" id="privacy" aria-labelledby="privacy-title">

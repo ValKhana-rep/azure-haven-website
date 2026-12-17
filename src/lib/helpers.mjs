@@ -52,8 +52,10 @@ const renditions = (name) => {
 }
 
 /** Responsive image. name = file stem in site/assets/img without the width, e.g. 'photo-10' or 'cascade-plate'.
- *  sizes must describe the width the <img> box is laid out at (measure it; do not inflate it for object-fit: cover):
- *  when a box is much taller than the photo, give it a crop that fits through `art` instead.
+ *  sizes must describe the width the photo is DRAWN at, not its box: object-fit: cover scales a photo that is wider than
+ *  its box until it fills the height, so the drawn width is the box width x (photo ratio / box ratio) when that is more
+ *  than 1. Sizing for the box alone picks a file that is then enlarged (tools/qa/layout.mjs, "image"). When a box is much
+ *  taller than the photo, give it a crop that fits through `art` instead.
  *  art = { name, media, sizes }: a second crop (e.g. 'photo-06-portrait') served through <picture> when `media` matches.
  *  eager = the page's LCP photo: fetchpriority="high" and no lazy. Every other photo is lazy. */
 export const img = (name, { alt = '', sizes = '100vw', cls = '', eager = false, art = null } = {}) => {
@@ -74,6 +76,10 @@ export const img = (name, { alt = '', sizes = '100vw', cls = '', eager = false, 
   const source = [`media="${esc(art.media)}"`, `srcset="${a.srcset}"`, `sizes="${esc(art.sizes || sizes)}"`, a.dims].filter(Boolean).join(' ')
   return raw(`<picture><source ${source}>${tag}</picture>`)
 }
+
+/** The opener's 3:2 photo on landscape screens fills a box min(92svh - header, 60rem) tall (--opener-h, 20-components),
+ *  so on a screen narrower than about 5:4 it is drawn wider than the viewport. */
+export const OPENER_SIZES = 'max(100vw, min(126svh, 90rem))'
 
 /** The full-bleed opener (index, haven) is a 4:5 box on phones (20-components, width < 40rem) and a tall box on
  *  portrait tablets, so a 3:2 photo there is cropped to half its width and the phone fetches twice the pixels it shows.

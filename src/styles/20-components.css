@@ -389,7 +389,7 @@
     color: var(--fg);
     text-wrap: pretty;
   }
-  .facts dd a { white-space: normal; }
+  .facts dd a:not([href^="tel:"]) { white-space: normal; }
   :where(dl:not(.facts, [class*="site-footer"])) > div > dd { margin-inline-start: 0; }
 
   /* ================================================================ compare: a real table that
@@ -811,8 +811,11 @@
 
   /* ================================================================ dialog (withdraw on My stays) */
   :where(dialog:not(.wren)) {
-    max-inline-size: min(34rem, 100vw - 2 * var(--gutter));
-    padding: var(--s6);
+    /* its own container, so the heading's cap (--fit-h2) is a share of the dialog, not of the page behind it. A container
+       cannot shrink to its content, hence a set inline-size. 6.5vw: at 200% text the side padding may not squeeze the words. */
+    inline-size: min(34rem, 100vw - 2 * var(--gutter));
+    container-type: inline-size;
+    padding: var(--s6) min(var(--s6), 6.5vw);
     border: var(--hair) solid var(--rule-strong);
     outline: var(--hair) solid var(--rule-strong);
     outline-offset: -6px;
@@ -821,6 +824,7 @@
   }
   :where(dialog:not(.wren))::backdrop { background: color-mix(in srgb, var(--night) 60%, transparent); }
   :where(dialog:not(.wren)) :where(h2) { font-size: var(--step-3); }
+  :where(dialog:not(.wren)) form button { padding-inline: min(1.5rem, 5vw); } /* 5vw: "Remove unreadable items" fits a 320px phone at 200% text */
   :where(dialog:not(.wren)) form > * + * { margin-block-start: var(--s4); }
   :where(dialog:not(.wren)) :where([class$="actions"]) { margin-block-start: var(--s6); }
   @media (prefers-reduced-motion: no-preference) {

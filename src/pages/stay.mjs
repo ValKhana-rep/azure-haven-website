@@ -21,8 +21,8 @@ const PHOTO = {
   'driftwood-studio': { name: 'photo-11-portrait', alt: 'A room with a sofa, a table lamp and a bed.', sizes: '(min-width: 60rem) min(44.6vw, 40.125rem), 100vw' },
   // the widest picture on the page, edge to edge
   'sea-grape-suite': { name: 'photo-10', alt: 'A white bed on a timber floor, with sun coming through open doors.', sizes: '100vw' },
-  // runs off the right edge of a warm band
-  'mango-walk-villa': { name: 'photo-12', alt: 'A warm timber room looking out to the garden.', sizes: '(min-width: 90rem) calc(26.25vw + 24.1rem), (min-width: 60rem) 53vw, 100vw' },
+  // runs off the right edge of a warm band; the text beside it sets the height (about 43rem, then 40rem), so the photo is drawn that x 1.5 wide
+  'mango-walk-villa': { name: 'photo-12', alt: 'A warm timber room looking out to the garden.', sizes: '(min-width: 75rem) max(60rem, 26.25vw + 24.1rem), (min-width: 60rem) 65rem, 100vw' },
   // Tight crop of photo-04: the boardroom only, never the glass building (AUDIT R4.3).
   'blue-mahoe-house': { name: 'boardroom', alt: 'A boardroom table beside a glass wall.', sizes: '(min-width: 60rem) min(33.4vw, 30rem), 100vw' },
 }

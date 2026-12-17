@@ -42,6 +42,8 @@ export default {
   <div class="my-stays__empty" data-role="empty" data-hides-reserve-bar hidden>
     <h2 class="my-stays__subhead" id="my-stays-empty-title">No requests saved in this browser</h2>
     <p>When you request a stay, package, treatment, table or experience, it is listed here. Start with whichever is closest to what you have in mind.</p>
+    <p data-role="cta-wrap"><a class="my-stays__cta" href="${reserveHref()}">Request a reservation</a></p>
+    <p class="my-stays__blocked" data-role="blocked" hidden>Remove the unreadable items first to save a new request.</p>
     <ul class="my-stays__routes">
       <li><a href="${href('offers')}">Holiday packages</a></li>
       <li><a href="${href('stay')}">Suites and villas</a></li>
@@ -49,8 +51,6 @@ export default {
       <li><a href="${href('dining')}">Dining</a></li>
       <li><a href="${href('experiences')}">Experiences</a></li>
     </ul>
-    <p data-role="cta-wrap"><a class="my-stays__cta" href="${reserveHref()}">Request a reservation</a></p>
-    <p class="my-stays__blocked" data-role="blocked" hidden>Remove the unreadable items first to save a new request.</p>
   </div>
 
   <div class="my-stays__lists" data-role="lists" hidden>

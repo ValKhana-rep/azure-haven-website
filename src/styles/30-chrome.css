@@ -235,7 +235,10 @@
       inset-inline: 0;
       inset-block-end: 0;
       z-index: var(--z-bar);
-      padding: var(--s2) var(--gutter) calc(var(--s2) + env(safe-area-inset-bottom, 0px));
+      /* The bar's space is capped in px: at 200% text the label doubles and nothing else does, so it stays one line and the
+         bar keeps its 65px instead of 140 (WCAG 1.4.10, 2.4.11). At 100% the caps equal the rem sizes. */
+      --bar-pad: min(var(--s2), 8px);
+      padding: var(--bar-pad) min(var(--gutter), 20px) calc(var(--bar-pad) + env(safe-area-inset-bottom, 0px));
       background: color-mix(in srgb, var(--paper) 96%, transparent);
       backdrop-filter: blur(8px);
       border-block-start: var(--hair) solid var(--rule);
@@ -244,8 +247,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      min-block-size: 3rem;
-      padding: var(--s2) var(--s5);
+      min-block-size: min(3rem, 48px);
+      padding: min(var(--s1), 4px) var(--bar-pad);
       border-radius: var(--radius-pill);
       background: var(--magenta);
       color: var(--white);
@@ -263,6 +266,7 @@
     position: relative;
     padding-block: calc(var(--s8) + 0.5rem) var(--s6);
     padding-inline: var(--inset);
+    container-type: inline-size; /* the cap on .site-footer__name (--step-3) is a share of the footer */
     background: var(--bg) var(--art-contours) center bottom / 100% auto no-repeat;
     font-size: var(--step--1);
   }
@@ -424,16 +428,16 @@
   }
   .wren__head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(min-content, 1fr) auto; /* min-content: the name stays whole at 200% text on a phone */
     align-items: center;
     gap: var(--s1) var(--s3);
-    padding: var(--s4) var(--s5) var(--s3);
+    padding: var(--s4) min(var(--s5), 6.5vw) var(--s3);
     border-block-end: var(--hair) solid var(--rule);
   }
   .wren__title { font: 400 var(--step-2) / 1.1 var(--serif); }
   .wren__close {
     min-block-size: 2.75rem;
-    padding: 0 var(--s3);
+    padding: 0 min(var(--s3), 3vw);
     border: var(--hair) solid var(--rule-strong);
     border-radius: var(--radius-pill);
     background: transparent;
@@ -483,7 +487,7 @@
     text-align: start;
   }
   .wren__chip:hover:not(:disabled) { background: var(--shoal-2); }
-  .wren__chip:disabled { opacity: 0.45; cursor: default; }
+  .wren__chip:disabled { color: var(--fg-2); border-color: var(--rule); cursor: default; }
   .wren__form {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

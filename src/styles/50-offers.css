@@ -179,7 +179,7 @@
       column-gap: clamp(2.5rem, 5vw, 6rem);
     }
     [data-page="offers"] .offers__terms > * { grid-column: 2; margin-block-start: 0; }
-    [data-page="offers"] .offers__terms > .offers__heading { grid-column: 1; grid-row: 1 / span 2; }
+    [data-page="offers"] .offers__terms > .offers__heading { grid-column: 1; grid-row: 1 / span 3; }
     [data-page="offers"] .offers__terms > p + p { margin-block-start: var(--s3); }
   }
 }

@@ -49,7 +49,7 @@ export default {
           <summary class="faq__question">${item.question}</summary>
           <div class="faq__answer">
             <p>${tidy(item.answer)}</p>
-            ${next ? html`<p class="faq__next"><a href="${next.href}">${next.label}</a></p>` : ''}
+            ${next ? html`<p class="faq__next"><a class="link" href="${next.href}">${next.label}</a></p>` : ''}
           </div>
         </details>`
     }
@@ -97,8 +97,8 @@ ${GROUPS.map((g) => html`
   <p>Ask Wren, which searches the answers on this site, or write to the front desk. To book, send a reservation request.</p>
   <ul class="faq-help__links">
     <li><a class="button button--primary faq-help__primary" href="${reserveHref()}">Request a reservation</a></li>
-    <li><a href="${href('contact')}">Contact the front desk</a></li>
-    <li><a href="${data.contact.phoneHref}">${data.contact.phone}</a></li>
+    <li><a class="link" href="${href('contact')}">Contact the front desk</a></li>
+    <li><a class="link" href="${data.contact.phoneHref}">${data.contact.phone}</a></li>
   </ul>
 </section>`
   },

@@ -141,10 +141,14 @@ const cases = [
   ['How do I pay?', 'none'],
   ['Is parking available?', 'none'],
   // Realistic guest questions (round 2). Expected answers come from content/site-data.mjs; where the site has no fact, 'none'.
-  // Meal times: dinner hours are published (The Cascade), lunch is Firefly (hours: ask the front desk), breakfast hours are not published.
-  ['What time is breakfast?', 'none'],
-  ['When is breakfast served?', 'none'],
-  ['breakfast hours', 'none'],
+  // Meal times: dinner hours are published (The Cascade), lunch is Firefly (hours: ask the front desk), breakfast hours are not published, so
+  // the answer is what the site does say about breakfast, then the front desk.
+  ['When is breakfast?', 'meal-breakfast'],
+  ['What time is breakfast?', 'meal-breakfast'],
+  ['When is breakfast served?', 'meal-breakfast'],
+  ['breakfast hours', 'meal-breakfast'],
+  ['Where is breakfast?', 'meal-breakfast'],
+  ['What time is brunch?', 'meal-brunch'],
   ['Is breakfast included?', 'offers'],
   ['What time is lunch?', 'firefly-beach-kitchen'],
   ['Where can I get lunch?', 'firefly-beach-kitchen'],
@@ -197,6 +201,19 @@ const cases = [
   // cancellation
   ['Can I cancel my reservation?', 'cancellation-policy'],
   ['What happens if I cancel within a week?', 'cancellation-policy'],
+  ['Can I cancel my room?', 'cancellation-policy'],
+  ['Can I get a refund on the Sea Grape Suite?', 'cancellation-policy'],
+  // the rule covers stays only: anything else gets the scope note and the front desk
+  ['Can I cancel a package?', 'cancellation-scope'],
+  ['Can I cancel my holiday package?', 'cancellation-scope'],
+  ['Are the packages refundable?', 'cancellation-scope'],
+  ['Can I cancel Twelve Days of Haven?', 'cancellation-scope'],
+  ['Can I cancel a treatment?', 'cancellation-scope'],
+  ['What if I need to cancel my massage?', 'cancellation-scope'],
+  ['Can I cancel the Bamboo Deep Tissue?', 'cancellation-scope'],
+  ['cancel a dinner table', 'cancellation-scope'],
+  ['Can I get a refund for the sunrise catamaran?', 'cancellation-scope'],
+  ['Is the deposit refundable?', 'none'],
   // contact, booking, location, children
   ['What is the phone number for the front desk?', 'contact'],
   ['How do I contact you?', 'contact'],
@@ -234,6 +251,17 @@ check('the currency answer says US dollars', /^Prices are in US dollars \(USD\)\
 check('every price is written US$', (all.match(/US\$[\d,]+/g) || []).length > 20)
 check('no "concierge" and no "12 spa rituals"', !/concierge/i.test(all) && !/12 (spa )?rituals/i.test(all))
 check('cancellation stated in full', /seven days before arrival/.test(wren.byId['cancellation-policy'].lines.join(' ')) && /first night is retained/.test(wren.byId['cancellation-policy'].lines.join(' ')))
+check('every cancellation answer carries the scope note', ['What is the cancellation policy?', 'Can I cancel my room?', 'Can I cancel a package?', 'Can I cancel a treatment?'].every((q) => wren.search(q).entry.lines.includes(data.policies.cancellationScopeNote)))
+check('a package or treatment never gets the stay rule, and gets the front desk', ['Can I cancel a package?', 'Can I cancel a treatment?'].every((q) => {
+  const e = wren.search(q).entry
+  const t = e.lines.join(' ')
+  return !/seven days/.test(t) && t.includes(data.contact.phone) && t.includes(data.contact.email) && e.links.some((l) => l.href === 'contact.html')
+}))
+check('breakfast: what the site says, then the front desk', (() => {
+  const t = wren.search('When is breakfast?').entry.lines.join(' ')
+  return t.includes(data.policies.packagesInclude) && /Sorrel & Sea Moss is open all day\./.test(t) && /Breakfast times are not listed here; the front desk \(24 hours\) can tell you\./.test(t)
+})())
+check('no meal question ever becomes a "does not say whether" topic', ['breakfast', 'brunch', 'lunch', 'dinner', 'supper'].every((m) => ['When is ', 'What time is ', 'Where is ', 'When do you serve '].every((q) => { const r = wren.search(q + m + '?'); return r.type === 'answer' && !r.topic })))
 check('Twelve Days of Haven shows its three nights', /3 nights/.test(wren.byId['twelve-days-of-haven'].title))
 check('"1 guests" never appears', !/\b1 guests\b/.test(all))
 check('Firefly and Sorrel hours send the guest to the front desk', /Ask the front desk for the hours at .*Firefly Beach Kitchen/.test(wren.byId.hours.lines.join(' ')))

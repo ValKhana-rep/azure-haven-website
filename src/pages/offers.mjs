@@ -85,7 +85,7 @@ export default {
     const figure = (p) => {
       const pic = PICTURE[p.id] || (p.photo ? { photo: p.photo } : null)
       if (!pic || pic.lead || pic.type) return ''
-      return html`<figure class="package__figure">${img(pic.photo, { alt: ALT[pic.photo] || '', sizes: '(min-width: 56rem) min(50.5vw, 45.5rem), 100vw' })}</figure>`
+      return html`<figure class="package__figure">${img(pic.photo, { alt: ALT[pic.photo] || '', sizes: '(min-width: 56rem) min(60.8vw, 54.75rem), 100vw' })}</figure>`
     }
 
     return html`<section class="page-head offers offers__intro" aria-labelledby="offers-title">
@@ -153,7 +153,8 @@ export default {
 <section class="offers offers__terms" aria-labelledby="terms-title">
   <h2 class="offers__heading" id="terms-title">If plans change</h2>
   <p class="offers__terms-text">${pol.cancellation}</p>
-  <p><a href="${href('policies', 'cancellation')}">Read the full cancellation policy</a></p>
+  <p>${pol.cancellationScopeNote}</p>
+  <p><a class="link" href="${href('policies', 'cancellation')}">Read the full cancellation policy</a></p>
 </section>`
   },
 }

@@ -76,6 +76,7 @@
      Set like a printed menu: one ruled row per treatment. Name and line on the left, the length
      drawn to scale, the price set large, the request at the row's end. Columns align down the
      list through subgrid. */
+  .spa-menu__head { container-type: inline-size; } /* the title is capped by this column (4 of 12 from 80rem), not the section */
   .spa-menu__head > * + * { margin-block-start: var(--s4); }
   .spa-menu__title.spa-menu__title { font-size: var(--step-4); }
   .spa-menu__note { color: var(--fg-2); font-size: var(--step--1); }

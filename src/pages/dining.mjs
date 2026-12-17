@@ -12,12 +12,12 @@ const IMAGES = {
   },
   'firefly-beach-kitchen': {
     name: 'photo-05-wide',
-    sizes: '(min-width: 56rem) min(91.6vw, 82.5rem), 100vw',
+    sizes: '(min-width: 56rem) min(91.6vw, 82.5rem), 157vw',
     alt: 'White sand, a palm and a thatch umbrella above a turquoise bay, with a small white sailboat pulled up on the beach.',
   },
   'the-cascade': {
     name: 'cascade-plate',
-    sizes: '(min-width: 56rem) min(50vw, 45rem), 100vw',
+    sizes: '(min-width: 56rem) min(59.3vw, 53.4rem), 111.2vw',
     alt: 'Seared fish on fresh greens with a dark sauce, plated close up, with a hand at the edge of the frame.',
   },
 }

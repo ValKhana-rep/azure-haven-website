@@ -1,4 +1,4 @@
-import { html, price, img, href, reserveHref, OPENER_ART } from '../lib/helpers.mjs'
+import { html, price, img, href, reserveHref, OPENER_ART, OPENER_SIZES } from '../lib/helpers.mjs'
 import { dayCurve, spot } from '../lib/chart.mjs'
 
 // The data file was written for a one-page site: its links are in-page hashes (#rooms, #spa ...).
@@ -161,6 +161,9 @@ const gettingHere = (data) => {
   </section>`
 }
 
+// The hero line sits beside "See holiday offers", so the rule says that it is for stays (policies.cancellationScopeNote).
+const staysOnly = (rule) => `Stays: ${rule.charAt(0).toLowerCase()}${rule.slice(1)}`
+
 const heroText = (data) => html`
       <p class="hero__place">${data.brand.location}</p>
       <h1 id="hero-heading" class="hero__heading">${data.hero.headline}</h1>
@@ -170,7 +173,7 @@ const heroText = (data) => html`
         ${data.hero.ctas.map((c) => html`<a class="link hero__link" href="${pageLink(c.href)}">${c.label}</a>`)}
       </p>
       <ul class="hero__facts">
-        <li>${data.policies.cancellation}</li>
+        <li>${staysOnly(data.policies.cancellation)}</li>
         ${data.hero.trust.filter((t) => t.includes('Montego')).map((t) => html`<li>${t}</li>`)}
       </ul>`
 
@@ -182,7 +185,7 @@ export default {
     "A boutique coastal hotel and wellness retreat in Negril, Jamaica. Holiday packages, oceanfront suites, the Bath House spa and dining on the water’s edge.",
   body: (data) => html`
   <section class="hero" id="top" aria-labelledby="hero-heading">
-    <figure class="hero__photo">${img('photo-01', { alt: 'Pastel sunrise over a turquoise shoreline.', eager: true, sizes: '100vw', art: OPENER_ART('photo-01-portrait') })}</figure>
+    <figure class="hero__photo">${img('photo-01', { alt: 'Pastel sunrise over a turquoise shoreline.', eager: true, sizes: OPENER_SIZES, art: OPENER_ART('photo-01-portrait') })}</figure>
     <div class="hero__text">${heroText(data)}</div>
   </section>
   ${timeline(data)}
