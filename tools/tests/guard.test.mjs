@@ -7,7 +7,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { IPV4, PORT_809, HUB_PATH, FETCH_CALL, stripJsComments, scanTree } from '../qa/guard.mjs'
+import {
+  IPV4, PORT_809, HUB_PATH, FETCH_CALL, ANY_IPV4, stripJsComments, scanTree, wrenEndpointMetas, checkWrenKnowledge,
+} from '../qa/guard.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const GUARD = path.join(ROOT, 'tools/qa/guard.mjs')
@@ -75,6 +77,25 @@ describe('stripJsComments: fetch( in a comment does not count, in code it does',
   })
 })
 
+describe('Wren helpers', () => {
+  test('wrenEndpointMetas finds the meta in any attribute order and quoting, with its line', () => {
+    const page = '<head>\n<meta charset="utf-8">\n<meta content=/azure-haven/api/wren name=wren-endpoint>\n</head>'
+    assert.deepEqual(wrenEndpointMetas(page), [{ line: 3, content: '/azure-haven/api/wren' }])
+    assert.deepEqual(wrenEndpointMetas('<meta name="wren-endpoint">'), [{ line: 1, content: null }])
+    assert.deepEqual(wrenEndpointMetas('<meta name="description" content="x"><meta data-name="wren-endpoint">'), [])
+  })
+  test('checkWrenKnowledge passes clean JSON and reports broken JSON', () => {
+    assert.deepEqual(checkWrenKnowledge('{"facts": [{"title": "Spa", "href": "spa.html"}]}'), [])
+    assert.equal(checkWrenKnowledge('not json').length, 1)
+  })
+  test('ANY_IPV4 catches any dotted quad but not a version-like triple or out-of-range octets', () => {
+    assert.ok(ANY_IPV4.test('10.0.0.1'))
+    assert.ok(ANY_IPV4.test('100.100.156.33'))
+    assert.equal(ANY_IPV4.test('v1.2.3'), false)
+    assert.equal(ANY_IPV4.test('999.1.1.1'), false)
+  })
+})
+
 describe('scanTree on fixture folders', () => {
   const dir = (name, files) => {
     const d = path.join(tmp, name)
@@ -119,6 +140,105 @@ describe('scanTree on fixture folders', () => {
     assert.deepEqual(rules, ['no XMLHttpRequest in a script or page', 'no fetch( in a script or page'])
   })
 
+  test('public: wren-ai.js, wren-knowledge.json and a wren-endpoint meta are each reported', () => {
+    const d = dir('public-wren', {
+      'index.html': '<head>\n<meta name="wren-endpoint" content="/azure-haven/api/wren">\n</head>',
+      'assets/js/wren-ai.js': 'export const ask = () => null',
+      'assets/data/wren-knowledge.json': '{"facts": []}',
+    })
+    const problems = scanTree(d, 'public').problems
+    assert.deepEqual(problems.map((p) => p.rule).sort(), [
+      'no wren-ai.js in the public site',
+      'no wren-endpoint meta in the public site',
+      'no wren-knowledge.json in the public site',
+    ])
+    assert.equal(problems.find((p) => p.file === 'index.html').line, 2)
+  })
+
+  test('public: other metas and similarly named files are not Wren problems', () => {
+    const d = dir('public-wren-ok', {
+      'index.html': '<meta name="description" content="wren-endpoint">',
+      'assets/js/concierge.js': '// wren-ai.js lives only in the connected build\nfunction a() {}',
+      'assets/data/facts.json': '{}',
+    })
+    assert.deepEqual(scanTree(d, 'public').problems, [])
+  })
+
+  test('connected: fetch( is allowed in assets/js/wren-ai.js only', () => {
+    const ok = dir('connected-wren-ai', {
+      'assets/js/wren-ai.js': 'fetch("/azure-haven/api/wren", { method: "POST", credentials: "omit" })',
+      'assets/js/concierge.js': '// no fetch( here\nfunction a() {}',
+    })
+    assert.deepEqual(scanTree(ok, 'connected').problems, [])
+    const bad = dir('connected-wren-other', {
+      'assets/js/wren-ai.js': 'fetch("/azure-haven/api/wren")',
+      'assets/js/concierge.js': 'fetch("/azure-haven/api/wren")',
+      'assets/js/other/wren-ai.js': 'fetch("/x")',
+      'wren-ai.js': 'fetch("/x")',
+    })
+    const files = scanTree(bad, 'connected').problems.map((p) => `${p.file} ${p.rule}`).sort()
+    assert.deepEqual(files, [
+      'assets/js/concierge.js no fetch( in a script or page',
+      'assets/js/other/wren-ai.js no fetch( in a script or page',
+      'wren-ai.js no fetch( in a script or page',
+    ])
+  })
+
+  test('connected: XMLHttpRequest is still reported in wren-ai.js', () => {
+    const d = dir('connected-wren-xhr', { 'assets/js/wren-ai.js': 'new XMLHttpRequest()' })
+    assert.deepEqual(scanTree(d, 'connected').problems.map((p) => p.rule), ['no XMLHttpRequest in a script or page'])
+  })
+
+  test('connected: a wren-endpoint meta must be exactly /azure-haven/api/wren', () => {
+    const ok = dir('connected-meta-ok', {
+      'index.html': '<meta name="wren-endpoint" content="/azure-haven/api/wren">',
+      'spa.html': "<meta content='/azure-haven/api/wren' name='wren-endpoint' />",
+    })
+    assert.deepEqual(scanTree(ok, 'connected').problems, [])
+    const bad = dir('connected-meta-bad', {
+      'a.html': '<meta name="wren-endpoint" content="/azure-haven/api/wren/">',
+      'b.html': '<meta name="wren-endpoint" content="https://hub.example/azure-haven/api/wren">',
+      'c.html': '<meta name="wren-endpoint">',
+      'd.html': '<META NAME="Wren-Endpoint" CONTENT="/api/wren">',
+      'e.html': '<meta name="wren-endpoint" content=" /azure-haven/api/wren">',
+    })
+    const problems = scanTree(bad, 'connected').problems
+    assert.deepEqual(problems.map((p) => p.file).sort(), ['a.html', 'b.html', 'c.html', 'd.html', 'e.html'])
+    for (const p of problems) assert.equal(p.rule, 'wren-endpoint meta content must be "/azure-haven/api/wren"')
+  })
+
+  test('connected: a clean wren-knowledge.json passes', () => {
+    const d = dir('connected-knowledge-ok', {
+      'assets/data/wren-knowledge.json': JSON.stringify({
+        facts: [{ title: 'Spa hours', href: 'spa.html', text: 'Open 08:00 to 21:00; width 100.5px; mail hello@azurehaven.example' }],
+      }),
+    })
+    assert.deepEqual(scanTree(d, 'connected').problems, [])
+  })
+
+  test('connected: wren-knowledge.json must parse as JSON', () => {
+    const d = dir('connected-knowledge-broken', { 'assets/data/wren-knowledge.json': '{"facts": [' })
+    assert.deepEqual(scanTree(d, 'connected').problems.map((p) => p.rule), ['wren-knowledge.json must parse as JSON'])
+  })
+
+  test('connected: wren-knowledge.json may not hold an IPv4 address, a :809x port or an @example.test address', () => {
+    const cases = {
+      ip: ['{"a": "see 192.168.1.20"}', 'no IPv4 address in wren-knowledge.json'],
+      port: ['{"a": "host:8092/x"}', 'no :809x port in wren-knowledge.json'],
+      email: ['{"a": "guest@example.test"}', 'no @example.test address in wren-knowledge.json'],
+    }
+    for (const [name, [json, rule]] of Object.entries(cases)) {
+      const d = dir(`connected-knowledge-${name}`, { 'assets/data/wren-knowledge.json': json })
+      const rules = scanTree(d, 'connected').problems.map((p) => p.rule)
+      assert.ok(rules.includes(rule), `${name}: ${rules.join(', ')}`)
+    }
+  })
+
+  test('connected: the knowledge checks apply to assets/data/wren-knowledge.json only', () => {
+    const d = dir('connected-knowledge-elsewhere', { 'assets/data/other.json': '{"a": "guest@example.test"' })
+    assert.deepEqual(scanTree(d, 'connected').problems, [])
+  })
+
   test('the report gives the file and line of each problem', () => {
     const d = dir('lines', { 'a.html': 'line one\nline two\n<a href="/help/x">x</a>' })
     const [p] = scanTree(d, 'public').problems
@@ -140,6 +260,20 @@ describe('the command line', () => {
     const r = spawnSync(process.execPath, [GUARD, 'public', d], { encoding: 'utf8' })
     assert.equal(r.status, 1)
     assert.match(r.stdout, /no \/help\/ link in the public site/)
+  })
+
+  test('connected: a bad wren-endpoint meta exits 1; the right one exits 0', () => {
+    const bad = path.join(tmp, 'cli-wren-bad')
+    fs.mkdirSync(bad, { recursive: true })
+    fs.writeFileSync(path.join(bad, 'x.html'), '<meta name="wren-endpoint" content="/api/wren">')
+    const r = spawnSync(process.execPath, [GUARD, 'connected', bad], { encoding: 'utf8' })
+    assert.equal(r.status, 1)
+    assert.match(r.stdout, /wren-endpoint meta content must be/)
+    const ok = path.join(tmp, 'cli-wren-ok')
+    fs.mkdirSync(path.join(ok, 'assets/js'), { recursive: true })
+    fs.writeFileSync(path.join(ok, 'x.html'), '<meta name="wren-endpoint" content="/azure-haven/api/wren">')
+    fs.writeFileSync(path.join(ok, 'assets/js/wren-ai.js'), 'fetch("/azure-haven/api/wren")')
+    assert.equal(spawnSync(process.execPath, [GUARD, 'connected', ok], { encoding: 'utf8' }).status, 0)
   })
 
   test('an unknown target or a missing folder exits 2', () => {
