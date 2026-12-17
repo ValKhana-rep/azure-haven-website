@@ -242,6 +242,7 @@ const cases = [
   ].map((q) => [q, 'cancellation-policy']),
   // questions that earlier versions routed to the wrong one of two answers, changes, and words that lead elsewhere on their own
   ...['Can I get a refund for my day booking if I am not staying?', 'Can I change my reception at Blue Mahoe House?', 'What is the cancellation policy for my room next weekend?',
+    'Can I back out of my stay?', 'Could you push my massage back an hour?', "Can I move Friday's reservation to Saturday?", 'Can we bring our arrival forward a day?',
     'Is the deposit refundable?', 'I need to change my booking and add a pet', 'Can I change my dates?', 'I need to make changes to my reservation', 'Can I reschedule my massage?',
     'Can we postpone our wedding?', 'Our plans have changed', 'Can I move my booking to Friday?', 'Can I modify my reservation?', 'Is it nonrefundable?', 'We want to call it off', 'refnd please',
     'Can I switch my dates?', 'Can we swap dates?', 'Can I shorten my stay?', 'Can I get my deposit back?', 'Is there a change fee?', 'Can I make a change?', 'Do you allow changes?',

@@ -98,7 +98,9 @@ export const EDITS = [
 `),
   replace('ask the remote first', '      say(engine.search(q))\n',
     String.raw`      var local = engine.search(q)
-      if (remote && (local.type === 'answer' || local.type === 'none')) askAi(q, local)
+      // Cancelling, refunds and changes always get Wren's own scoped answer (stays rule + front desk), never the AI's.
+      var ownAnswer = local.type === 'answer' && local.entry && local.entry.id === 'cancellation-policy'
+      if (remote && !ownAnswer && (local.type === 'answer' || local.type === 'none')) askAi(q, local)
       else say(local)
 `),
   before('AI answer', '    // Keep the Reserve action uncovered: measure fixed or sticky links',
