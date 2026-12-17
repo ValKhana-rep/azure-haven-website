@@ -8,7 +8,8 @@
     & :is(.contact-form, .contact-events, .contact-find) { grid-template-columns: minmax(0, 1fr); }
     /* addresses and numbers may break at zoomed text sizes rather than push the page sideways */
     & .site-main a { white-space: normal; overflow-wrap: anywhere; }
-    & .contact-hours :is(th, td) { overflow-wrap: anywhere; }
+    /* words wrap at spaces; "anywhere" made the column's minimum width the width of one letter, so "Bath House" broke as "Hous e" */
+    & .contact-hours :is(th, td) { overflow-wrap: break-word; }
     & :is(.contact-intro__text, .contact-form__intro, .contact-events__text, .contact-find__where) { min-inline-size: 0; }
 
     /* ---------------------------------------------------------------- head (night tone from 00-tokens) */
@@ -143,5 +144,26 @@
       & .contact-find { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: start; }
       & .contact-find__hours { padding-block-start: calc(var(--step-4) * 1.1 + var(--s5)); }
     }
+  }
+}
+
+/* the hours table stacks under 40rem (a container query on its section): each place, then its hours, as labelled rows.
+   A four-column-wide table cannot fit 200% text in a phone column without sideways scrolling. */
+@layer pages {
+  [data-page="contact"] .contact-hours { inline-size: 100%; }
+  @container (width < 40rem) {
+    [data-page="contact"] .contact-hours,
+    [data-page="contact"] .contact-hours tbody,
+    [data-page="contact"] .contact-hours tr { display: block; }
+    [data-page="contact"] .contact-hours thead { display: none; }
+    [data-page="contact"] .contact-hours tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s1);
+      padding-block: var(--s3);
+      border-block-end: var(--hair) solid var(--rule);
+    }
+    [data-page="contact"] .contact-hours :is(th, td) { display: block; inline-size: 100%; min-inline-size: 0; padding: 0; border: 0; text-align: start; }
+    [data-page="contact"] .contact-hours tbody th { inline-size: 100%; padding: 0; }
   }
 }
