@@ -40,7 +40,9 @@ Colour weight per page is set by its hour (section 8), not by new colours.
 ## 3. Type
 
 Spectral (300, 400, italics) for headings, ledes, prices and figures; Hanken Grotesk (variable) for
-body, labels and controls. Both SIL OFL, self-hosted in `site/assets/fonts/`.
+body, labels and controls. Both SIL OFL, self-hosted in `site/assets/fonts/`. The stacks name metric-matched
+fallbacks (`Spectral Fallback`, `Hanken Grotesk Fallback` in 00-tokens.css), so the swap does not move text. Set
+heading measures in `em`, not `ch`: `ch` is read from the fallback until the web font lands (17ch of Spectral 300 = 8.5em).
 
 | Step | Size (rem) | Use |
 |---|---|---|
@@ -65,8 +67,8 @@ or coloured single word in a heading. Numbers use lining figures; times and pric
 - Space scale `--s1`..`--s10` (0.25-9rem). Between sections `--section-y` (3.5-6.5rem). Inside a section:
   heading, `--s4`, intro, `--s6`, content. Use the tokens, not new numbers.
 - Breakpoints: 40rem (phone: Reserve bar, stacked tables), 60rem (page-head split), 80rem (long Reserve label).
-  The header is not a breakpoint: chrome.js measures whether the row fits (full nav, then the Menu, then the
-  compact wordmark, then the Wren dot), so it follows text size. Test 360, 390, 1024, 1440, 1920 at 100/150/200%.
+  The header is not a breakpoint: chrome.js measures whether the row fits (full nav, then the Menu; then the Menu
+  icon and the Wren dot before the wordmark goes, and the labels come back once it has), so it follows text size. Test 360, 390, 1024, 1440, 1920 at 100/150/200%.
 
 ## 5. Photographs and chart art
 
@@ -125,8 +127,13 @@ the hours in section 8; they come from the facts.
 | `wren__launcher` | Ask Wren | fixed into the header's last slot at every width (never floats over text). The header reserves `--wren-w` for it |
 | `visually-hidden` | names for repeated controls | |
 
-Header on phones (JS on): brand, Menu, Ask Wren; Reserve lives in the bar. Under 26rem the Menu button
-shows only its icon (its name stays). JS off: brand and Reserve, nav wraps below as plain links.
+Header on phones (JS on): brand, Menu, Ask Wren; Reserve lives in the bar. When the row is short of room the Menu
+button shows only its icon (its name stays). Opening the menu moves nothing: the brand and the Menu button stay where
+they were, Reserve and Wren step out (visibility) until it closes. On reserve.html the header Reserve is current-page
+text, not a link. JS off: brand and Reserve, nav wraps below as plain links.
+The menu panel adds My stays after Contact (`MENU_ONLY` in src/layout.mjs). It is not in the wide header row, which
+has no room for a ninth link at 1110-1440px; there it is in the footer. Footer groups: Stay (offers, rooms, The Haven,
+FAQ), Spa, dining and experiences, Find us (contact link, address, hours); My stays also in the utility row.
 
 ## 7. Motion
 

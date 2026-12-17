@@ -10,7 +10,7 @@
 //   concierge.js  [data-concierge-mount] (empty container, id="concierge"), [data-concierge-open] buttons
 //   AH.data()     <script type="application/json" id="ah-data">
 //   <body data-page="<slug>"> on every page
-import { html, raw, esc, href } from './lib/helpers.mjs'
+import { html, raw, esc, href, keepTimes } from './lib/helpers.mjs'
 import { headTags, scriptJson } from './lib/seo.mjs'
 
 /** Primary navigation, in the order from content/COPY.md section 2. */
@@ -25,6 +25,11 @@ export const NAV = [
   { slug: 'contact', label: 'Contact' },
 ]
 
+/** Links shown only in the open menu panel, after NAV. The wide header has no room for another link (measured at
+ *  100% text: the row already wraps at 1025-1110px, and one more link wraps it at 1180 and 1280px too), so on wide
+ *  screens these live in the footer only. */
+export const MENU_ONLY = [{ slug: 'my-stays', label: 'My stays' }]
+
 /** Section ids the policies page must provide for the footer links. The build warns if they are missing. */
 export const POLICY_ANCHORS = { cancellation: 'cancellation', accessibility: 'accessibility' }
 
@@ -35,6 +40,12 @@ export const TAIL_SCRIPTS = ['concierge.js']
 const current = (slug, pageSlug) => (slug === pageSlug ? raw(' aria-current="page"') : '')
 
 function header(page, data) {
+  // On the reserve page the header's Reserve is where you already are: current-page text with no href, so a click
+  // mid-form cannot reload the page and wipe the draft. The menu panel's copy of it is left out there for the same reason.
+  const onReserve = page.slug === 'reserve'
+  const reserveCta = onReserve
+    ? html`<a class="site-header__reserve button button--primary" data-reserve-link aria-current="page"><span class="site-header__reserve-long">Request a reservation</span><span class="site-header__reserve-short">Reserve</span></a>`
+    : html`<a class="site-header__reserve button button--primary" href="reserve.html" data-reserve-link><span class="site-header__reserve-long">Request a reservation</span><span class="site-header__reserve-short">Reserve</span></a>`
   return html`<header class="site-header" data-site-header>
       <div class="site-header__inner">
         <a class="site-header__brand" href="index.html" aria-label="${esc(data.brand.name)}"${current('index', page.slug)}>
@@ -49,10 +60,13 @@ function header(page, data) {
             ${NAV.map(
               (n) => html`<li class="site-nav__item"><a class="site-nav__link" href="${href(n.slug)}"${current(n.slug, page.slug)}>${n.label}</a></li>`,
             )}
-            <li class="site-nav__item site-nav__item--reserve"><a class="button button--primary${page.slug === 'reserve' ? ' button--current' : ''}" href="reserve.html"${current('reserve', page.slug)}>Request a reservation</a></li>
+            ${MENU_ONLY.map(
+              (n) => html`<li class="site-nav__item site-nav__item--menu-only"><a class="site-nav__link" href="${href(n.slug)}"${current(n.slug, page.slug)}>${n.label}</a></li>`,
+            )}
+            ${onReserve ? '' : html`<li class="site-nav__item site-nav__item--reserve"><a class="button button--primary" href="reserve.html">Request a reservation</a></li>`}
           </ul>
         </nav>
-        <a class="site-header__reserve button button--primary${page.slug === 'reserve' ? ' button--current' : ''}" href="reserve.html" data-reserve-link${current('reserve', page.slug)}><span class="site-header__reserve-long">Request a reservation</span><span class="site-header__reserve-short">Reserve</span></a>
+        ${reserveCta}
       </div>
     </header>`
 }
@@ -73,20 +87,23 @@ function footer(page, data) {
           <ul class="site-footer__list">
             ${link('offers', 'Holiday offers')}
             ${link('stay', 'Rooms and suites')}
+            ${link('haven', 'The Haven')}
             ${link('faq', 'Guest FAQ')}
           </ul>
         </nav>
-        <nav class="site-footer__group" aria-labelledby="footer-wellness">
-          <h2 class="site-footer__heading" id="footer-wellness">Wellness</h2>
+        <nav class="site-footer__group" aria-labelledby="footer-do">
+          <h2 class="site-footer__heading" id="footer-do">Spa, dining and experiences</h2>
           <ul class="site-footer__list">
             ${link('spa', 'The Bath House')}
             ${link('dining', 'Dining')}
             ${link('experiences', 'Experiences')}
-            ${link('contact', 'Contact')}
           </ul>
         </nav>
         <div class="site-footer__group site-footer__find">
           <h2 class="site-footer__heading" id="footer-find">Find us</h2>
+          <ul class="site-footer__list">
+            ${link('contact', 'Contact')}
+          </ul>
           <address class="site-footer__address">
             <p>${c.address}</p>
             <p><a href="${c.phoneHref}">${c.phone}</a></p>
@@ -120,7 +137,8 @@ function footer(page, data) {
 export function layout(page, body, data, { icons = '', css = true, publicData = data, source = `src/pages/${page.slug}.mjs` } = {}) {
   const head = headTags(page, data)
   const scripts = [...new Set([...BASE_SCRIPTS, ...(page.scripts || []), ...TAIL_SCRIPTS])]
-  return `<!DOCTYPE html>
+  // keepTimes: "7:00 pm" never wraps between the time and its am/pm, in every page, header and footer
+  return keepTimes(`<!DOCTYPE html>
 <!-- Generated by tools/build.mjs from ${esc(source)}. Do not edit: edit the source and rebuild. -->
 <html lang="en">
   <head>
@@ -128,7 +146,8 @@ export function layout(page, body, data, { icons = '', css = true, publicData = 
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="text-scale" content="scale">
     <script>
-      // The early marker stops the no-JS to JS layout jump. chrome.js sets data-menu-ready once the menu is wired;
+      // The early marker stops the no-JS to JS layout jump: it is set before <body> is parsed, so the first paint is already
+      // the enhanced layout, and it is the only place data-js is set. chrome.js sets data-menu-ready once the menu is wired;
       // if that has not happened by the load event (script blocked, failed or threw), the marker goes and the plain nav returns.
       (function () {
         var r = document.documentElement;
@@ -157,5 +176,5 @@ ${body}
     <script type="application/json" id="ah-data">${scriptJson(publicData)}</script>
   </body>
 </html>
-`
+`)
 }

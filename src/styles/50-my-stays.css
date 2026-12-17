@@ -2,12 +2,15 @@
    A ledger, not a dashboard. Each request is a ruled entry: on wide screens the name and reference stand in
    the left margin like a ledger's account line, the facts run in a label/value column to the right, the
    actions sit under the name with the destructive one kept apart. Past and withdrawn entries go quieter.
-   Print rules live in the shared chrome. Tokens only. */
+   Paper has its own block at the end (@media print). Tokens only, except the print block's pt sizes. */
 @layer pages {
   [data-page="my-stays"] {
 
     /* the list arrives with the script: hold the footer below the first screen so nothing jumps */
     & .my-stays { min-block-size: calc(100dvh - var(--header-bottom, var(--header-h))); }
+    /* the section is the container: the records and the empty state switch on its own width in em, not on the viewport's
+       rem, so 200% text stacks at 1024 (the same method as reserve-flow in 50-reserve.css) */
+    & .my-stays { container: my-stays / inline-size; }
     & .my-stays a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
     & .my-stays__head { margin-block-end: var(--s7); }
     & noscript > .my-stays__routes { margin-block-start: var(--s5); }
@@ -32,6 +35,9 @@
       display: block;
       padding: 0;
       border: 0;
+      /* each entry is its own container: a record lays out by the width it is given, in its own em, so the
+         same entry stacks in a narrow column, at 200% text, or wherever the list is placed later */
+      container: stay-record / inline-size;
     }
     & .stay-record {
       inline-size: 100%;
@@ -56,17 +62,17 @@
     }
     & .stay-record__facts dt { padding-block-start: 0.2em; }
     & .stay-record__facts dd { margin: 0; font-size: var(--step-0); line-height: 1.45; overflow-wrap: anywhere; }
-    @media (width < 30rem) {
+    @container stay-record (width < 30em) {
       & .stay-record__facts > div { grid-template-columns: minmax(0, 1fr); }
     }
 
     /* actions: Print first, Withdraw kept apart */
     & .stay-record__actions { gap: var(--s3) var(--s7); translate: none; white-space: normal; }
-    @media (width < 40rem) {
+    @container stay-record (width < 40em) {
       & .stay-record__actions { flex-direction: column; align-items: stretch; gap: var(--s5); }
     }
 
-    @media (width >= 60rem) {
+    @container stay-record (width >= 50em) {
       & .stay-record {
         grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
         grid-template-rows: auto auto 1fr;
@@ -109,10 +115,10 @@
       font: 400 var(--step-1) / 1.3 var(--serif);
       text-decoration: none;
     }
-    & .my-stays__routes a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.22em; }
+    & .my-stays__routes a:hover { text-decoration: underline; text-decoration-color: var(--fg); text-underline-offset: 0.22em; }
     & .my-stays__empty > p:last-child { margin-block-start: var(--s6); }
     & .my-stays__cta { display: inline-flex; translate: none; padding-inline: var(--s7); max-inline-size: 100%; white-space: normal; }
-    @media (width >= 60rem) {
+    @container my-stays (width >= 50em) {
       /* the sentence and the one action on the left, the five routes as the ledger on the right */
       & .my-stays__empty:not([hidden]) {
         display: grid;
@@ -129,5 +135,56 @@
     & .my-stays__unavailable:not([hidden]) { margin-block-start: var(--s5); }
     & .my-stays__damaged:not([hidden]) { margin-block: var(--s5) var(--s7); }
     & .my-stays__status:not(:empty) { margin-block-start: var(--s5); }
+  }
+}
+
+/* ------------------------------------------------------------ paper: a request a guest can hand to the front desk.
+   Print request hides everything but the page head (the front desk's phone and email) and that one record; printing
+   the whole page gives every record the same way. Black on white, one column, the reference set large and first,
+   then the item, then the ruled facts (dates, guests, name, email, phone). No buttons, no routes, no chrome. */
+@layer pages {
+  @media print {
+    @page { margin: 16mm 14mm; }
+    [data-page="my-stays"] {
+      & .my-stays { min-block-size: 0; }
+      & :is(.stay-record__actions, .my-stays__routes, .my-stays__cta, .my-stays__dialog, .my-stays__status, noscript) { display: none !important; }
+
+      & .my-stays__head { padding: 0 0 6pt; margin-block-end: 8pt; border: 0; }
+      & .my-stays__head h1 { font-size: 18pt; }
+      & .my-stays__head > p:nth-of-type(1) { margin-block-start: 6pt; font-size: 11pt; line-height: 1.4; max-inline-size: none; }
+      & .my-stays__head > p + p { margin-block-start: 4pt; font-size: 9pt; }
+      & .my-stays__head a { color: #000; text-decoration: none; white-space: nowrap; }
+
+      & .my-stays__group + .my-stays__group { margin-block-start: 18pt; }
+      & .my-stays__subhead { font-size: 13pt; break-after: avoid; }
+      & .my-stays__list { margin-block-start: 6pt; }
+
+      & .stay-record {
+        display: flex;
+        flex-direction: column;
+        gap: 4pt;
+        padding-block: 10pt 14pt;
+        border-block-start: 2px solid #000;
+        break-inside: avoid;
+      }
+      & .my-stays__list > li + li .stay-record { border-block-start: 1px solid #000; }
+      & .stay-record__kind { order: -1; max-inline-size: none; font: 400 15pt / 1.25 var(--serif); color: #000; }
+      & .stay-record__title { font-size: 13pt; font-weight: 600; font-family: var(--sans); color: #000; }
+      & .stay-record__facts { inline-size: 100%; max-inline-size: none; margin-block-start: 6pt; border-block-start: 1px solid #999; }
+      & .stay-record__facts > div {
+        grid-template-columns: 9.5em minmax(0, 1fr);
+        gap: 0 12pt;
+        padding-block: 3pt;
+        border-block-start: 0;
+        border-block-end: 1px solid #999;
+        break-inside: avoid;
+      }
+      & .stay-record__facts > div:first-child { padding-block-start: 3pt; }
+      & .stay-record__facts dt { padding: 0; font-size: 9pt; color: #000; }
+      & .stay-record__facts dd { font-size: 11pt; color: #000; }
+      & .stay-record:is([data-state="past"], [data-state="withdrawn"]) :is(.stay-record__title, .stay-record__facts dd) { color: #000; }
+
+      & .my-stays__footnote { margin-block-start: 12pt; padding-block-start: 4pt; font-size: 9pt; color: #000; border-color: #999; }
+    }
   }
 }

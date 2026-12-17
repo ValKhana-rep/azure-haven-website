@@ -27,9 +27,19 @@
      so the label's foot clears the arc's top by a gap at every width */
   .spa-intro .spa-intro__text > .page-head__hour { inset-block-end: calc(var(--arc-h) + var(--s3)); }
   .spa-intro__action .button { white-space: normal; max-inline-size: 100%; }
-  /* phones: the arc climbs steeply, so the label sits clear of its crest instead of across it */
+  /* phones: the label wraps to two lines here, so it leaves the absolute slot (where it ran up into the button) and
+     takes its own full-width line in the flow, a clear gap below the action and the arc below it */
   @media (width < 40rem) {
-    .spa-intro .spa-intro__text > .page-head__hour { inset-block-end: calc(var(--s3) + var(--arc-h) + var(--s2)); }
+    .spa-intro .spa-intro__text { display: flex; flex-direction: column; padding-block-end: calc(var(--arc-h) + var(--s5)); }
+    .spa-intro .spa-intro__text > .page-head__hour.page-head__hour {
+      order: 1;
+      position: static;
+      translate: none;
+      inline-size: auto;
+      max-inline-size: none;
+      padding-inline: 0;
+      margin-block-start: var(--s6);
+    }
   }
 
   /* tablets: the photograph keeps a square of its own above the title box, which overlaps only its foot */
@@ -96,7 +106,8 @@
   .treatment__unit { display: block; font-size: var(--step--2); color: var(--fg-2); }
   .treatment__minutes { grid-column: 1 / -1; margin: 0; color: var(--fg-2); }
   .treatment__minutes > .duration { font: 400 var(--step-0) / 1.2 var(--serif); color: var(--fg-2); }
-  .treatment__minutes .duration__line { stroke: var(--accent); }
+  /* a rule, not the action: magenta is reserved for the primary action, focus and the hour dot */
+  .treatment__minutes .duration__line { stroke: var(--rule-strong); }
   .treatment__minutes .duration__rule { width: calc(var(--min) * 2.4px); }
   .treatment__what { grid-column: 1 / -1; margin: 0; color: var(--fg-2); max-inline-size: 34em; }
   .treatment__reserve.treatment__reserve {

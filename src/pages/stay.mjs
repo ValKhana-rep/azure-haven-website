@@ -18,13 +18,13 @@ const guests = (n) => `${n} ${n === 1 ? 'guest' : 'guests'}`
 // Alt text describes what each photo actually shows (BRIEF photo table), not what we wish it showed.
 const PHOTO = {
   // the quiet one: a tall crop beside a narrow column of text
-  'driftwood-studio': { name: 'photo-11-portrait', alt: 'A room with a sofa, a table lamp and a bed.', sizes: '(min-width: 60rem) 48vw, 100vw' },
+  'driftwood-studio': { name: 'photo-11-portrait', alt: 'A room with a sofa, a table lamp and a bed.', sizes: '(min-width: 60rem) min(44.6vw, 40.125rem), 100vw' },
   // the widest picture on the page, edge to edge
   'sea-grape-suite': { name: 'photo-10', alt: 'A white bed on a timber floor, with sun coming through open doors.', sizes: '100vw' },
   // runs off the right edge of a warm band
-  'mango-walk-villa': { name: 'photo-12', alt: 'A warm timber room looking out to the garden.', sizes: '(min-width: 60rem) 100vw, 100vw' },
+  'mango-walk-villa': { name: 'photo-12', alt: 'A warm timber room looking out to the garden.', sizes: '(min-width: 90rem) calc(26.25vw + 24.1rem), (min-width: 60rem) 53vw, 100vw' },
   // Tight crop of photo-04: the boardroom only, never the glass building (AUDIT R4.3).
-  'blue-mahoe-house': { name: 'boardroom', alt: 'A boardroom table beside a glass wall.', sizes: '(min-width: 60rem) 40vw, 100vw' },
+  'blue-mahoe-house': { name: 'boardroom', alt: 'A boardroom table beside a glass wall.', sizes: '(min-width: 60rem) min(33.4vw, 30rem), 100vw' },
 }
 const photoFor = (s) => PHOTO[s.id] || (s.photo && !s.photo.endsWith('.png') ? { name: s.photo, alt: '' } : null)
 

@@ -9,9 +9,9 @@
   .page--index .hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); }
   /* one action, two quiet ways on: the secondaries read as links, not three equal pills */
   .page--index .hero__link { min-block-size: 24px; display: inline-flex; align-items: center; }
-  /* magenta is the one action, focus and the hour dot: at rest these underline in ink; hover keeps the accent */
+  /* magenta is the one action, focus and the hour dot: these underline in ink, at rest and on hover */
   .page--index .hero__link { text-decoration-color: var(--ink); }
-  .page--index .hero__link:hover { text-decoration-color: var(--accent); }
+  .page--index .hero__link:hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
   .page--index .hero__facts {
     list-style: none; padding: 0;
     padding-block-start: var(--s4);
@@ -50,7 +50,16 @@
     background: var(--day-sky-hi);
   }
   .page--index .daychart__plate[hidden] { display: none; }
-  .page--index :is(.daychart__sky, .daychart__sea) { grid-column: 1 / -1; grid-row: 2; }
+  /* The horizon is at 62.5% of the art (viewBox y 250 of 400). Sky and sea take the same var(--art-h) product, so they meet
+     on the horizon at every size; percentages here resolved against different boxes and left a 16px strip of sky. */
+  .page--index .daychart__sky { grid-column: 1 / -1; grid-row: 2; inset: 0 0 auto 0; block-size: calc(var(--art-h) * 0.625); }
+  /* margin: the shared "div after div" rhythm (10-base.css) would add --s4 above the sea and push it 16px under the horizon */
+  .page--index .daychart__sea { grid-column: 1 / -1; grid-row: 2; margin-block-start: 0; inset: calc(var(--art-h) * 0.625) 0 0 0; }
+  /* the chart light (the magenta flare) is 0px wide without this: the global svg max-width:100% resolves against its 0px box */
+  .page--index .daychart__light svg { max-inline-size: none; }
+  /* enhanced: an hour with no title keeps its time first and its line below. The no-JS row-1 placement of the line would
+     put it above the time, because an explicit row wins over the time's automatic row. */
+  .page--index .daychart[data-enhanced] .daychart__hour:not(:has(.daychart__title)) .daychart__line { grid-row: auto; }
   .page--index :is(.daychart__art, .daychart__marks) { grid-column: 2; grid-row: 2; left: 0; right: 0; }
   .page--index .daychart__art { width: 100%; }
   /* the wrapper sits in the strip only (a spanning item would not size the strip); its now line is drawn down
@@ -83,6 +92,28 @@
   }
   /* the key carries the chart's side padding; the base measure on <p> would crush it at wide screens */
   .page--index .daychart__key { max-inline-size: none; }
+  /* phones: the hour is set at 3rem with line-height .95, so its glyph box overhangs the line box by about a tenth of
+     the size. A fixed 10px gap was swallowed at 200% text and the time touched the title under it; the gap scales now. */
+  @media (width <= 760px) {
+    .page--index .daychart[data-enhanced] .daychart__time { margin-block-end: 0.25em; }
+  }
+  /* The tabs sit at their hour along the line, one label wide each. When the text is large for the width (an em
+     query, so 200% text at tablet widths counts), neighbouring labels ran into each other ("First light" over "8 am");
+     they fall back to the phone grid, every hour visible in two rows of four. */
+  .page--index .day { container-type: inline-size; }
+  @container (width < 32em) {
+    /* at most four to a row (25%), fewer when a label would not fit (3.75em: "11 am" keeps its am, so it cannot wrap); two at 200% text on a phone */
+    .page--index .daychart__tabs {
+      height: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(3.75em, 25% - 3px)), 1fr));
+      gap: 0 4px; padding-block-start: 2px;
+    }
+    .page--index .daychart__tab {
+      position: static; transform: none; min-block-size: 48px; padding: var(--s2) 2px;
+      white-space: normal; text-align: center; font-size: var(--step--2);
+    }
+    .page--index .daychart__tab::before { display: none; }
+    .page--index .daychart__tab[aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--day-accent); }
+  }
   @media (width >= 60rem) {
     .page--index .day__head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
   }

@@ -6,7 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="text-scale" content="scale">
     <script>
-      // The early marker stops the no-JS to JS layout jump. chrome.js sets data-menu-ready once the menu is wired;
+      // The early marker stops the no-JS to JS layout jump: it is set before <body> is parsed, so the first paint is already
+      // the enhanced layout, and it is the only place data-js is set. chrome.js sets data-menu-ready once the menu is wired;
       // if that has not happened by the load event (script blocked, failed or threw), the marker goes and the plain nav returns.
       (function () {
         var r = document.documentElement;
@@ -48,6 +49,7 @@
           </button>
           <ul class="site-nav__list" id="site-menu" data-menu>
             <li class="site-nav__item"><a class="site-nav__link" href="offers.html">Holiday offers</a></li><li class="site-nav__item"><a class="site-nav__link" href="stay.html" aria-current="page">Stay</a></li><li class="site-nav__item"><a class="site-nav__link" href="spa.html">Spa</a></li><li class="site-nav__item"><a class="site-nav__link" href="dining.html">Dining</a></li><li class="site-nav__item"><a class="site-nav__link" href="experiences.html">Experiences</a></li><li class="site-nav__item"><a class="site-nav__link" href="haven.html">The Haven</a></li><li class="site-nav__item"><a class="site-nav__link" href="faq.html">FAQ</a></li><li class="site-nav__item"><a class="site-nav__link" href="contact.html">Contact</a></li>
+            <li class="site-nav__item site-nav__item--menu-only"><a class="site-nav__link" href="my-stays.html">My stays</a></li>
             <li class="site-nav__item site-nav__item--reserve"><a class="button button--primary" href="reserve.html">Request a reservation</a></li>
           </ul>
         </nav>
@@ -66,7 +68,7 @@
 <path d="M60 84C60 66 60 40 62 14M60 71C48 67 36 61 26 58M60 71C72 67 84 63 94 60M60 57C48 51 38 43 30 35M61 57C72 51 82 43 90 37M61 43C55 37 49 29 45 21M61 43C68 37 74 29 79 21"/>
 <path class="spot__hatch" d="M24 50l6-4M22 58l9-6M26 66l8-6M32 73l6-4M28 42l5-4"/>
 <path d="M84 82C90 88 94 90 96 96"/><circle cx="96" cy="99" r="4.5"/><circle cx="104" cy="104" r="4.5"/><circle cx="94" cy="108" r="4.5"/><circle cx="102" cy="113" r="4.5"/></svg></div>
-  <p class="page-head__hour"><time datetime="15:00">3 pm</time> Check-in</p>
+  <p class="page-head__hour"><time datetime="15:00">3&nbsp;pm</time> Check-in</p>
 </header>
 
 <section class="stay-compare" aria-labelledby="stay-compare-h">
@@ -118,7 +120,7 @@
 
 <div class="stay-list">
   <section class="stay stay--driftwood-studio" id="driftwood-studio" aria-labelledby="driftwood-studio-h" data-category="Solo">
-  <figure class="stay__media"><img src="assets/img/photo-11-portrait-1440.webp" srcset="assets/img/photo-11-portrait-800.webp 800w, assets/img/photo-11-portrait-1440.webp 1440w" sizes="(min-width: 60rem) 48vw, 100vw" alt="A room with a sofa, a table lamp and a bed." width="1440" height="1800" class="stay__img" loading="lazy" decoding="async"></figure>
+  <figure class="stay__media"><img src="assets/img/photo-11-portrait-1440.webp" srcset="assets/img/photo-11-portrait-800.webp 800w, assets/img/photo-11-portrait-1440.webp 1440w" sizes="(min-width: 60rem) min(44.6vw, 40.125rem), 100vw" alt="A room with a sofa, a table lamp and a bed." width="1440" height="1800" class="stay__img" loading="lazy" decoding="async"></figure>
   <div class="stay__body">
     <div class="stay__intro">
     <p class="stay__for">Travelling alone</p>
@@ -164,7 +166,7 @@
     </div>
   </div>
 </section><section class="stay stay--mango-walk-villa" id="mango-walk-villa" aria-labelledby="mango-walk-villa-h" data-category="Families">
-  <figure class="stay__media"><img src="assets/img/photo-12-1600.webp" srcset="assets/img/photo-12-800.webp 800w, assets/img/photo-12-1600.webp 1600w, assets/img/photo-12-2400.webp 2400w" sizes="(min-width: 60rem) 100vw, 100vw" alt="A warm timber room looking out to the garden." width="2400" height="1600" class="stay__img" loading="lazy" decoding="async"></figure>
+  <figure class="stay__media"><img src="assets/img/photo-12-1600.webp" srcset="assets/img/photo-12-800.webp 800w, assets/img/photo-12-1600.webp 1600w, assets/img/photo-12-2400.webp 2400w" sizes="(min-width: 90rem) calc(26.25vw + 24.1rem), (min-width: 60rem) 53vw, 100vw" alt="A warm timber room looking out to the garden." width="2400" height="1600" class="stay__img" loading="lazy" decoding="async"></figure>
   <div class="stay__body">
     <div class="stay__intro">
     <p class="stay__for">A family</p>
@@ -187,7 +189,7 @@
     </div>
   </div>
 </section><section class="stay stay--blue-mahoe-house" id="blue-mahoe-house" aria-labelledby="blue-mahoe-house-h" data-category="Business">
-  <figure class="stay__media"><img src="assets/img/boardroom-1150.webp" srcset="assets/img/boardroom-800.webp 800w, assets/img/boardroom-1150.webp 1150w" sizes="(min-width: 60rem) 40vw, 100vw" alt="A boardroom table beside a glass wall." width="1150" height="1100" class="stay__img" loading="lazy" decoding="async"></figure>
+  <figure class="stay__media"><img src="assets/img/boardroom-1150.webp" srcset="assets/img/boardroom-800.webp 800w, assets/img/boardroom-1150.webp 1150w" sizes="(min-width: 60rem) min(33.4vw, 30rem), 100vw" alt="A boardroom table beside a glass wall." width="1150" height="1100" class="stay__img" loading="lazy" decoding="async"></figure>
   <div class="stay__body">
     <div class="stay__intro">
     <p class="stay__for">A small team</p>
@@ -215,8 +217,8 @@
 <section class="stay-arrival" aria-labelledby="stay-arrival-h">
   <h2 class="stay-arrival__title" id="stay-arrival-h">Arriving and leaving</h2>
   <dl class="facts stay-arrival__times">
-    <div class="stay-arrival__time"><dt>Check-in</dt><dd>From 3:00 pm</dd></div>
-    <div class="stay-arrival__time"><dt>Check-out</dt><dd>By 11:00 am</dd></div>
+    <div class="stay-arrival__time"><dt>Check-in</dt><dd>From 3:00&nbsp;pm</dd></div>
+    <div class="stay-arrival__time"><dt>Check-out</dt><dd>By 11:00&nbsp;am</dd></div>
     <div class="stay-arrival__time"><dt>Front desk</dt><dd>Open 24 hours</dd></div>
   </dl>
   <p class="stay-arrival__note">Early arrival and late departure can usually be arranged. Write to the front desk the day before you travel.</p>
@@ -247,27 +249,30 @@
           <ul class="site-footer__list">
             <li><a href="offers.html">Holiday offers</a></li>
             <li><a href="stay.html" aria-current="page">Rooms and suites</a></li>
+            <li><a href="haven.html">The Haven</a></li>
             <li><a href="faq.html">Guest FAQ</a></li>
           </ul>
         </nav>
-        <nav class="site-footer__group" aria-labelledby="footer-wellness">
-          <h2 class="site-footer__heading" id="footer-wellness">Wellness</h2>
+        <nav class="site-footer__group" aria-labelledby="footer-do">
+          <h2 class="site-footer__heading" id="footer-do">Spa, dining and experiences</h2>
           <ul class="site-footer__list">
             <li><a href="spa.html">The Bath House</a></li>
             <li><a href="dining.html">Dining</a></li>
             <li><a href="experiences.html">Experiences</a></li>
-            <li><a href="contact.html">Contact</a></li>
           </ul>
         </nav>
         <div class="site-footer__group site-footer__find">
           <h2 class="site-footer__heading" id="footer-find">Find us</h2>
+          <ul class="site-footer__list">
+            <li><a href="contact.html">Contact</a></li>
+          </ul>
           <address class="site-footer__address">
             <p>Norman Manley Boulevard, Negril, Jamaica</p>
             <p><a href="tel:+18760000000">+1 (876) 000-0000</a></p>
             <p><a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a></p>
           </address>
           <dl class="site-footer__hours">
-            <div class="site-footer__hours-row"><dt>Front desk</dt><dd>Open 24 hours</dd></div><div class="site-footer__hours-row"><dt>The Bath House (spa)</dt><dd>8:00 am – 8:00 pm</dd></div><div class="site-footer__hours-row"><dt>The Cascade (dinner)</dt><dd>6:00 pm – 10:30 pm</dd></div>
+            <div class="site-footer__hours-row"><dt>Front desk</dt><dd>Open 24 hours</dd></div><div class="site-footer__hours-row"><dt>The Bath House (spa)</dt><dd>8:00&nbsp;am – 8:00&nbsp;pm</dd></div><div class="site-footer__hours-row"><dt>The Cascade (dinner)</dt><dd>6:00&nbsp;pm – 10:30&nbsp;pm</dd></div>
           </dl>
         </div>
         <div class="site-footer__legal">

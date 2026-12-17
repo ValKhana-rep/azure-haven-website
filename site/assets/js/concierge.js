@@ -375,7 +375,8 @@
         links: [{ label: 'See the Bath House', href: 'spa.html' }], related: ['spa-day-guests', 'hours'].concat(treatments.slice(0, 2).map(function (t) { return t.id }))
       })
       treatments.forEach(function (t) {
-        var unit = t.priceUnit ? ' ' + t.priceUnit : (t.priceNote ? ' (the published price does not say whether it is per couple or per person; the front desk can confirm)' : '')
+        // only the couples massage has an unclear unit (the same test as booking-core isCouples)
+        var unit = t.priceUnit ? ' ' + t.priceUnit : (/couple/i.test(t.name) ? ' (the published price does not say whether it is per couple or per person; the front desk can confirm)' : '')
         add({
           desc: t.description,
           id: t.id, kind: 'treatment', title: t.name, question: 'Tell me about ' + t.name + '.',

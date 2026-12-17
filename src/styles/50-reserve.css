@@ -24,9 +24,14 @@
     }
     & .reserve__intro { margin-block-end: var(--s5); }
     /* the title scales with the page's own width (cqi of the .reserve container) on a rem floor, so it grows with root text
-       (WCAG 1.4.4), stays at least 1.5 times larger at 200%, and stays above the step titles. "reservation" carries soft
-       hyphens in the markup: at extreme zoom on a phone it breaks with a visible hyphen, never mid-word without one. */
-    & .reserve__title { overflow-wrap: break-word; font-size: calc(2.25rem + 2cqi); }
+       (WCAG 1.4.4), stays at least 1.5 times larger at 200%, and stays above the step titles. The title is its own
+       container, so its em is the word's em: "reservation" is about 4.6em wide in the serif, and its soft hyphens count only
+       when the title is narrower than that (200% text in a narrow column). Wider than that the word never breaks. */
+    & .reserve__title { overflow-wrap: break-word; container: reserve-title / inline-size; font-size: calc(2.25rem + 2cqi); }
+    & .reserve__title-word { hyphens: none; }
+    @container reserve-title (width < 4.75em) {
+      & .reserve__title-word { hyphens: manual; }
+    }
     & .reserve__currency { color: var(--fg-2); }
 
     /* the chart's note on datum: small, permanent, a short rule in front */

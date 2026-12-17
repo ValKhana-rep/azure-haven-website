@@ -1,4 +1,4 @@
-import { html, img, href, reserveHref } from '../lib/helpers.mjs'
+import { html, img, href, reserveHref, OPENER_ART } from '../lib/helpers.mjs'
 import { routeMap, spot } from '../lib/chart.mjs'
 
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
@@ -47,7 +47,8 @@ export default {
   <figure class="haven-intro__figure">
     ${img('photo-06', {
       alt: 'The infinity pool at Azure Haven, with palms and the deep blue sea beyond.',
-      sizes: '(max-width: 40rem) 190vw, (max-width: 64rem) 150vw, 100vw',
+      sizes: '100vw',
+      art: OPENER_ART('photo-06-portrait'),
       cls: 'haven-intro__img',
       eager: true,
     })}

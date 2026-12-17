@@ -6,7 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="text-scale" content="scale">
     <script>
-      // The early marker stops the no-JS to JS layout jump. chrome.js sets data-menu-ready once the menu is wired;
+      // The early marker stops the no-JS to JS layout jump: it is set before <body> is parsed, so the first paint is already
+      // the enhanced layout, and it is the only place data-js is set. chrome.js sets data-menu-ready once the menu is wired;
       // if that has not happened by the load event (script blocked, failed or threw), the marker goes and the plain nav returns.
       (function () {
         var r = document.documentElement;
@@ -48,6 +49,7 @@
           </button>
           <ul class="site-nav__list" id="site-menu" data-menu>
             <li class="site-nav__item"><a class="site-nav__link" href="offers.html">Holiday offers</a></li><li class="site-nav__item"><a class="site-nav__link" href="stay.html">Stay</a></li><li class="site-nav__item"><a class="site-nav__link" href="spa.html">Spa</a></li><li class="site-nav__item"><a class="site-nav__link" href="dining.html">Dining</a></li><li class="site-nav__item"><a class="site-nav__link" href="experiences.html" aria-current="page">Experiences</a></li><li class="site-nav__item"><a class="site-nav__link" href="haven.html">The Haven</a></li><li class="site-nav__item"><a class="site-nav__link" href="faq.html">FAQ</a></li><li class="site-nav__item"><a class="site-nav__link" href="contact.html">Contact</a></li>
+            <li class="site-nav__item site-nav__item--menu-only"><a class="site-nav__link" href="my-stays.html">My stays</a></li>
             <li class="site-nav__item site-nav__item--reserve"><a class="button button--primary" href="reserve.html">Request a reservation</a></li>
           </ul>
         </nav>
@@ -101,7 +103,7 @@
       <p class="experience__lede">Market at eight, cook at eleven, eat at one — with Chef Orville.</p>
     </div>
     <figure class="experience__photo">
-      <img src="assets/img/verandah-1024.webp" srcset="assets/img/verandah-800.webp 800w, assets/img/verandah-1024.webp 1024w" sizes="(min-width: 82.5rem) 33rem, (min-width: 56rem) 38vw, 100vw" alt="A verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, and a bowl of sea moss and ginger." width="1024" height="1024" class="experience__img" loading="lazy" decoding="async">
+      <img src="assets/img/verandah-1024.webp" srcset="assets/img/verandah-800.webp 800w, assets/img/verandah-1024.webp 1024w" sizes="(min-width: 56rem) min(35.7vw, 32.125rem), 100vw" alt="A verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, and a bowl of sea moss and ginger." width="1024" height="1024" class="experience__img" loading="lazy" decoding="async">
     </figure>
     <div class="experience__close">
       <dl class="facts experience__facts">
@@ -161,27 +163,30 @@
           <ul class="site-footer__list">
             <li><a href="offers.html">Holiday offers</a></li>
             <li><a href="stay.html">Rooms and suites</a></li>
+            <li><a href="haven.html">The Haven</a></li>
             <li><a href="faq.html">Guest FAQ</a></li>
           </ul>
         </nav>
-        <nav class="site-footer__group" aria-labelledby="footer-wellness">
-          <h2 class="site-footer__heading" id="footer-wellness">Wellness</h2>
+        <nav class="site-footer__group" aria-labelledby="footer-do">
+          <h2 class="site-footer__heading" id="footer-do">Spa, dining and experiences</h2>
           <ul class="site-footer__list">
             <li><a href="spa.html">The Bath House</a></li>
             <li><a href="dining.html">Dining</a></li>
             <li><a href="experiences.html" aria-current="page">Experiences</a></li>
-            <li><a href="contact.html">Contact</a></li>
           </ul>
         </nav>
         <div class="site-footer__group site-footer__find">
           <h2 class="site-footer__heading" id="footer-find">Find us</h2>
+          <ul class="site-footer__list">
+            <li><a href="contact.html">Contact</a></li>
+          </ul>
           <address class="site-footer__address">
             <p>Norman Manley Boulevard, Negril, Jamaica</p>
             <p><a href="tel:+18760000000">+1 (876) 000-0000</a></p>
             <p><a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a></p>
           </address>
           <dl class="site-footer__hours">
-            <div class="site-footer__hours-row"><dt>Front desk</dt><dd>Open 24 hours</dd></div><div class="site-footer__hours-row"><dt>The Bath House (spa)</dt><dd>8:00 am – 8:00 pm</dd></div><div class="site-footer__hours-row"><dt>The Cascade (dinner)</dt><dd>6:00 pm – 10:30 pm</dd></div>
+            <div class="site-footer__hours-row"><dt>Front desk</dt><dd>Open 24 hours</dd></div><div class="site-footer__hours-row"><dt>The Bath House (spa)</dt><dd>8:00&nbsp;am – 8:00&nbsp;pm</dd></div><div class="site-footer__hours-row"><dt>The Cascade (dinner)</dt><dd>6:00&nbsp;pm – 10:30&nbsp;pm</dd></div>
           </dl>
         </div>
         <div class="site-footer__legal">

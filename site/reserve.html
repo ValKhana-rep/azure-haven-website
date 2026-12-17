@@ -6,7 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="text-scale" content="scale">
     <script>
-      // The early marker stops the no-JS to JS layout jump. chrome.js sets data-menu-ready once the menu is wired;
+      // The early marker stops the no-JS to JS layout jump: it is set before <body> is parsed, so the first paint is already
+      // the enhanced layout, and it is the only place data-js is set. chrome.js sets data-menu-ready once the menu is wired;
       // if that has not happened by the load event (script blocked, failed or threw), the marker goes and the plain nav returns.
       (function () {
         var r = document.documentElement;
@@ -50,17 +51,18 @@
           </button>
           <ul class="site-nav__list" id="site-menu" data-menu>
             <li class="site-nav__item"><a class="site-nav__link" href="offers.html">Holiday offers</a></li><li class="site-nav__item"><a class="site-nav__link" href="stay.html">Stay</a></li><li class="site-nav__item"><a class="site-nav__link" href="spa.html">Spa</a></li><li class="site-nav__item"><a class="site-nav__link" href="dining.html">Dining</a></li><li class="site-nav__item"><a class="site-nav__link" href="experiences.html">Experiences</a></li><li class="site-nav__item"><a class="site-nav__link" href="haven.html">The Haven</a></li><li class="site-nav__item"><a class="site-nav__link" href="faq.html">FAQ</a></li><li class="site-nav__item"><a class="site-nav__link" href="contact.html">Contact</a></li>
-            <li class="site-nav__item site-nav__item--reserve"><a class="button button--primary button--current" href="reserve.html" aria-current="page">Request a reservation</a></li>
+            <li class="site-nav__item site-nav__item--menu-only"><a class="site-nav__link" href="my-stays.html">My stays</a></li>
+            
           </ul>
         </nav>
-        <a class="site-header__reserve button button--primary button--current" href="reserve.html" data-reserve-link aria-current="page"><span class="site-header__reserve-long">Request a reservation</span><span class="site-header__reserve-short">Reserve</span></a>
+        <a class="site-header__reserve button button--primary" data-reserve-link aria-current="page"><span class="site-header__reserve-long">Request a reservation</span><span class="site-header__reserve-short">Reserve</span></a>
       </div>
     </header>
     <main id="main" class="site-main" tabindex="-1">
 
 <div class="reserve" data-reserve data-delivery="local">
   <header class="reserve__intro">
-    <h1 class="reserve__title">Request a reser&shy;va&shy;tion</h1>
+    <h1 class="reserve__title">Request a <span class="reserve__title-word">reser&shy;va&shy;tion</span></h1>
     <p class="reserve__lede">Request a stay, a holiday package, a treatment, a table or an experience. Three short steps; for your details we ask only a name, an email and a phone number.</p>
     <p class="reserve__currency">Prices are in Jamaican dollars (JMD).</p>
   </header>
@@ -97,7 +99,7 @@
     <div class="reserve-offline__group">
       <h4 class="reserve-offline__kind"><a href="dining.html">Tables</a></h4>
       <ul class="reserve-offline__items">
-        <li><strong>Sorrel &amp; Sea Moss</strong>. All day. From J$45 per guest.</li><li><strong>The Cascade</strong>. Evening, 6:00 pm – 10:30 pm. From J$145.</li><li><strong>Firefly Beach Kitchen</strong>. Lunch. From J$85.</li>
+        <li><strong>Sorrel &amp; Sea Moss</strong>. All day. From J$45 per guest.</li><li><strong>The Cascade</strong>. Evening, 6:00&nbsp;pm – 10:30&nbsp;pm. From J$145.</li><li><strong>Firefly Beach Kitchen</strong>. Lunch. From J$85.</li>
       </ul>
     </div>
     <div class="reserve-offline__group">
@@ -279,7 +281,7 @@
               data-testid="item-the-cascade" data-kind="table" data-name="The Cascade" data-price-line="From J$145"
               aria-describedby="reserve-item-the-cascade-detail">
             <label class="choice__label" for="reserve-item-the-cascade">The Cascade</label>
-            <span class="choice__detail" id="reserve-item-the-cascade-detail">Evening, 6:00 pm – 10:30 pm. From J$145.</span>
+            <span class="choice__detail" id="reserve-item-the-cascade-detail">Evening, 6:00&nbsp;pm – 10:30&nbsp;pm. From J$145.</span>
           </div>
           <div class="choice choice--item">
             <input class="choice__input" type="radio" name="itemId" id="reserve-item-firefly-beach-kitchen" value="firefly-beach-kitchen"
@@ -322,12 +324,12 @@
         <p class="reserve-step__price"><span data-reserve-item-price></span> <button class="button button--text reserve-step__change" type="button" data-reserve-change>Change<span class="visually-hidden"> what you are requesting</span></button></p>
 
         <div class="reserve-step__facts">
-          <p data-show-for="stay">Check-in from 3:00 pm, check-out by 11:00 am. Early arrival and late departure can usually be arranged. Write to the front desk the day before you travel.</p>
+          <p data-show-for="stay">Check-in from 3:00&nbsp;pm, check-out by 11:00&nbsp;am. Early arrival and late departure can usually be arranged. Write to the front desk the day before you travel.</p>
           <p data-show-for="package" data-reserve-season></p>
           <p data-show-for="package">Every package includes breakfast on the terrace.</p>
-          <p data-show-for="treatment">The Bath House is open 8:00 am – 8:00 pm.</p>
-          <p data-show-for-item="sunrise-sound-bath">Offered from the Bath House’s opening time, 8:00 am.</p>
-          <p data-show-for-item="sorrel-and-sea-moss">Ask the front desk for the opening hours at Sorrel &amp; Sea Moss. Give the time you would like; the front desk confirms it.</p><p data-show-for-item="the-cascade">The Cascade is open 6:00 pm – 10:30 pm.</p><p data-show-for-item="firefly-beach-kitchen">Ask the front desk for the opening hours at Firefly Beach Kitchen. Give the time you would like; the front desk confirms it.</p>
+          <p data-show-for="treatment">The Bath House is open 8:00&nbsp;am – 8:00&nbsp;pm.</p>
+          <p data-show-for-item="sunrise-sound-bath">Offered from the Bath House’s opening time, 8:00&nbsp;am.</p>
+          <p data-show-for-item="sorrel-and-sea-moss">Ask the front desk for the opening hours at Sorrel &amp; Sea Moss. Give the time you would like; the front desk confirms it.</p><p data-show-for-item="the-cascade">The Cascade is open 6:00&nbsp;pm – 10:30&nbsp;pm.</p><p data-show-for-item="firefly-beach-kitchen">Ask the front desk for the opening hours at Firefly Beach Kitchen. Give the time you would like; the front desk confirms it.</p>
           <p data-show-for-item="blue-hole-and-falls">A guided morning at the falls, with a picnic packed by the kitchen. Ask the front desk for start times.</p><p data-show-for-item="sunrise-catamaran">Leave at first light for the reef, back in time for breakfast. Ask the front desk for start times.</p><p data-show-for-item="yard-cooking-class">Market at eight, cook at eleven, eat at one — with Chef Orville.</p>
         </div>
 
@@ -510,27 +512,30 @@
           <ul class="site-footer__list">
             <li><a href="offers.html">Holiday offers</a></li>
             <li><a href="stay.html">Rooms and suites</a></li>
+            <li><a href="haven.html">The Haven</a></li>
             <li><a href="faq.html">Guest FAQ</a></li>
           </ul>
         </nav>
-        <nav class="site-footer__group" aria-labelledby="footer-wellness">
-          <h2 class="site-footer__heading" id="footer-wellness">Wellness</h2>
+        <nav class="site-footer__group" aria-labelledby="footer-do">
+          <h2 class="site-footer__heading" id="footer-do">Spa, dining and experiences</h2>
           <ul class="site-footer__list">
             <li><a href="spa.html">The Bath House</a></li>
             <li><a href="dining.html">Dining</a></li>
             <li><a href="experiences.html">Experiences</a></li>
-            <li><a href="contact.html">Contact</a></li>
           </ul>
         </nav>
         <div class="site-footer__group site-footer__find">
           <h2 class="site-footer__heading" id="footer-find">Find us</h2>
+          <ul class="site-footer__list">
+            <li><a href="contact.html">Contact</a></li>
+          </ul>
           <address class="site-footer__address">
             <p>Norman Manley Boulevard, Negril, Jamaica</p>
             <p><a href="tel:+18760000000">+1 (876) 000-0000</a></p>
             <p><a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a></p>
           </address>
           <dl class="site-footer__hours">
-            <div class="site-footer__hours-row"><dt>Front desk</dt><dd>Open 24 hours</dd></div><div class="site-footer__hours-row"><dt>The Bath House (spa)</dt><dd>8:00 am – 8:00 pm</dd></div><div class="site-footer__hours-row"><dt>The Cascade (dinner)</dt><dd>6:00 pm – 10:30 pm</dd></div>
+            <div class="site-footer__hours-row"><dt>Front desk</dt><dd>Open 24 hours</dd></div><div class="site-footer__hours-row"><dt>The Bath House (spa)</dt><dd>8:00&nbsp;am – 8:00&nbsp;pm</dd></div><div class="site-footer__hours-row"><dt>The Cascade (dinner)</dt><dd>6:00&nbsp;pm – 10:30&nbsp;pm</dd></div>
           </dl>
         </div>
         <div class="site-footer__legal">

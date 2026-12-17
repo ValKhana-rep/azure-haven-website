@@ -52,7 +52,7 @@
     text-underline-offset: 0.18em;
     text-decoration-color: var(--rule);
   }
-  [data-page="offers"] .offers__row-link:hover .offers__row__name { text-decoration-color: var(--accent); }
+  [data-page="offers"] .offers__row-link:hover .offers__row__name { text-decoration-color: var(--fg); }
   [data-page="offers"] .offers__row__nights { margin-block-start: var(--s2); }
   [data-page="offers"] .offers__table tbody th .offers__badge { margin-block-start: var(--s3); }
   [data-page="offers"] .offers__table td[data-label="For"] { white-space: nowrap; }
