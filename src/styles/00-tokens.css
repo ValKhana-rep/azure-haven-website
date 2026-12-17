@@ -8,6 +8,9 @@
 @font-face { font-family: "Spectral"; src: url("../fonts/Spectral-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "Spectral"; src: url("../fonts/Spectral-300i.woff2") format("woff2"); font-weight: 300; font-style: italic; font-display: swap; }
 @font-face { font-family: "Spectral"; src: url("../fonts/Spectral-400i.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+/* Metric-matched fallbacks: swapping to the web font moves text less (CLS). Measured against the shipped faces. */
+@font-face { font-family: "Spectral Fallback"; src: local("Georgia"); size-adjust: 100.45%; ascent-override: 106%; descent-override: 46%; line-gap-override: 0%; }
+@font-face { font-family: "Hanken Fallback"; src: local("Arial"); size-adjust: 100.43%; ascent-override: 100%; descent-override: 30%; line-gap-override: 0%; }
 @font-face { font-family: "Hanken Grotesk"; src: url("../fonts/HankenGrotesk-var.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 
 @layer tokens {
@@ -81,8 +84,8 @@
     --focus: var(--magenta);
 
     /* ---- type ---- */
-    --serif: "Spectral", Georgia, "Times New Roman", serif;
-    --sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --serif: "Spectral", "Spectral Fallback", Georgia, "Times New Roman", serif;
+    --sans: "Hanken Grotesk", "Hanken Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
     --step--2: 0.875rem;   /* the floor: no text on the site is smaller than 14px */
     --step--1: 0.9375rem;
     --step-0: 1.0625rem;

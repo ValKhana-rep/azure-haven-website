@@ -1,5 +1,5 @@
 import { html, price, img, href, reserveHref } from '../lib/helpers.mjs'
-import { dayCurve } from '../lib/chart.mjs'
+import { dayCurve, spot } from '../lib/chart.mjs'
 
 // The data file was written for a one-page site: its links are in-page hashes (#rooms, #spa ...).
 // This site is multi-page, so each hash maps to the page that now holds that section.
@@ -54,7 +54,7 @@ const stays = (data) => html`
         ${[...data.stays].sort((a, b) => a.sizeM2 - b.sizeM2).map((s) => html`
         <tr class="stays__row" id="stay-${s.id}">
           <th scope="row" class="stays__name">${s.name}</th>
-          <td class="stays__suits" data-label="Suits">${s.category}</td>
+          <td class="stays__suits" data-label="Best for">${s.category}</td>
           <td class="stays__sleeps" data-label="Sleeps">${s.guests} ${s.guests === 1 ? 'guest' : 'guests'}</td>
           <td class="stays__size" data-label="Size">${s.sizeM2} m²</td>
           <td class="stays__price" data-label="Rate"><data value="${s.price}">${price(s.price)}</data> ${s.priceUnit}</td>
@@ -93,7 +93,7 @@ const bathHouse = (data) => {
   const hours = data.hours.find((h) => h.place.includes('Bath House'))
   return html`
   <section class="bath" id="bath-house" aria-labelledby="bath-heading">
-    <figure class="bath__photo">${img('treatment', { alt: 'Massage oil poured onto a guest’s back in a treatment room.', sizes: '(min-width: 60rem) 50vw, 100vw' })}</figure>
+    <figure class="bath__photo bath__drawing">${spot('soaking-pool', { cls: 'bath__spot' })}</figure>
     <div class="bath__text">
       <p class="bath__name">${data.spa.eyebrow}</p>
       <h2 id="bath-heading" class="bath__heading">${data.spa.heading}</h2>
@@ -147,10 +147,6 @@ const gettingHere = (data) => {
   return html`
   <section class="arrive" id="getting-here" aria-labelledby="arrive-heading">
     <h2 id="arrive-heading" class="arrive__heading">Getting here</h2>
-    <figure class="arrive__map">
-      <img src="assets/img/jamaica-west.svg" width="640" height="453" loading="lazy" decoding="async"
-        alt="Map of western Jamaica: Negril at the western tip, Montego Bay (MBJ) on the north coast, about 35 minutes apart by road.">
-    </figure>
     <div class="arrive__text">
       <p class="arrive__transfer">${transferLine(transfer.answer)}</p>
       <dl class="facts arrive__facts">
@@ -159,6 +155,7 @@ const gettingHere = (data) => {
         <div><dt>Check-out</dt><dd>By ${data.policies.checkOut}</dd></div>
         <div><dt>Front desk</dt><dd>${c.frontDesk}, <a href="${c.phoneHref}">${c.phone}</a></dd></div>
       </dl>
+      <p class="arrive__more"><a class="link" href="${href('haven')}">Where the Haven is, on the coast</a></p>
       <p class="arrive__more"><a class="link" href="${href('contact')}">Contact</a></p>
     </div>
   </section>`

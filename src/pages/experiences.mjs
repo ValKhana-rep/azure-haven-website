@@ -1,5 +1,4 @@
 import { html, price, img, reserveHref } from '../lib/helpers.mjs'
-import { spot } from '../lib/chart.mjs'
 import { scene } from '../lib/scenes.mjs'
 
 // Experiences: each one drawn as its shape in time. Facts come from `data`; only connecting copy is written here.
@@ -28,7 +27,6 @@ const catamaran = (e) => html`<article class="experience experience--${e.id}" id
     <h2 class="experience__title" id="${e.id}-h">${e.name}</h2>
     <p class="experience__lede">${e.description}</p>
     <div class="experience__course">
-      ${spot('catamaran', { cls: 'experience__boat' })}
       <ol class="experience__shape experience__shape--sail" aria-label="The shape of the sail">
         <li class="experience__stage"><strong class="experience__verb">First light</strong> <span class="experience__note">The boat leaves.</span></li>
         <li class="experience__stage"><strong class="experience__verb">The reef</strong> <span class="experience__note">Out and back.</span></li>

@@ -127,8 +127,13 @@
       linear-gradient(currentColor, currentColor) bottom / 100% 1.5px no-repeat;
     transition: rotate 200ms var(--ease-out);
   }
+  /* expanded: the icon becomes a cross, so the button says what it does now */
   html[data-js][data-nav-collapsed] .site-nav__toggle[aria-expanded="true"]::before {
-    background: linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat;
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    background:
+      linear-gradient(45deg, transparent 44%, currentColor 44% 56%, transparent 56%),
+      linear-gradient(-45deg, transparent 44%, currentColor 44% 56%, transparent 56%) no-repeat;
   }
   /* the panel is hidden unless it is explicitly open. If chrome.js never confirms the menu, the layout.mjs fallback
      removes data-js and the plain nav comes back; until then a hidden panel never covers the page. */
@@ -535,7 +540,7 @@
     html, body { background: #fff !important; color: #000 !important; padding: 0 !important; }
     .site-header, .site-footer, .skip-link, .reserve-bar, .wren, .wren__launcher, .concierge,
     .my-stays__routes, .stay-record__actions, .my-stays__dialog, .my-stays__status { display: none !important; }
-    .site-main > * { padding-inline: 0 !important; margin-block: 0 0 1.5rem !important; }
+    .site-main > * { padding-inline: 0 !important; margin-block: 0 1.5rem !important; }
     .page-head { background: none !important; border: 0 !important; padding: 0 0 1rem !important; }
     a { color: #000; text-decoration: none; }
     .stay-record { border-block-start: 2px solid #000; break-inside: avoid; }
