@@ -75,11 +75,18 @@
   @media (width < 60rem) {
     [data-page="stay"] .stay-list > .stay { display: block; }
     [data-page="stay"] .stay__media { margin-inline: calc(var(--gutter) * -1); aspect-ratio: 3 / 2; }
-    [data-page="stay"] .stay--driftwood-studio > .stay__media { aspect-ratio: 4 / 5; max-block-size: 36rem; }
+    [data-page="stay"] .stay--driftwood-studio > .stay__media { aspect-ratio: 4 / 5; }
     [data-page="stay"] .stay__body { margin-block-start: var(--s6); }
+  }
+  @media (width < 40rem) {
     [data-page="stay"] .stay__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     [data-page="stay"] .stay__fact--price { grid-column: 1 / -1; }
     [data-page="stay"] .stay__action .button { inline-size: 100%; }
+  }
+  /* tablet: tall and square crops would fill the screen; give them a landscape frame */
+  @media (40rem <= width < 60rem) {
+    [data-page="stay"] .stay--driftwood-studio > .stay__media { aspect-ratio: 4 / 3; --crop: 50% 60%; }
+    [data-page="stay"] .stay--blue-mahoe-house > .stay__media.stay__media { aspect-ratio: 3 / 2; }
   }
 
   @media (width >= 60rem) {

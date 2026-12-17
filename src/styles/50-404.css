@@ -1,0 +1,81 @@
+/* 50-404.css: Page not found (owner: faq/policies/404 page designer). Night.
+   A patch of empty chart: depth contours and a compass, nothing else charted. The title stands
+   in that open water; the way back (two actions and a short index) sits in the right column.
+   The art never runs behind body text: on wide screens it holds the left 7 columns, on phones it
+   fades out above the lede. */
+@layer pages {
+  .not-found.not-found {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+    gap: var(--s6);
+    min-block-size: clamp(30rem, 72svh, 46rem);
+    padding-block: var(--s9) var(--s8);
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .not-found.not-found::before { content: none; }
+
+  .not-found__chart {
+    --ink: var(--fg-2);
+    position: absolute;
+    inset: 0 0 auto 0;
+    block-size: calc(var(--s9) + 6rem);
+    z-index: -1;
+    pointer-events: none;
+    mask-image: linear-gradient(to bottom, black 40%, transparent);
+  }
+  .not-found__contours path { opacity: .55; }
+  .not-found__compass {
+    position: absolute;
+    inset-block-start: var(--s6);
+    inset-inline-end: var(--gutter);
+    inline-size: clamp(4.5rem, 3rem + 5vw, 7.5rem);
+  }
+
+  .not-found__head { position: relative; }
+  .not-found__head > h1 { max-inline-size: 11ch; }
+  .not-found__mark {
+    margin-block-start: var(--s4);
+    font: italic 300 var(--step-1) / 1.4 var(--serif);
+    color: var(--fg-2);
+  }
+
+  .not-found__body > * + * { margin-block-start: var(--s5); }
+  .not-found__lead.not-found__lead { margin-block-start: 0; }
+  .not-found__actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
+
+  .not-found__links > ul {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s5);
+  }
+  .not-found__links li { margin: 0; border-block-start: var(--hair) solid var(--rule); }
+  .not-found__links a {
+    display: block;
+    padding-block: var(--s3);
+    font-weight: 500;
+    text-decoration-color: transparent;
+  }
+  .not-found__links a:hover { text-decoration-color: var(--accent); }
+  .not-found__desk { font-size: var(--step--1); color: var(--fg-2); max-inline-size: 30em; }
+
+  @media (width >= 60rem) {
+    .not-found.not-found {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      column-gap: clamp(2.5rem, 5vw, 6rem);
+      align-items: end;
+      padding-block: var(--s9);
+    }
+    .not-found__chart {
+      inset: 0 auto 0 0;
+      inline-size: 60%;
+      block-size: auto;
+      mask-image: linear-gradient(to right, black 70%, transparent);
+    }
+    .not-found__compass { inset-block-start: var(--s8); inset-inline: var(--inset) auto; }
+    .not-found__head { padding-block-end: var(--s2); }
+  }
+}
