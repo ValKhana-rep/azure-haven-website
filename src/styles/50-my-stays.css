@@ -8,6 +8,9 @@
 
     /* the list arrives with the script: hold the footer below the first screen so nothing jumps */
     & .my-stays { min-block-size: calc(100dvh - var(--header-bottom, var(--header-h))); }
+    /* the section is the container: the records and the empty state switch on its own width in em, not on the viewport's
+       rem, so 200% text stacks at 1024 (the same method as reserve-flow in 50-reserve.css) */
+    & .my-stays { container: my-stays / inline-size; }
     & .my-stays a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
     & .my-stays__head { margin-block-end: var(--s7); }
     & noscript > .my-stays__routes { margin-block-start: var(--s5); }
@@ -56,17 +59,17 @@
     }
     & .stay-record__facts dt { padding-block-start: 0.2em; }
     & .stay-record__facts dd { margin: 0; font-size: var(--step-0); line-height: 1.45; overflow-wrap: anywhere; }
-    @media (width < 30rem) {
+    @container my-stays (width < 30em) {
       & .stay-record__facts > div { grid-template-columns: minmax(0, 1fr); }
     }
 
     /* actions: Print first, Withdraw kept apart */
     & .stay-record__actions { gap: var(--s3) var(--s7); translate: none; white-space: normal; }
-    @media (width < 40rem) {
+    @container my-stays (width < 40em) {
       & .stay-record__actions { flex-direction: column; align-items: stretch; gap: var(--s5); }
     }
 
-    @media (width >= 60rem) {
+    @container my-stays (width >= 50em) {
       & .stay-record {
         grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
         grid-template-rows: auto auto 1fr;
@@ -112,7 +115,7 @@
     & .my-stays__routes a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.22em; }
     & .my-stays__empty > p:last-child { margin-block-start: var(--s6); }
     & .my-stays__cta { display: inline-flex; translate: none; padding-inline: var(--s7); max-inline-size: 100%; white-space: normal; }
-    @media (width >= 60rem) {
+    @container my-stays (width >= 50em) {
       /* the sentence and the one action on the left, the five routes as the ledger on the right */
       & .my-stays__empty:not([hidden]) {
         display: grid;
