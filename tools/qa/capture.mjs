@@ -32,7 +32,7 @@ import {
   VIEWPORTS, WIDTHS, KEYBOARD_WIDTHS, REDUCED_WIDTHS, KEYBOARD_STOPS, SKIPPABLE, OUT_MARKER,
   parseArgs, discoverPages, selectPages, aggregateWeight, imageReport, largestImage,
   focusIndicatorDiff, summarizeFocusStops, textScalePlan, contactSheetHtml, classifyBodyLanding, indicatorPossible,
-  OUT_BASE_SEGMENTS, resolveOutDir, canUseOutFolder, isInsideFolder, coverSamplePoints, coverageSummary,
+  OUT_BASE_SEGMENTS, resolveOutDir, canUseOutFolder, isInsideFolder, coverSamplePoints, coverageSummary, classifySamples,
 } from './capture-core.mjs'
 
 process.env.DISABLE_TELEMETRY = '1'
@@ -250,9 +250,10 @@ function focusProbe() {
 }
 
 /**
- * Runs in the page after a Tab, on the points the harness chose from the focused box. For each point, the topmost element
- * is 'focus' when it is the focused element (window.__qaPrev) or one of its descendants, 'chrome' when it or an ancestor
- * is position fixed or sticky, else 'other'; 'none' when nothing is there. chrome names the first chrome element hit.
+ * Runs in the page after a Tab, on the points the harness chose from the focused box. For each point it reports the raw
+ * facts (see classifySamples in capture-core): whether anything is there, whether the topmost element is the focused
+ * element (window.__qaPrev) or one of its descendants, the nearest fixed or sticky ancestor of the topmost element, and
+ * whether that ancestor contains the focused element. The decision is made in Node, where it can be unit tested.
  */
 function hitTestProbe(points) {
   const real = window.__qaPrev
@@ -267,19 +268,17 @@ function hitTestProbe(points) {
     const cls = typeof n.className === 'string' ? n.className.trim().split(/\s+/)[0] : ''
     return n.tagName.toLowerCase() + (n.id ? `#${n.id}` : '') + (cls ? `.${cls}` : '')
   }
-  const hits = []
-  const by = []
-  for (const p of points) {
+  return points.map((p) => {
     const top = document.elementsFromPoint(p.x, p.y)[0]
-    if (!top) { hits.push('none'); continue }
-    if (real && (top === real || real.contains(top))) { hits.push('focus'); continue }
+    if (!top) return { hasTop: false, topIsFocus: false, chrome: null, chromeContainsFocus: false }
     const c = chromeOf(top)
-    if (!c) { hits.push('other'); continue }
-    hits.push('chrome')
-    const label = describe(c)
-    if (!by.includes(label)) by.push(label)
-  }
-  return { hits, by }
+    return {
+      hasTop: true,
+      topIsFocus: !!real && (top === real || real.contains(top)),
+      chrome: c ? describe(c) : null,
+      chromeContainsFocus: !!c && !!real && c.contains(real),
+    }
+  })
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -575,7 +574,8 @@ async function keyboardWalk(page, width, shot) {
 async function coverageOf(page, rect, viewport) {
   const points = coverSamplePoints(rect, viewport)
   if (!points.length) return { ...coverageSummary([]), by: [] }
-  const { hits, by } = await page.evaluate(hitTestProbe, points)
+  const samples = await page.evaluate(hitTestProbe, points)
+  const { hits, by } = classifySamples(samples)
   return { ...coverageSummary(hits), by }
 }
 

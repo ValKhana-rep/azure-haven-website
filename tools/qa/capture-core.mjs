@@ -318,9 +318,13 @@ export function classifyBodyLanding({ tabbableCount = 0, reached = 0, lastPos = 
 
 // ---------- focus covered by fixed or sticky chrome ----------
 /**
- * Points to test whether a focused box is covered: its centre and its four corners, each inset by `inset` px so the
- * border is not sampled. rect is { x, y, width, height } in viewport coordinates. Only points inside the viewport are
- * returned, because hit testing outside it finds nothing; a box that is partly off screen is judged on its visible part.
+ * Points to test whether a focused box is covered: its centre and the midpoint of each edge, each edge point inset by
+ * `inset` px so the border is not sampled. rect is { x, y, width, height } in viewport coordinates. Only points inside
+ * the viewport are returned, because hit testing outside it finds nothing; a box that is partly off screen is judged on
+ * its visible part.
+ * Corners are deliberately not sampled. Buttons and links are pills (border-radius 999px), so an inset corner lies
+ * outside the painted shape and hit testing there finds whatever sits behind the control, not the control. Edge
+ * midpoints lie inside the shape of a rounded box, so they test what the reader can actually see of the control.
  */
 export function coverSamplePoints(rect, viewport, inset = 2) {
   const { x, y, width, height } = rect || {}
@@ -329,8 +333,8 @@ export function coverSamplePoints(rect, viewport, inset = 2) {
   const iy = Math.min(inset, height / 2)
   const pts = [
     [x + width / 2, y + height / 2],
-    [x + ix, y + iy], [x + width - ix, y + iy],
-    [x + ix, y + height - iy], [x + width - ix, y + height - iy],
+    [x + width / 2, y + iy], [x + width / 2, y + height - iy],
+    [x + ix, y + height / 2], [x + width - ix, y + height / 2],
   ]
   return pts
     .map(([px, py]) => ({ x: px, y: py }))
@@ -338,8 +342,31 @@ export function coverSamplePoints(rect, viewport, inset = 2) {
 }
 
 /**
+ * Classifies the raw hit test taken at each sampled point. The probe runs inside the page and can only report facts:
+ *   hasTop               something is painted at the point
+ *   topIsFocus           the topmost element is the focused element or one of its descendants
+ *   chrome               the label of the nearest fixed or sticky ancestor of the topmost element, or null
+ *   chromeContainsFocus  that chrome element contains the focused element
+ * A point is 'chrome' only when different chrome covers the focused element. Chrome that contains the focused element
+ * (a header holding its own Menu button, a rounded button whose corner samples land on the bar behind it) is not
+ * covering it, so it is 'other'. Returns { hits, by } where by lists the labels of the chrome that really covers it.
+ */
+export function classifySamples(samples) {
+  const hits = []
+  const by = []
+  for (const s of samples) {
+    if (!s || !s.hasTop) { hits.push('none'); continue }
+    if (s.topIsFocus) { hits.push('focus'); continue }
+    if (!s.chrome || s.chromeContainsFocus) { hits.push('other'); continue }
+    hits.push('chrome')
+    if (!by.includes(s.chrome)) by.push(s.chrome)
+  }
+  return { hits, by }
+}
+
+/**
  * Reads the hit test at each sampled point. hits: one of 'focus' (the topmost element is the focused element or one of
- * its descendants), 'chrome' (the topmost element is inside fixed or sticky chrome), 'other' or 'none'.
+ * its descendants), 'chrome' (the topmost element is covered by different fixed or sticky chrome), 'other' or 'none'.
  * status: 'obscured' when every sampled point is chrome-covered, 'partial' when some are, 'clear' when none are,
  * 'unsampled' when no point was inside the viewport.
  */
