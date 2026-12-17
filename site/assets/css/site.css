@@ -3182,6 +3182,7 @@
     }
 
     & .my-stays__unavailable:not([hidden]) { margin-block-start: var(--s5); }
+    & .my-stays__damaged:not([hidden]) { margin-block: var(--s5) var(--s7); }
     & .my-stays__status:not(:empty) { margin-block-start: var(--s5); }
   }
 }

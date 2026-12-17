@@ -142,6 +142,7 @@
     show(role('unavailable'), !ok)
     show(role('empty'), false)
     show(role('lists'), false)
+    showDamage(ok ? damageState() : null)
     if (!ok) { root.setAttribute('data-state', 'unavailable'); return }
 
     var all = []
@@ -166,6 +167,51 @@
     })
     show(role('lists'), true)
     root.setAttribute('data-state', 'list')
+  }
+
+  /** What is in storage that this page could not read (BOOKING-SPEC 11). Read only: nothing is removed here. */
+  function damageState() {
+    try { return B && B.readState ? B.readState() : null } catch (e) { return null }
+  }
+  function showDamage(st) {
+    var bad = !!st && (st.corrupt || st.unreadable > 0)
+    show(role('damaged'), bad)
+    if (!bad) return
+    role('damaged-count').textContent = st.corrupt
+      ? 'The saved data in this browser is not in a form this page can read, so none of it can be shown.'
+      : (st.unreadable === 1 ? '1 saved item could not be read.' : st.unreadable + ' saved items could not be read.') + ' Readable requests are listed below.'
+  }
+
+  /** Removal is only ever started by the guest, and only the unreadable part is deleted, after a confirm. */
+  function askClear(trigger) {
+    var st = damageState()
+    if (!st || !(st.corrupt || st.unreadable > 0)) { render(); return }
+    var dlg = role('clear-dialog')
+    var what = st.corrupt ? 'The saved data in this browser cannot be read.' : (st.unreadable === 1 ? '1 saved item' : st.unreadable + ' saved items') + ' cannot be read.'
+    role('clear-what').textContent = what
+
+    function done() {
+      dlg.removeEventListener('close', done)
+      if (dlg.returnValue === 'remove') {
+        var n = null
+        try { n = B.removeUnreadable() } catch (e) { n = null }
+        render()
+        say(n === null ? 'The unreadable items could not be removed. Try again.' : 'Unreadable items removed from this browser. Readable requests are unchanged.')
+        var h1 = $('#my-stays-title')
+        if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus() }
+      } else if (trigger && document.contains(trigger)) {
+        trigger.focus()
+      }
+    }
+
+    if (typeof dlg.showModal === 'function') {
+      dlg.returnValue = ''
+      dlg.addEventListener('close', done)
+      dlg.showModal()
+    } else if (window.confirm(what + ' Remove them? Readable requests stay.')) {
+      dlg.returnValue = 'remove'
+      done()
+    }
   }
 
   function recordFor(ref) {
@@ -235,6 +281,7 @@
   root.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('button[data-action]') : null
     if (!btn) return
+    if (btn.getAttribute('data-action') === 'clear-damaged') { askClear(btn); return }
     var art = btn.closest('[data-ref]')
     if (!art) return
     if (btn.getAttribute('data-action') === 'withdraw') askWithdraw(art.getAttribute('data-ref'), btn)

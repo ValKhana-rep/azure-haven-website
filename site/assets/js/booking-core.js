@@ -11,6 +11,7 @@
   var CURRENCY = 'JMD'
   var TZ = 'America/Jamaica'
   var STORAGE_KEY = 'ah.reservations.v1'
+  var UNREADABLE_SAVE = 'Some requests saved in this browser could not be read, so this one was not saved. Open My stays to remove the unreadable items, then try again.'
   var REF_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // no 0/O, 1/I/L (BOOKING-SPEC section 10)
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
   var GROUPS = [['stays', 'stay'], ['packages', 'package'], ['treatments', 'treatment'], ['outlets', 'table'], ['experiences', 'experience']]
@@ -323,18 +324,19 @@
   function isQuota(e) {
     return !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014)
   }
-  /** {records, corrupt}. Throws coded storage-unavailable when storage cannot be read. */
+  function isRecord(r) { return !!r && typeof r === 'object' && !Array.isArray(r) && typeof r.ref === 'string' && !!r.ref }
+  /** {items, records, unreadable, corrupt}. items is the stored array as it is (unreadable entries included, so
+      writing it back never drops them); records are the readable ones; corrupt is true when the whole value is not
+      a JSON array. Throws coded storage-unavailable when storage cannot be read. */
   function readAll(s) {
     var raw
     try { raw = s.getItem(STORAGE_KEY) } catch (e) { throw coded('storage-unavailable', 'This browser is not letting the site save anything.', e) }
-    if (raw === null || raw === undefined || raw === '') return { records: [], corrupt: null }
+    if (raw === null || raw === undefined || raw === '') return { items: [], records: [], unreadable: 0, corrupt: false }
     var parsed
-    try { parsed = JSON.parse(raw) } catch (e) { return { records: [], corrupt: raw } }
-    if (!Array.isArray(parsed)) return { records: [], corrupt: raw }
-    return {
-      records: parsed.filter(function (r) { return r && typeof r === 'object' && !Array.isArray(r) && typeof r.ref === 'string' && r.ref }),
-      corrupt: null,
-    }
+    try { parsed = JSON.parse(raw) } catch (e) { return { items: [], records: [], unreadable: 0, corrupt: true } }
+    if (!Array.isArray(parsed)) return { items: [], records: [], unreadable: 0, corrupt: true }
+    var records = parsed.filter(isRecord)
+    return { items: parsed, records: records, unreadable: parsed.length - records.length, corrupt: false }
   }
   function writeAll(s, records) {
     try { s.setItem(STORAGE_KEY, JSON.stringify(records)) } catch (e) {
@@ -372,15 +374,14 @@
       if (!s) return reject(coded('storage-unavailable', 'This browser is not letting the site save anything.'))
       try {
         var state = readAll(s)
-        if (state.corrupt !== null) {
-          try { s.setItem(STORAGE_KEY + '.corrupt-' + Date.now(), state.corrupt) } catch (e) { /* keep going */ }
-        }
+        // BOOKING-SPEC 11: unreadable saved data is never overwritten until the guest chooses to remove it.
+        if (state.corrupt || state.unreadable > 0) return reject(coded('unreadable', UNREADABLE_SAVE))
         var saved = clone(record)
         saved.ref = makeRef(state.records.map(function (r) { return r.ref }))
         saved.status = 'requested'
         saved.createdAt = new Date().toISOString()
         saved.savedOnlyInThisBrowser = true
-        writeAll(s, state.records.concat([saved]))
+        writeAll(s, state.items.concat([saved]))
         resolve(clone(saved))
       } catch (e) {
         reject(e && e.code ? e : coded('storage-unavailable', 'This browser is not letting the site save anything.', e))
@@ -410,16 +411,38 @@
     if (!s) throw coded('storage-unavailable', 'This browser is not letting the site save anything.')
     var state = readAll(s)
     var r = normRef(ref)
-    for (var i = 0; i < state.records.length; i++) {
-      if (normRef(state.records[i].ref) === r) {
+    for (var i = 0; i < state.items.length; i++) {
+      if (isRecord(state.items[i]) && normRef(state.items[i].ref) === r) {
         // "withdrawn", not "cancelled": nothing was ever sent to the Haven, so nothing there is cancelled.
-        state.records[i].status = 'withdrawn'
-        state.records[i].withdrawnAt = new Date().toISOString()
-        writeAll(s, state.records)
-        return clone(state.records[i])
+        // state.items keeps every unreadable entry as it is, so this write cannot drop saved data.
+        state.items[i].status = 'withdrawn'
+        state.items[i].withdrawnAt = new Date().toISOString()
+        writeAll(s, state.items)
+        return clone(state.items[i])
       }
     }
     return null
+  }
+  /** What is in storage, without changing it: null when storage cannot be read, else whether the whole value is
+      unreadable and how many saved items are not. */
+  function readState() {
+    var s = storage()
+    if (!s) return null
+    try {
+      var state = readAll(s)
+      return { corrupt: state.corrupt, unreadable: state.unreadable, readable: state.records.length }
+    } catch (e) { return null }
+  }
+  /** Deletes ONLY what could not be read. Call it only after the guest has confirmed. Returns the number of
+      items removed (1 when the whole value was unreadable), or null when storage cannot be used. */
+  function removeUnreadable() {
+    var s = storage()
+    if (!s) return null
+    var state = readAll(s)
+    if (state.corrupt) { s.removeItem(STORAGE_KEY); return 1 }
+    if (state.unreadable === 0) return 0
+    writeAll(s, state.records)
+    return state.unreadable
   }
 
   var api = {
@@ -446,6 +469,8 @@
     list: list,
     get: get,
     withdraw: withdraw,
+    readState: readState,
+    removeUnreadable: removeUnreadable,
     storageAvailable: storageAvailable,
     makeRef: makeRef,
   }
