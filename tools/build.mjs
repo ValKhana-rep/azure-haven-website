@@ -3,10 +3,14 @@
 //
 //   node tools/build.mjs                 build every src/pages/*.mjs into site/<slug>.html
 //   node tools/build.mjs --strict        also fail (exit 1) when an expected page is missing or a check warns
-//   node tools/build.mjs --pages=DIR --out=DIR [--styles=DIR]   build other page modules into another folder (tests, stubs)
+//   node tools/build.mjs --pages=DIR --out=DIR [--styles=DIR] [--assets=DIR]   build other page modules into another folder (tests, stubs)
 //
 // One broken or missing page is reported and never stops the others. Exit code 1 if any page failed.
 // Also concatenates src/styles/*.css (filename order) into <out>/assets/css/site.css when any exist.
+// Link check (every page, <head> and <body>): href, src and srcset, both quote styles and unquoted.
+// Local page targets and their #ids, local asset files and icon <use> ids are checked. External URLs,
+// mailto:, tel: and data: are skipped. A broken target is a warning; --strict turns warnings into a failure.
+// --assets=DIR points asset lookups at another folder than the committed site/ (tests use an empty one).
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -20,7 +24,7 @@ const args = Object.fromEntries(
 )
 const PAGES_DIR = path.resolve(ROOT, args.pages || 'src/pages')
 const OUT_DIR = path.resolve(ROOT, args.out || 'site')
-const SITE_DIR = path.join(ROOT, 'site') // assets (img, js, fonts) always live here
+const SITE_DIR = path.resolve(ROOT, args.assets || 'site') // assets (img, js, fonts) live here
 const STYLES_DIR = path.resolve(ROOT, args.styles || 'src/styles')
 const ICONS_FILE = path.join(SITE_DIR, 'assets/img/icons.svg')
 const STRICT = !!args.strict
@@ -33,6 +37,42 @@ const errors = [] // { where, message }
 const warnings = []
 const fail = (where, message) => errors.push({ where, message })
 const warn = (where, message) => warnings.push({ where, message })
+
+// ---------------------------------------------------------------- reference parsing (pure; used by the link check)
+const ENTITIES = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', '#39': "'", '#x27': "'" }
+const unescapeAttr = (s) => s.replace(/&(#x27|#39|amp|quot|apos|lt|gt);/g, (_, k) => ENTITIES[k])
+const safeDecode = (s) => { try { return decodeURIComponent(s) } catch { return s } }
+
+/**
+ * Every href, src and srcset value on an element in an HTML document, whatever the quote style
+ * (double, single or none). Comments go, and script/style bodies are emptied, so markup inside JS strings is not read.
+ * Returns [{ tag, attr, value }] with the attribute value entity-decoded.
+ */
+function urlAttributes(html) {
+  const text = html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style)\b([^>]*)>[\s\S]*?<\/\1\s*>/gi, '<$1$2></$1>')
+  const tagRe = /<([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>/g
+  const attrRe = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
+  const found = []
+  for (const t of text.matchAll(tagRe)) {
+    for (const a of t[2].matchAll(attrRe)) {
+      const attr = a[1].toLowerCase()
+      if (attr !== 'href' && attr !== 'src' && attr !== 'srcset') continue
+      found.push({ tag: t[1].toLowerCase(), attr, value: unescapeAttr(a[2] ?? a[3] ?? a[4] ?? '') })
+    }
+  }
+  return found
+}
+
+/** The URLs in one attribute: the single value, or each candidate of a srcset. */
+function urlsOf({ attr, value }) {
+  if (attr !== 'srcset') return [value.trim()]
+  return value.split(',').map((part) => part.trim().split(/\s+/)[0]).filter(Boolean)
+}
+
+/** External, mailto:, tel:, data:, javascript: and protocol-relative URLs: not checked here. */
+const isExternalUrl = (u) => /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(u)
 
 // ---------------------------------------------------------------- shared inputs (fatal if broken)
 let data, layoutMod, seoMod
@@ -120,9 +160,9 @@ const ids = new Map() // slug -> Set(id)
 for (const b of built) ids.set(b.slug, new Set([...b.doc.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])))
 const builtSlugs = new Set(built.map((b) => b.slug))
 
-const missingScripts = new Map() // script path -> slugs
+const missingAssets = new Map() // absolute path -> slugs that use it
 for (const b of built) {
-  const { where, body, doc, page } = b
+  const { where, body, doc } = b
   const h1 = (body.match(/<h1[\s>]/g) || []).length
   if (h1 !== 1) warn(where, `has ${h1} <h1> elements in main (need exactly one)`)
   let last = 1
@@ -137,33 +177,37 @@ for (const b of built) {
   if (/<main[\s>]/.test(body)) warn(where, 'body contains its own <main>; the layout already provides it')
   if (/\bUSD\b|(?<![J\w])\$\d/.test(body.replace(/<script[\s\S]*?<\/script>/g, ''))) warn(where, 'bare "$" price or "USD" in the page (prices are J$, JMD)')
 
-  for (const m of doc.matchAll(/<(?:a|area|link)\b[^>]*?\shref="([^"]*)"/g)) {
-    const h = m[1].replace(/&amp;/g, '&')
-    if (/^(https?:|mailto:|tel:|data:|\/\/)/.test(h) || h.startsWith('assets/')) continue
-    const [, file = '', hash = ''] = h.match(/^([^#?]*)(?:\?[^#]*)?(?:#(.*))?$/) || []
-    const target = file === '' ? page.slug : file.replace(/\.html$/, '')
-    if (file && !file.endsWith('.html')) { warn(where, `link "${h}" is not a page link`); continue }
-    if (!builtSlugs.has(target)) {
-      if (!EXPECTED.includes(target)) warn(where, `link "${h}" points to a page that is not planned`)
-      continue // planned but not built yet: reported once under "missing pages"
+  for (const r of urlAttributes(doc)) {
+    if (r.tag === 'use') { // SVG sprite reference: <use href="#icon-name">
+      if (r.attr === 'href' && r.value.startsWith('#') && iconIds.size && !iconIds.has(r.value.slice(1))) warn(where, `icon "${r.value.slice(1)}" not in icons.svg`)
+      continue
     }
-    if (hash && !ids.get(target).has(decodeURIComponent(hash))) warn(where, `link "${h}": no id="${hash}" on ${target}.html`)
-  }
-  for (const m of doc.matchAll(/\s(?:src|srcset)="([^"]+)"/g)) {
-    for (const part of m[1].split(',')) {
-      const u = part.trim().split(/\s+/)[0]
-      if (!u.startsWith('assets/') || u.startsWith('assets/css/')) continue
-      if (fs.existsSync(path.join(SITE_DIR, u))) continue
-      if (u.startsWith('assets/js/')) missingScripts.set(u, [...(missingScripts.get(u) || []), b.slug])
-      else warn(where, `missing file site/${u}`)
+    for (const raw of urlsOf(r)) {
+      if (!raw || isExternalUrl(raw)) continue
+      const [, file = '', hash = ''] = raw.match(/^([^#?]*)(?:\?[^#]*)?(?:#(.*))?$/) || []
+      if (file === '' || file.endsWith('.html')) { // a page, or a #fragment on this page
+        const target = file === '' ? b.slug : file.replace(/^\.\//, '').replace(/\.html$/, '')
+        if (!builtSlugs.has(target)) {
+          if (file !== '' && !EXPECTED.includes(target)) warn(where, `link "${raw}" points to a page that is not planned`)
+          continue // planned but not built yet: reported once under "missing pages"
+        }
+        if (hash && !ids.get(target).has(safeDecode(hash))) warn(where, `link "${raw}": no id="${hash}" on ${target}.html`)
+        continue
+      }
+      // Any other local URL is a file: under site/, or the generated site.css under the output folder.
+      const name = safeDecode(file).replace(/^\/+/, '')
+      const abs = path.join(name.startsWith('assets/css/') ? OUT_DIR : SITE_DIR, name)
+      if (fs.existsSync(abs) && fs.statSync(abs).isFile()) continue
+      if ((r.tag === 'a' || r.tag === 'area') && !/\.[a-z0-9]+$/i.test(file)) { warn(where, `link "${raw}" is not a page link`); continue }
+      missingAssets.set(abs, [...(missingAssets.get(abs) || []), b.slug])
     }
-  }
-  for (const m of doc.matchAll(/<use href="#([^"]+)"/g)) {
-    if (iconIds.size && !iconIds.has(m[1])) warn(where, `icon "${m[1]}" not in icons.svg`)
   }
 }
 
-for (const [u, slugs] of missingScripts) warn(`site/${u}`, `not there yet (used by ${slugs.length === built.length ? 'every page' : slugs.join(', ')})`)
+for (const [abs, slugs] of missingAssets) {
+  const users = [...new Set(slugs)]
+  warn(rel(abs), `missing (used by ${users.length === built.length ? 'every page' : users.join(', ')})`)
+}
 
 const dupes = (key) => {
   const by = new Map()
