@@ -6,7 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="text-scale" content="scale">
     <script>
-      // The early marker stops the no-JS to JS layout jump. chrome.js sets data-menu-ready once the menu is wired;
+      // The early marker stops the no-JS to JS layout jump: it is set before <body> is parsed, so the first paint is already
+      // the enhanced layout, and it is the only place data-js is set. chrome.js sets data-menu-ready once the menu is wired;
       // if that has not happened by the load event (script blocked, failed or threw), the marker goes and the plain nav returns.
       (function () {
         var r = document.documentElement;
@@ -82,11 +83,12 @@
           <span class="site-header__name">Azure Haven</span>
         </a>
         <nav class="site-nav" id="site-nav" aria-label="Main">
-          <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-toggle data-menu-query="(max-width: 64rem)">
+          <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-toggle>
             <span class="site-nav__toggle-label">Menu</span>
           </button>
           <ul class="site-nav__list" id="site-menu" data-menu>
             <li class="site-nav__item"><a class="site-nav__link" href="offers.html">Holiday offers</a></li><li class="site-nav__item"><a class="site-nav__link" href="stay.html">Stay</a></li><li class="site-nav__item"><a class="site-nav__link" href="spa.html">Spa</a></li><li class="site-nav__item"><a class="site-nav__link" href="dining.html" aria-current="page">Dining</a></li><li class="site-nav__item"><a class="site-nav__link" href="experiences.html">Experiences</a></li><li class="site-nav__item"><a class="site-nav__link" href="haven.html">The Haven</a></li><li class="site-nav__item"><a class="site-nav__link" href="faq.html">FAQ</a></li><li class="site-nav__item"><a class="site-nav__link" href="contact.html">Contact</a></li>
+            <li class="site-nav__item site-nav__item--menu-only"><a class="site-nav__link" href="my-stays.html">My stays</a></li>
             <li class="site-nav__item site-nav__item--reserve"><a class="button button--primary" href="reserve.html">Request a reservation</a></li>
           </ul>
         </nav>
@@ -100,7 +102,7 @@
     <h1 class="page-head__title" id="dining-title">Grown on the island</h1>
     <p class="page-head__lede">A plant-forward, alcohol-free kitchen. Fruit picked that morning, ground provisions from Negril&#39;s small farms and fish landed at first light — served where the sea meets the sand.</p>
   </div>
-  <p class="page-head__hour"><time datetime="18:00">6 pm</time> The Cascade opens</p>
+  <p class="page-head__hour"><time datetime="18:00">6&nbsp;pm</time> The Cascade opens</p>
   <div class="page-head__aside dining-intro__art"><svg class="spot spot--sorrel " viewBox="0 0 120 120" aria-hidden="true" focusable="false"><path class="spot__solid" d="M60 98C44 94 37 80 40 62C42 50 50 40 60 30C70 40 78 50 80 62C83 80 76 94 60 98Z"/>
 <path d="M60 98C54 82 53 60 60 30M60 98C66 82 67 60 60 30M48 92C44 78 46 56 54 38M72 92C76 78 74 56 66 38"/>
 <path d="M60 30L57 16M60 30L66 15M58 32L47 23M62 32L74 23"/>
@@ -138,7 +140,7 @@
       <tr>
         <th scope="row"><a href="#outlet-the-cascade">The Cascade</a></th>
         <td data-label="Serves">Evening</td>
-        <td data-label="Hours">6:00 pm – 10:30 pm</td>
+        <td data-label="Hours">6:00&nbsp;pm – 10:30&nbsp;pm</td>
         <td data-label="Prices">From J$145</td>
         <td data-label="Rating">5.0 from 214 reviews</td>
       </tr>
@@ -149,7 +151,7 @@
 
 <section class="outlet outlet--sorrel-and-sea-moss" id="outlet-sorrel-and-sea-moss" aria-labelledby="sorrel-and-sea-moss-title" data-mood="morning">
   <figure class="outlet__media">
-    <img src="assets/img/verandah-1024.webp" srcset="assets/img/verandah-800.webp 800w, assets/img/verandah-1024.webp 1024w" sizes="(min-width: 56rem) 40vw, 100vw" alt="A verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, a bowl of sea moss and fresh ginger, with palms and the sea beyond the railing." width="1024" height="1024" class="outlet__img" loading="lazy" decoding="async">
+    <img src="assets/img/verandah-1024.webp" srcset="assets/img/verandah-800.webp 800w, assets/img/verandah-1024.webp 1024w" sizes="(min-width: 56rem) min(35.7vw, 32.125rem), 100vw" alt="A verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, a bowl of sea moss and fresh ginger, with palms and the sea beyond the railing." width="1024" height="1024" class="outlet__img" loading="lazy" decoding="async">
   </figure>
   <div class="outlet__body">
     <p class="outlet__when">All day, <span class="outlet__hours">no hours published</span></p>
@@ -169,7 +171,7 @@
 </section>
 <section class="outlet outlet--firefly-beach-kitchen" id="outlet-firefly-beach-kitchen" aria-labelledby="firefly-beach-kitchen-title" data-mood="noon">
   <figure class="outlet__media">
-    <img src="assets/img/photo-05-wide-1600.webp" srcset="assets/img/photo-05-wide-800.webp 800w, assets/img/photo-05-wide-1600.webp 1600w" sizes="(min-width: 82.5rem) 82.5rem, (min-width: 56rem) 100vw, 160vw" alt="White sand, a palm and a thatch umbrella above a turquoise bay, with a small white sailboat pulled up on the beach." width="1600" height="686" class="outlet__img" loading="lazy" decoding="async">
+    <img src="assets/img/photo-05-wide-1600.webp" srcset="assets/img/photo-05-wide-800.webp 800w, assets/img/photo-05-wide-1600.webp 1600w" sizes="(min-width: 56rem) min(91.6vw, 82.5rem), 100vw" alt="White sand, a palm and a thatch umbrella above a turquoise bay, with a small white sailboat pulled up on the beach." width="1600" height="686" class="outlet__img" loading="lazy" decoding="async">
   </figure>
   <div class="outlet__body">
     <p class="outlet__when">Lunch, <span class="outlet__hours">no hours published</span></p>
@@ -189,10 +191,10 @@
 </section>
 <section class="outlet outlet--the-cascade" id="outlet-the-cascade" aria-labelledby="the-cascade-title" data-mood="night" data-tone="night">
   <figure class="outlet__media">
-    <img src="assets/img/cascade-plate-1300.webp" srcset="assets/img/cascade-plate-800.webp 800w, assets/img/cascade-plate-1300.webp 1300w" sizes="(min-width: 56rem) 58vw, 115vw" alt="Seared fish on fresh greens with a dark sauce, plated close up, with a hand at the edge of the frame." width="1300" height="880" class="outlet__img" loading="lazy" decoding="async">
+    <img src="assets/img/cascade-plate-1300.webp" srcset="assets/img/cascade-plate-800.webp 800w, assets/img/cascade-plate-1300.webp 1300w" sizes="(min-width: 56rem) min(50vw, 45rem), 100vw" alt="Seared fish on fresh greens with a dark sauce, plated close up, with a hand at the edge of the frame." width="1300" height="880" class="outlet__img" loading="lazy" decoding="async">
   </figure>
   <div class="outlet__body">
-    <p class="outlet__when">Evening, <span class="outlet__hours">6:00 pm – 10:30 pm</span></p>
+    <p class="outlet__when">Evening, <span class="outlet__hours">6:00&nbsp;pm – 10:30&nbsp;pm</span></p>
     <h2 class="outlet__title" id="the-cascade-title">The Cascade</h2>
     <p class="outlet__description">Seven courses of Jamaican farm and sea — ackee and callaloo, pimento-smoked snapper, breadfruit roasted over wood, and fruit picked that morning on the property.</p>
     <dl class="facts outlet__facts">
@@ -225,27 +227,30 @@
           <ul class="site-footer__list">
             <li><a href="offers.html">Holiday offers</a></li>
             <li><a href="stay.html">Rooms and suites</a></li>
+            <li><a href="haven.html">The Haven</a></li>
             <li><a href="faq.html">Guest FAQ</a></li>
           </ul>
         </nav>
-        <nav class="site-footer__group" aria-labelledby="footer-wellness">
-          <h2 class="site-footer__heading" id="footer-wellness">Wellness</h2>
+        <nav class="site-footer__group" aria-labelledby="footer-do">
+          <h2 class="site-footer__heading" id="footer-do">Spa, dining and experiences</h2>
           <ul class="site-footer__list">
             <li><a href="spa.html">The Bath House</a></li>
             <li><a href="dining.html" aria-current="page">Dining</a></li>
             <li><a href="experiences.html">Experiences</a></li>
-            <li><a href="contact.html">Contact and directions</a></li>
           </ul>
         </nav>
         <div class="site-footer__group site-footer__find">
           <h2 class="site-footer__heading" id="footer-find">Find us</h2>
+          <ul class="site-footer__list">
+            <li><a href="contact.html">Contact and directions</a></li>
+          </ul>
           <address class="site-footer__address">
             <p>Norman Manley Boulevard, Negril, Jamaica</p>
             <p><a href="tel:+18760000000">+1 (876) 000-0000</a></p>
             <p><a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a></p>
           </address>
           <dl class="site-footer__hours">
-            <div class="site-footer__hours-row"><dt>Front desk</dt><dd>Open 24 hours</dd></div><div class="site-footer__hours-row"><dt>The Bath House (spa)</dt><dd>8:00 am – 8:00 pm</dd></div><div class="site-footer__hours-row"><dt>The Cascade (dinner)</dt><dd>6:00 pm – 10:30 pm</dd></div>
+            <div class="site-footer__hours-row"><dt>Front desk</dt><dd>Open 24 hours</dd></div><div class="site-footer__hours-row"><dt>The Bath House (spa)</dt><dd>8:00&nbsp;am – 8:00&nbsp;pm</dd></div><div class="site-footer__hours-row"><dt>The Cascade (dinner)</dt><dd>6:00&nbsp;pm – 10:30&nbsp;pm</dd></div>
           </dl>
         </div>
         <div class="site-footer__legal">

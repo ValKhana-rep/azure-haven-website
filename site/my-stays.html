@@ -6,7 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="text-scale" content="scale">
     <script>
-      // The early marker stops the no-JS to JS layout jump. chrome.js sets data-menu-ready once the menu is wired;
+      // The early marker stops the no-JS to JS layout jump: it is set before <body> is parsed, so the first paint is already
+      // the enhanced layout, and it is the only place data-js is set. chrome.js sets data-menu-ready once the menu is wired;
       // if that has not happened by the load event (script blocked, failed or threw), the marker goes and the plain nav returns.
       (function () {
         var r = document.documentElement;
@@ -84,11 +85,12 @@
           <span class="site-header__name">Azure Haven</span>
         </a>
         <nav class="site-nav" id="site-nav" aria-label="Main">
-          <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-toggle data-menu-query="(max-width: 64rem)">
+          <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-toggle>
             <span class="site-nav__toggle-label">Menu</span>
           </button>
           <ul class="site-nav__list" id="site-menu" data-menu>
             <li class="site-nav__item"><a class="site-nav__link" href="offers.html">Holiday offers</a></li><li class="site-nav__item"><a class="site-nav__link" href="stay.html">Stay</a></li><li class="site-nav__item"><a class="site-nav__link" href="spa.html">Spa</a></li><li class="site-nav__item"><a class="site-nav__link" href="dining.html">Dining</a></li><li class="site-nav__item"><a class="site-nav__link" href="experiences.html">Experiences</a></li><li class="site-nav__item"><a class="site-nav__link" href="haven.html">The Haven</a></li><li class="site-nav__item"><a class="site-nav__link" href="faq.html">FAQ</a></li><li class="site-nav__item"><a class="site-nav__link" href="contact.html">Contact</a></li>
+            <li class="site-nav__item site-nav__item--menu-only"><a class="site-nav__link" href="my-stays.html" aria-current="page">My stays</a></li>
             <li class="site-nav__item site-nav__item--reserve"><a class="button button--primary" href="reserve.html">Request a reservation</a></li>
           </ul>
         </nav>
@@ -174,27 +176,30 @@
           <ul class="site-footer__list">
             <li><a href="offers.html">Holiday offers</a></li>
             <li><a href="stay.html">Rooms and suites</a></li>
+            <li><a href="haven.html">The Haven</a></li>
             <li><a href="faq.html">Guest FAQ</a></li>
           </ul>
         </nav>
-        <nav class="site-footer__group" aria-labelledby="footer-wellness">
-          <h2 class="site-footer__heading" id="footer-wellness">Wellness</h2>
+        <nav class="site-footer__group" aria-labelledby="footer-do">
+          <h2 class="site-footer__heading" id="footer-do">Spa, dining and experiences</h2>
           <ul class="site-footer__list">
             <li><a href="spa.html">The Bath House</a></li>
             <li><a href="dining.html">Dining</a></li>
             <li><a href="experiences.html">Experiences</a></li>
-            <li><a href="contact.html">Contact and directions</a></li>
           </ul>
         </nav>
         <div class="site-footer__group site-footer__find">
           <h2 class="site-footer__heading" id="footer-find">Find us</h2>
+          <ul class="site-footer__list">
+            <li><a href="contact.html">Contact and directions</a></li>
+          </ul>
           <address class="site-footer__address">
             <p>Norman Manley Boulevard, Negril, Jamaica</p>
             <p><a href="tel:+18760000000">+1 (876) 000-0000</a></p>
             <p><a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a></p>
           </address>
           <dl class="site-footer__hours">
-            <div class="site-footer__hours-row"><dt>Front desk</dt><dd>Open 24 hours</dd></div><div class="site-footer__hours-row"><dt>The Bath House (spa)</dt><dd>8:00 am – 8:00 pm</dd></div><div class="site-footer__hours-row"><dt>The Cascade (dinner)</dt><dd>6:00 pm – 10:30 pm</dd></div>
+            <div class="site-footer__hours-row"><dt>Front desk</dt><dd>Open 24 hours</dd></div><div class="site-footer__hours-row"><dt>The Bath House (spa)</dt><dd>8:00&nbsp;am – 8:00&nbsp;pm</dd></div><div class="site-footer__hours-row"><dt>The Cascade (dinner)</dt><dd>6:00&nbsp;pm – 10:30&nbsp;pm</dd></div>
           </dl>
         </div>
         <div class="site-footer__legal">

@@ -6,7 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="text-scale" content="scale">
     <script>
-      // The early marker stops the no-JS to JS layout jump. chrome.js sets data-menu-ready once the menu is wired;
+      // The early marker stops the no-JS to JS layout jump: it is set before <body> is parsed, so the first paint is already
+      // the enhanced layout, and it is the only place data-js is set. chrome.js sets data-menu-ready once the menu is wired;
       // if that has not happened by the load event (script blocked, failed or threw), the marker goes and the plain nav returns.
       (function () {
         var r = document.documentElement;
@@ -84,11 +85,12 @@
           <span class="site-header__name">Azure Haven</span>
         </a>
         <nav class="site-nav" id="site-nav" aria-label="Main">
-          <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-toggle data-menu-query="(max-width: 64rem)">
+          <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-toggle>
             <span class="site-nav__toggle-label">Menu</span>
           </button>
           <ul class="site-nav__list" id="site-menu" data-menu>
             <li class="site-nav__item"><a class="site-nav__link" href="offers.html">Holiday offers</a></li><li class="site-nav__item"><a class="site-nav__link" href="stay.html">Stay</a></li><li class="site-nav__item"><a class="site-nav__link" href="spa.html">Spa</a></li><li class="site-nav__item"><a class="site-nav__link" href="dining.html">Dining</a></li><li class="site-nav__item"><a class="site-nav__link" href="experiences.html">Experiences</a></li><li class="site-nav__item"><a class="site-nav__link" href="haven.html">The Haven</a></li><li class="site-nav__item"><a class="site-nav__link" href="faq.html">FAQ</a></li><li class="site-nav__item"><a class="site-nav__link" href="contact.html">Contact</a></li>
+            <li class="site-nav__item site-nav__item--menu-only"><a class="site-nav__link" href="my-stays.html">My stays</a></li>
             <li class="site-nav__item site-nav__item--reserve"><a class="button button--primary" href="reserve.html">Request a reservation</a></li>
           </ul>
         </nav>
@@ -98,7 +100,7 @@
     <main id="main" class="site-main" tabindex="-1">
 
   <section class="hero" id="top" aria-labelledby="hero-heading">
-    <figure class="hero__photo"><img src="assets/img/photo-01-1600.webp" srcset="assets/img/photo-01-800.webp 800w, assets/img/photo-01-1600.webp 1600w, assets/img/photo-01-2400.webp 2400w" sizes="(max-width: 40rem) 190vw, (max-width: 64rem) 150vw, 100vw" alt="Pastel sunrise over a turquoise shoreline." width="2400" height="1595" fetchpriority="high" decoding="async"></figure>
+    <figure class="hero__photo"><picture><source media="(width &lt; 40rem), (orientation: portrait)" srcset="assets/img/photo-01-portrait-800.webp 800w, assets/img/photo-01-portrait-1276.webp 1276w" sizes="100vw" width="1276" height="1594"><img src="assets/img/photo-01-1600.webp" srcset="assets/img/photo-01-800.webp 800w, assets/img/photo-01-1600.webp 1600w, assets/img/photo-01-2400.webp 2400w" sizes="100vw" alt="Pastel sunrise over a turquoise shoreline." width="2400" height="1595" fetchpriority="high" decoding="async"></picture></figure>
     <div class="hero__text">
       <p class="hero__place">Negril, Jamaica</p>
       <h1 id="hero-heading" class="hero__heading">Where the Caribbean keeps its own time.</h1>
@@ -136,63 +138,63 @@
   <ol class="daychart__list">
     
     <li class="daychart__hour" id="day-hour-0" data-tone="dawn" data-minutes="330" data-x="4.9" data-y="62.5" data-label="First light">
-      <figure class="daychart__photo"><img src="assets/img/photo-01-1600.webp" srcset="assets/img/photo-01-800.webp 800w, assets/img/photo-01-1600.webp 1600w, assets/img/photo-01-2400.webp 2400w" sizes="(min-width: 900px) 56vw, 100vw" alt="Pale sunrise over a calm turquoise sea, with foam on the pale sand of a shoreline." width="2400" height="1595" class="daychart__img" loading="lazy" decoding="async"></figure>
+      <figure class="daychart__photo"><img src="assets/img/photo-01-1600.webp" srcset="assets/img/photo-01-800.webp 800w, assets/img/photo-01-1600.webp 1600w, assets/img/photo-01-2400.webp 2400w" sizes="(min-width: 761px) min(51.1vw, 46rem), 100vw" alt="Pale sunrise over a calm turquoise sea, with foam on the pale sand of a shoreline." width="2400" height="1595" class="daychart__img" loading="lazy" decoding="async"></figure>
       <div class="daychart__text">
         <h3 class="daychart__heading"><span class="daychart__time">First light</span></h3>
         <p class="daychart__line">The catamaran leaves for the reef, and the sound bath starts as the light comes up.</p>
         <a class="daychart__link" href="experiences.html">See the experiences</a>
       </div>
     </li>
-    <li class="daychart__hour" id="day-hour-1" data-tone="morning" data-minutes="480" data-x="17.1" data-y="34.1" data-label="8 am">
-      <figure class="daychart__photo"><img src="assets/img/photo-07-1600.webp" srcset="assets/img/photo-07-800.webp 800w, assets/img/photo-07-1600.webp 1600w, assets/img/photo-07-2400.webp 2400w" sizes="(min-width: 900px) 56vw, 100vw" alt="Hands pouring golden oil from a small glass into a palm above a guest’s bare back on a white towel." width="2400" height="1600" class="daychart__img" loading="lazy" decoding="async"></figure>
+    <li class="daychart__hour" id="day-hour-1" data-tone="morning" data-minutes="480" data-x="17.1" data-y="34.1" data-label="8&nbsp;am">
+      <figure class="daychart__photo"><img src="assets/img/photo-07-1600.webp" srcset="assets/img/photo-07-800.webp 800w, assets/img/photo-07-1600.webp 1600w, assets/img/photo-07-2400.webp 2400w" sizes="(min-width: 761px) min(51.1vw, 46rem), 100vw" alt="Hands pouring golden oil from a small glass into a palm above a guest’s bare back on a white towel." width="2400" height="1600" class="daychart__img" loading="lazy" decoding="async"></figure>
       <div class="daychart__text">
-        <h3 class="daychart__heading"><time class="daychart__time" datetime="08:00">8 am</time> <span class="daychart__title">The Bath House opens</span></h3>
+        <h3 class="daychart__heading"><time class="daychart__time" datetime="08:00">8&nbsp;am</time> <span class="daychart__title">The Bath House opens</span></h3>
         <p class="daychart__line">The spa opens at eight, and the cooking class goes to market with Chef Orville.</p>
         <a class="daychart__link" href="spa.html">Visit the Bath House</a>
       </div>
     </li>
-    <li class="daychart__hour" id="day-hour-2" data-tone="late" data-minutes="660" data-x="31.7" data-y="14" data-label="11 am">
-      <figure class="daychart__photo"><img src="assets/img/verandah-1024.webp" srcset="assets/img/verandah-800.webp 800w, assets/img/verandah-1024.webp 1024w" sizes="(min-width: 900px) 56vw, 100vw" alt="Wooden verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, a bowl of dried sea moss and fresh ginger, with palms and sea behind." width="1024" height="1024" class="daychart__img" loading="lazy" decoding="async"></figure>
+    <li class="daychart__hour" id="day-hour-2" data-tone="late" data-minutes="660" data-x="31.7" data-y="14" data-label="11&nbsp;am">
+      <figure class="daychart__photo"><img src="assets/img/verandah-1024.webp" srcset="assets/img/verandah-800.webp 800w, assets/img/verandah-1024.webp 1024w" sizes="(min-width: 761px) min(51.1vw, 46rem), 100vw" alt="Wooden verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, a bowl of dried sea moss and fresh ginger, with palms and sea behind." width="1024" height="1024" class="daychart__img" loading="lazy" decoding="async"></figure>
       <div class="daychart__text">
-        <h3 class="daychart__heading"><time class="daychart__time" datetime="11:00">11 am</time> <span class="daychart__title">Check-out, and the class cooks</span></h3>
-        <p class="daychart__line">Check-out is by 11:00 am. The cooking class is at the stove.</p>
+        <h3 class="daychart__heading"><time class="daychart__time" datetime="11:00">11&nbsp;am</time> <span class="daychart__title">Check-out, and the class cooks</span></h3>
+        <p class="daychart__line">Check-out is by 11:00&nbsp;am. The cooking class is at the stove.</p>
         <a class="daychart__link" href="experiences.html">See the cooking class</a>
       </div>
     </li>
-    <li class="daychart__hour" id="day-hour-3" data-tone="noon" data-minutes="780" data-x="41.5" data-y="14" data-label="1 pm">
-      <figure class="daychart__photo"><img src="assets/img/photo-05-1600.webp" srcset="assets/img/photo-05-800.webp 800w, assets/img/photo-05-1600.webp 1600w, assets/img/photo-05-2400.webp 2400w" sizes="(min-width: 900px) 56vw, 100vw" alt="White-sand beach with a palm tree, a white sailboat on the sand, a thatched umbrella and turquoise sea under a blue sky." width="2400" height="1600" class="daychart__img" loading="lazy" decoding="async"></figure>
+    <li class="daychart__hour" id="day-hour-3" data-tone="noon" data-minutes="780" data-x="41.5" data-y="14" data-label="1&nbsp;pm">
+      <figure class="daychart__photo"><img src="assets/img/photo-05-1600.webp" srcset="assets/img/photo-05-800.webp 800w, assets/img/photo-05-1600.webp 1600w, assets/img/photo-05-2400.webp 2400w" sizes="(min-width: 761px) min(51.1vw, 46rem), 100vw" alt="White-sand beach with a palm tree, a white sailboat on the sand, a thatched umbrella and turquoise sea under a blue sky." width="2400" height="1600" class="daychart__img" loading="lazy" decoding="async"></figure>
       <div class="daychart__text">
-        <h3 class="daychart__heading"><time class="daychart__time" datetime="13:00">1 pm</time> <span class="daychart__title">Lunch at Firefly</span></h3>
+        <h3 class="daychart__heading"><time class="daychart__time" datetime="13:00">1&nbsp;pm</time> <span class="daychart__title">Lunch at Firefly</span></h3>
         <p class="daychart__line">The class sits down to eat, and Firefly Beach Kitchen serves lunch on the sand.</p>
         <a class="daychart__link" href="dining.html">See the dining</a>
       </div>
     </li>
-    <li class="daychart__hour" id="day-hour-4" data-tone="afternoon" data-minutes="900" data-x="51.2" data-y="25.1" data-label="3 pm">
-      <figure class="daychart__photo"><img src="assets/img/photo-12-1600.webp" srcset="assets/img/photo-12-800.webp 800w, assets/img/photo-12-1600.webp 1600w, assets/img/photo-12-2400.webp 2400w" sizes="(min-width: 900px) 56vw, 100vw" alt="Warm timber-lined room with a bed and a tall window onto green foliage, with light across the floor." width="2400" height="1600" class="daychart__img" loading="lazy" decoding="async"></figure>
+    <li class="daychart__hour" id="day-hour-4" data-tone="afternoon" data-minutes="900" data-x="51.2" data-y="25.1" data-label="3&nbsp;pm">
+      <figure class="daychart__photo"><img src="assets/img/photo-12-1600.webp" srcset="assets/img/photo-12-800.webp 800w, assets/img/photo-12-1600.webp 1600w, assets/img/photo-12-2400.webp 2400w" sizes="(min-width: 761px) min(51.1vw, 46rem), 100vw" alt="Warm timber-lined room with a bed and a tall window onto green foliage, with light across the floor." width="2400" height="1600" class="daychart__img" loading="lazy" decoding="async"></figure>
       <div class="daychart__text">
-        <h3 class="daychart__heading"><time class="daychart__time" datetime="15:00">3 pm</time> <span class="daychart__title">Check-in</span></h3>
-        <p class="daychart__line">Check-in from 3:00 pm.</p>
+        <h3 class="daychart__heading"><time class="daychart__time" datetime="15:00">3&nbsp;pm</time> <span class="daychart__title">Check-in</span></h3>
+        <p class="daychart__line">Check-in from 3:00&nbsp;pm.</p>
         <a class="daychart__link" href="stay.html">See the suites</a>
       </div>
     </li>
-    <li class="daychart__hour" id="day-hour-5" data-tone="evening" data-minutes="1080" data-x="65.9" data-y="56.5" data-label="6 pm">
-      <figure class="daychart__photo"><img src="assets/img/cascade-plate-1300.webp" srcset="assets/img/cascade-plate-800.webp 800w, assets/img/cascade-plate-1300.webp 1300w" sizes="(min-width: 900px) 56vw, 100vw" alt="Close view of a plated dish of seared fish with herbs and a dark sauce, with a hand at the edge of the frame." width="1300" height="880" class="daychart__img" loading="lazy" decoding="async"></figure>
+    <li class="daychart__hour" id="day-hour-5" data-tone="evening" data-minutes="1080" data-x="65.9" data-y="56.5" data-label="6&nbsp;pm">
+      <figure class="daychart__photo"><img src="assets/img/cascade-plate-1300.webp" srcset="assets/img/cascade-plate-800.webp 800w, assets/img/cascade-plate-1300.webp 1300w" sizes="(min-width: 761px) min(51.1vw, 46rem), 100vw" alt="Close view of a plated dish of seared fish with herbs and a dark sauce, with a hand at the edge of the frame." width="1300" height="880" class="daychart__img" loading="lazy" decoding="async"></figure>
       <div class="daychart__text">
-        <h3 class="daychart__heading"><time class="daychart__time" datetime="18:00">6 pm</time> <span class="daychart__title">The Cascade opens</span></h3>
-        <p class="daychart__line">Seven courses, served from 6:00 pm to 10:30 pm.</p>
+        <h3 class="daychart__heading"><time class="daychart__time" datetime="18:00">6&nbsp;pm</time> <span class="daychart__title">The Cascade opens</span></h3>
+        <p class="daychart__line">Seven courses, served from 6:00&nbsp;pm to 10:30&nbsp;pm.</p>
         <a class="daychart__link" href="dining.html">See The Cascade</a>
       </div>
     </li>
-    <li class="daychart__hour" id="day-hour-6" data-tone="dusk" data-minutes="1200" data-x="75.6" data-y="73.1" data-label="8 pm">
-      <figure class="daychart__photo"><img src="assets/img/photo-08-1600.webp" srcset="assets/img/photo-08-800.webp 800w, assets/img/photo-08-1600.webp 1600w, assets/img/photo-08-2400.webp 2400w" sizes="(min-width: 900px) 56vw, 100vw" alt="A deep-blue wave curling and breaking under a pink-tinged evening sky." width="2400" height="1600" class="daychart__img" loading="lazy" decoding="async"></figure>
+    <li class="daychart__hour" id="day-hour-6" data-tone="dusk" data-minutes="1200" data-x="75.6" data-y="73.1" data-label="8&nbsp;pm">
+      <figure class="daychart__photo"><img src="assets/img/photo-08-1600.webp" srcset="assets/img/photo-08-800.webp 800w, assets/img/photo-08-1600.webp 1600w, assets/img/photo-08-2400.webp 2400w" sizes="(min-width: 761px) min(51.1vw, 46rem), 100vw" alt="A deep-blue wave curling and breaking under a pink-tinged evening sky." width="2400" height="1600" class="daychart__img" loading="lazy" decoding="async"></figure>
       <div class="daychart__text">
-        <h3 class="daychart__heading"><time class="daychart__time" datetime="20:00">8 pm</time> <span class="daychart__title">The Bath House closes</span></h3>
-        <p class="daychart__line">The Bath House closes at 8:00 pm.</p>
+        <h3 class="daychart__heading"><time class="daychart__time" datetime="20:00">8&nbsp;pm</time> <span class="daychart__title">The Bath House closes</span></h3>
+        <p class="daychart__line">The Bath House closes at 8:00&nbsp;pm.</p>
         <a class="daychart__link" href="spa.html">See the treatments</a>
       </div>
     </li>
     <li class="daychart__hour" id="day-hour-7" data-tone="night" data-minutes="1380" data-x="90.2" data-y="89.1" data-label="Night">
-      <figure class="daychart__photo"><img src="assets/img/photo-09-1600.webp" srcset="assets/img/photo-09-800.webp 800w, assets/img/photo-09-1600.webp 1600w, assets/img/photo-09-2400.webp 2400w" sizes="(min-width: 900px) 56vw, 100vw" alt="Timber lodge with a steep shingled roof beside a pool at dusk, with striped lounge chairs along the deck." width="2400" height="1600" class="daychart__img" loading="lazy" decoding="async"></figure>
+      <figure class="daychart__photo"><img src="assets/img/photo-09-1600.webp" srcset="assets/img/photo-09-800.webp 800w, assets/img/photo-09-1600.webp 1600w, assets/img/photo-09-2400.webp 2400w" sizes="(min-width: 761px) min(51.1vw, 46rem), 100vw" alt="Timber lodge with a steep shingled roof beside a pool at dusk, with striped lounge chairs along the deck." width="2400" height="1600" class="daychart__img" loading="lazy" decoding="async"></figure>
       <div class="daychart__text">
         <h3 class="daychart__heading"><span class="daychart__time">Night</span></h3>
         <p class="daychart__line">The front desk is open 24 hours.</p>
@@ -296,13 +298,13 @@
   </section>
   
   <section class="bath" id="bath-house" aria-labelledby="bath-heading">
-    <figure class="bath__photo"><img src="assets/img/treatment-1333.webp" srcset="assets/img/treatment-800.webp 800w, assets/img/treatment-1333.webp 1333w" sizes="(min-width: 60rem) 50vw, 100vw" alt="Massage oil poured onto a guest’s back in a treatment room." width="1332" height="1600" loading="lazy" decoding="async"></figure>
+    <figure class="bath__photo"><img src="assets/img/treatment-1333.webp" srcset="assets/img/treatment-800.webp 800w, assets/img/treatment-1333.webp 1333w" sizes="(min-width: 56rem) min(50.5vw, 45.5rem), 100vw" alt="Massage oil poured onto a guest’s back in a treatment room." width="1332" height="1600" loading="lazy" decoding="async"></figure>
     <div class="bath__text">
       <p class="bath__name">The Bath House</p>
       <h2 id="bath-heading" class="bath__heading">Salt, cedar and the sound of the sea</h2>
       <p class="bath__body">Six treatment rooms behind louvered shutters, an outdoor soaking pool and a team that works with what the island grows — sea moss, blue mountain coffee, cedar and salt. Day guests are welcome by appointment.</p>
       <dl class="facts bath__facts">
-        <div><dt>Open</dt><dd>8:00 am to 8:00 pm</dd></div>
+        <div><dt>Open</dt><dd>8:00&nbsp;am to 8:00&nbsp;pm</dd></div>
         <div><dt>Treatments</dt><dd>Six, from the Sunrise Sound Bath (45 min) to the Salt &amp; Cedar Ritual (90 min)</dd></div>
       </dl>
       <p class="bath__more"><a class="link" href="spa.html">See the treatments</a></p>
@@ -310,14 +312,14 @@
   </section>
   
   <section class="kitchens" id="kitchens" aria-labelledby="kitchens-heading">
-    <figure class="kitchens__photo"><img src="assets/img/verandah-1024.webp" srcset="assets/img/verandah-800.webp 800w, assets/img/verandah-1024.webp 1024w" sizes="(min-width: 56rem) 60vw, 100vw" alt="Glasses of sorrel and sea moss with cut fruit on a verandah table." width="1024" height="1024" loading="lazy" decoding="async"></figure>
+    <figure class="kitchens__photo"><img src="assets/img/verandah-1024.webp" srcset="assets/img/verandah-800.webp 800w, assets/img/verandah-1024.webp 1024w" sizes="(min-width: 56rem) min(50.5vw, 45.5rem), 100vw" alt="Glasses of sorrel and sea moss with cut fruit on a verandah table." width="1024" height="1024" loading="lazy" decoding="async"></figure>
     <div class="kitchens__text">
       <h2 id="kitchens-heading" class="kitchens__heading">Grown on the island</h2>
       <p class="kitchens__body">A plant-forward, alcohol-free kitchen. Fruit picked that morning, ground provisions from Negril&#39;s small farms and fish landed at first light — served where the sea meets the sand.</p>
       <ul class="kitchens__outlets">
         
         <li class="kitchens__outlet"><span class="kitchens__outlet-name">Sorrel &amp; Sea Moss</span> <span class="kitchens__outlet-meal">All day</span></li>
-        <li class="kitchens__outlet"><span class="kitchens__outlet-name">The Cascade</span> <span class="kitchens__outlet-meal">Evening, 6:00 pm to 10:30 pm</span></li>
+        <li class="kitchens__outlet"><span class="kitchens__outlet-name">The Cascade</span> <span class="kitchens__outlet-meal">Evening, 6:00&nbsp;pm to 10:30&nbsp;pm</span></li>
         <li class="kitchens__outlet"><span class="kitchens__outlet-name">Firefly Beach Kitchen</span> <span class="kitchens__outlet-meal">Lunch</span></li>
       </ul>
       <p class="kitchens__more"><a class="link" href="dining.html">See the three kitchens</a></p>
@@ -342,8 +344,8 @@
       <p class="arrive__transfer">We meet guests at Montego Bay (MBJ) and drive you to the Haven in about thirty-five minutes. Ask for a transfer on your reservation request.</p>
       <dl class="facts arrive__facts">
         <div><dt>Address</dt><dd>Norman Manley Boulevard, Negril, Jamaica</dd></div>
-        <div><dt>Check-in</dt><dd>From 3:00 pm</dd></div>
-        <div><dt>Check-out</dt><dd>By 11:00 am</dd></div>
+        <div><dt>Check-in</dt><dd>From 3:00&nbsp;pm</dd></div>
+        <div><dt>Check-out</dt><dd>By 11:00&nbsp;am</dd></div>
         <div><dt>Front desk</dt><dd>Open 24 hours, <a href="tel:+18760000000">+1 (876) 000-0000</a></dd></div>
       </dl>
       <p class="arrive__more"><a class="link" href="contact.html">Contact and directions</a></p>
@@ -368,27 +370,30 @@
           <ul class="site-footer__list">
             <li><a href="offers.html">Holiday offers</a></li>
             <li><a href="stay.html">Rooms and suites</a></li>
+            <li><a href="haven.html">The Haven</a></li>
             <li><a href="faq.html">Guest FAQ</a></li>
           </ul>
         </nav>
-        <nav class="site-footer__group" aria-labelledby="footer-wellness">
-          <h2 class="site-footer__heading" id="footer-wellness">Wellness</h2>
+        <nav class="site-footer__group" aria-labelledby="footer-do">
+          <h2 class="site-footer__heading" id="footer-do">Spa, dining and experiences</h2>
           <ul class="site-footer__list">
             <li><a href="spa.html">The Bath House</a></li>
             <li><a href="dining.html">Dining</a></li>
             <li><a href="experiences.html">Experiences</a></li>
-            <li><a href="contact.html">Contact and directions</a></li>
           </ul>
         </nav>
         <div class="site-footer__group site-footer__find">
           <h2 class="site-footer__heading" id="footer-find">Find us</h2>
+          <ul class="site-footer__list">
+            <li><a href="contact.html">Contact and directions</a></li>
+          </ul>
           <address class="site-footer__address">
             <p>Norman Manley Boulevard, Negril, Jamaica</p>
             <p><a href="tel:+18760000000">+1 (876) 000-0000</a></p>
             <p><a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a></p>
           </address>
           <dl class="site-footer__hours">
-            <div class="site-footer__hours-row"><dt>Front desk</dt><dd>Open 24 hours</dd></div><div class="site-footer__hours-row"><dt>The Bath House (spa)</dt><dd>8:00 am – 8:00 pm</dd></div><div class="site-footer__hours-row"><dt>The Cascade (dinner)</dt><dd>6:00 pm – 10:30 pm</dd></div>
+            <div class="site-footer__hours-row"><dt>Front desk</dt><dd>Open 24 hours</dd></div><div class="site-footer__hours-row"><dt>The Bath House (spa)</dt><dd>8:00&nbsp;am – 8:00&nbsp;pm</dd></div><div class="site-footer__hours-row"><dt>The Cascade (dinner)</dt><dd>6:00&nbsp;pm – 10:30&nbsp;pm</dd></div>
           </dl>
         </div>
         <div class="site-footer__legal">

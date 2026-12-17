@@ -12,6 +12,19 @@
 @font-face { font-family: "Spectral"; src: url("../fonts/Spectral-400i.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 @font-face { font-family: "Hanken Grotesk"; src: url("../fonts/HankenGrotesk-var.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 
+/* Metric-matched fallbacks: the local face is scaled to the web font's advance widths and line box, so the text that
+   paints before the woff2 arrives wraps to the same lines and the swap does not move the page (it moved the stay
+   page's compare table about 55px at 768, and the my-stays empty state at 360). Values measured in Chromium
+   against the files above: size-adjust = web-font width / fallback width over a sample paragraph; the overrides are
+   the web font's ascent and descent divided by size-adjust; Spectral and Hanken have no line gap. */
+@font-face { font-family: "Spectral Fallback"; src: local("Georgia"); font-weight: 100 349; font-style: normal; size-adjust: 97.55%; ascent-override: 108.67%; descent-override: 47.16%; line-gap-override: 0%; }
+@font-face { font-family: "Spectral Fallback"; src: local("Georgia"); font-weight: 350 900; font-style: normal; size-adjust: 99.3%; ascent-override: 106.75%; descent-override: 46.33%; line-gap-override: 0%; }
+@font-face { font-family: "Spectral Fallback"; src: local("Georgia Italic"), local("Georgia-Italic"); font-weight: 100 349; font-style: italic; size-adjust: 88.81%; ascent-override: 119.35%; descent-override: 51.79%; line-gap-override: 0%; }
+@font-face { font-family: "Spectral Fallback"; src: local("Georgia Italic"), local("Georgia-Italic"); font-weight: 350 900; font-style: italic; size-adjust: 90.31%; ascent-override: 117.37%; descent-override: 50.94%; line-gap-override: 0%; }
+@font-face { font-family: "Hanken Grotesk Fallback"; src: local("Arial"), local("ArialMT"), local("Arimo"), local("Liberation Sans"); font-weight: 100 449; font-style: normal; size-adjust: 99.93%; ascent-override: 100.07%; descent-override: 30.02%; line-gap-override: 0%; }
+@font-face { font-family: "Hanken Grotesk Fallback"; src: local("Arial"), local("ArialMT"), local("Arimo"), local("Liberation Sans"); font-weight: 450 549; font-style: normal; size-adjust: 100.41%; ascent-override: 99.59%; descent-override: 29.88%; line-gap-override: 0%; }
+@font-face { font-family: "Hanken Grotesk Fallback"; src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"); font-weight: 550 900; font-style: normal; size-adjust: 94.68%; ascent-override: 105.62%; descent-override: 31.69%; line-gap-override: 0%; }
+
 @layer tokens {
   :root {
     /* ---- tier 1: the chart's inks ---- */
@@ -75,8 +88,8 @@
     --focus: var(--magenta);
 
     /* ---- type ---- */
-    --serif: "Spectral", Georgia, "Times New Roman", serif;
-    --sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --serif: "Spectral", "Spectral Fallback", Georgia, "Times New Roman", serif;
+    --sans: "Hanken Grotesk", "Hanken Grotesk Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
     --step--2: 0.875rem;   /* the floor: no text on the site is smaller than 14px */
     --step--1: 0.9375rem;
     --step-0: 1.0625rem;
@@ -185,9 +198,12 @@
   @media (prefers-reduced-motion: no-preference) {
     html:focus-within { scroll-behavior: smooth; }
   }
-  /* Menu open: the page stays put underneath. The gutter keeps the scrollbar's width so nothing moves sideways, and
-     overflow-anchor stops the browser moving the page while the header shrinks (chrome.js restores scrollY itself). */
-  html[data-scroll-locked] { overflow: hidden; scrollbar-gutter: stable; overflow-anchor: none; }
+  /* Menu open: the page stays put underneath, and overflow-anchor stops the browser moving it (chrome.js restores
+     scrollY itself). data-scroll-locked="gutter" only when a classic scrollbar was taking room: the gutter then keeps its
+     width so nothing moves sideways. With overlay or hidden scrollbars (phones) a stable gutter would add room that was
+     not there and push the header row, the Menu button with it, sideways by the scrollbar's width. */
+  html[data-scroll-locked] { overflow: hidden; overflow-anchor: none; }
+  html[data-scroll-locked="gutter"] { scrollbar-gutter: stable; }
 
   body {
     margin: 0;
@@ -237,7 +253,10 @@
   /* ---- media ---- */
   :where(img, svg, video) { display: block; max-inline-size: 100%; block-size: auto; }
   :where(figure) { margin: 0; }
-  :where(figure, [class$="__media"]) > img {
+  /* a photo with a second crop (img() art) sits in <picture>; the picture adds no box, so the img lays out as if it were the figure's child */
+  :where(figure, [class$="__media"]) > picture { display: contents; }
+  :where(figure, [class$="__media"]) > img,
+  :where(figure, [class$="__media"]) > :where(picture) > img {
     inline-size: 100%;
     background: var(--shoal);
   }
@@ -251,7 +270,7 @@
     text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
     transition: text-decoration-color var(--quick) ease, color var(--quick) ease;
   }
-  :where(a):hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  :where(a):hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
   /* phone numbers wrap at spaces (and anywhere, if the column is narrower than one number) instead of running off a zoomed phone */
   :where(a[href^="tel:"]) { overflow-wrap: anywhere; }
   /* an email address has no spaces; let it break only when it would otherwise run off a narrow or zoomed screen */
@@ -288,7 +307,7 @@
 
   /* section heading rhythm: heading, then a short intro, then content */
   :where(.site-main section, .site-main article, .site-main header) > :where(h2) + :where(p) { margin-block-start: var(--s4); }
-  :where(.site-main section) > :where(h2) { max-inline-size: 22ch; }
+  :where(.site-main section) > :where(h2) { max-inline-size: 11em; /* 22ch of Spectral 300, in em so the measure does not change when the font swaps in */ }
   :where(.site-main section) > :where(h2, p) + :where(table, ul, ol, dl, div, figure, form, nav) { margin-block-start: var(--s6); }
   :where(.site-main section) > :where(table, ul, ol, dl, div, figure, form) + :where(p) { margin-block-start: var(--s5); }
   :where(.site-main section) > :where(p) + :where(p) { margin-block-start: var(--s3); }
@@ -350,12 +369,13 @@
     text-decoration-thickness: 1px;
     text-underline-offset: 0.22em;
   }
-  .button--text:hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  .button--text:hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
   .button:focus-visible { outline-offset: 3px; border-radius: var(--radius-pill); }
   .button[aria-disabled="true"], :where(.button, dialog form button):disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
-  /* groups of actions */
-  :where([class$="__actions"], [class$="__action"], [class$="__cta"]) {
+  /* groups of actions. Never on a table cell: a flex td drops out of the row's table layout, its box ends short
+     of the other cells and the row rule steps at the button column (the index stays table at tablet widths). */
+  :where([class$="__actions"], [class$="__action"], [class$="__cta"]):where(:not(td, th)) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -393,7 +413,7 @@
   :where(.site-main) > .page-head:last-child { margin-block-end: 0; }
   .page-head__title, .page-head > h1, .page-head :where(h1) {
     font-size: clamp(2.5rem, 1.6rem + 3.6vw, 4.75rem);
-    max-inline-size: 17ch;
+    max-inline-size: 8.5em; /* 17ch of Spectral 300, in em: ch would be read from the fallback until the font lands, and the title rewrapped on swap */
   }
   .page-head__lede {
     margin-block-start: var(--s5);
@@ -422,7 +442,7 @@
     :is(.page-head, .page-head > .page-head__text:only-child) > :where(h1) + * { margin-block-start: 0; }
     /* holds the empty top cell of the right column, so the reading column stacks from row 2 down and sits at the bottom */
     .page-head:not(:has(> .page-head__aside, > figure, > [class$="__media"]))::before { content: ""; grid-column: 2; grid-row: 1; }
-    :is(.page-head, .page-head > .page-head__text:only-child) > :where(h1) { grid-column: 1; grid-row: 1 / -1; max-inline-size: 14ch; }
+    :is(.page-head, .page-head > .page-head__text:only-child) > :where(h1) { grid-column: 1; grid-row: 1 / -1; max-inline-size: 7em; /* 14ch of Spectral 300 */ }
     /* the hour label is positioned against the whole band, not a grid cell */
     :is(.page-head, .page-head > .page-head__text:only-child) > .page-head__hour.page-head__hour { grid-column: auto; grid-row: auto; }
 
@@ -479,7 +499,7 @@
     margin-block-end: var(--s6);
     border-block-end: var(--hair) solid var(--rule-strong);
   }
-  :where(.reserve__intro, .my-stays__head) :where(h1) { font-size: var(--step-4); max-inline-size: 17ch; }
+  :where(.reserve__intro, .my-stays__head) :where(h1) { font-size: var(--step-4); max-inline-size: 8.5em; /* 17ch of Spectral 300 */ }
   :where(.reserve__intro, .my-stays__head) > p:nth-of-type(1) { margin-block-start: var(--s4); font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 34em; }
   :where(.reserve__intro, .my-stays__head) > p + p { margin-block-start: var(--s3); font-size: var(--step--1); }
   @media (width >= 60rem) {
@@ -517,7 +537,8 @@
     position: relative;
     margin: 0;
   }
-  :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) > img {
+  :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) > img,
+  :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) > :where(picture) > img {
     block-size: 100%;
     inline-size: 100%;
     object-fit: cover;
@@ -558,7 +579,7 @@
   }
   :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div :where(h1) {
     font-size: clamp(2.5rem, 1.6rem + 3.2vw, 4.25rem);
-    max-inline-size: 15ch;
+    max-inline-size: 7.5em; /* 15ch of Spectral 300 */
   }
   :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div > * + * { margin-block-start: var(--s4); }
   :where(.site-main) > :first-child:not(:has(> .page-head__aside)):has(> :is(figure:not(.quote), [class$="__media"])) > div > :where(p:not([class$="actions"], [class$="action"])):first-child {
@@ -735,7 +756,7 @@
     letter-spacing: -0.01em;
   }
   .compare tbody th a { text-decoration-color: var(--rule); }
-  .compare tbody th a:hover { text-decoration-color: var(--accent); }
+  .compare tbody th a:hover { text-decoration-color: var(--fg); }
   /* rates: right-aligned, set in the serif, so the eye reads them as a rate card */
   .compare :is(td[class$="__price"], td[data-label="Per night"], td[data-label="Rate"], td[data-label="Price"], td[data-label="From"]) {
     text-align: end;
@@ -851,9 +872,22 @@
     justify-items: center;
     gap: var(--s4);
     text-align: center;
-    /* the contours stay in the bottom padding, never behind the text (DESIGN 5) */
-    background: var(--art-contours) center bottom / 100% calc(var(--section-y) + 2.5rem) no-repeat;
+    position: relative;
+    isolation: isolate;
     border-block-start: var(--hair) solid var(--rule);
+  }
+  /* the contours stay in the bottom padding, never behind the text (DESIGN 5). The art is cropped to that strip,
+     so its top edge fades out: no contour ends in a hard cut and no crest shows as a stray dash under the links. */
+  .closing::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    block-size: calc(var(--section-y) + 2.5rem);
+    z-index: -1;
+    pointer-events: none;
+    background: var(--art-contours) center bottom / cover no-repeat;
+    mask-image: linear-gradient(to top, #000 35%, transparent 95%);
   }
   .closing > :where(h2) { max-inline-size: 20ch; font-size: var(--step-4); }
   .closing > * + * { margin-block-start: 0; }
@@ -932,7 +966,7 @@
     background: linear-gradient(var(--accent), var(--accent)) center / 100% 1.5px no-repeat;
     transform: rotate(180deg);
   }
-  :where(.site-main) summary:hover { color: var(--fg); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
+  :where(.site-main) summary:hover { color: var(--fg); text-decoration: underline; text-decoration-color: var(--fg); text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
   :where(.site-main) summary:focus-visible { outline-offset: 2px; }
   :where(.site-main) details > :not(summary) { padding-block-end: var(--s5); max-inline-size: var(--measure); }
   :where(.site-main) details > :not(summary) > * + * { margin-block-start: var(--s3); }
@@ -956,19 +990,30 @@
     padding: 0.625rem 0.875rem;
     border: var(--hair) solid var(--field-border);
     border-radius: var(--radius-field);
-    background: var(--field-bg);
+    background-color: var(--field-bg);
     color: var(--fg);
     font: 400 var(--step-0) / 1.4 var(--sans);
     transition: border-color var(--quick) ease, box-shadow var(--quick) ease;
   }
   :is(textarea.field__input, .field > textarea), .field__input--area { min-block-size: 9rem; }
-  :is(select.field__input, .field > select) {
+  /* selects carry an ink chevron so they never read as a text box. It is two hairline diagonals in var(--fg), so
+     it follows the night tone, sized in rem so it grows with 200% text. The field rule above and the :disabled rule
+     below set only background-color: a background shorthand there out-ranked this rule and wiped the chevron.
+     :not([multiple]) lifts this rule to the field rule's weight, so its end padding (room for the chevron) wins too.
+     In forced colors the gradients go and the system arrow comes back. */
+  :is(select.field__input, .field > select):not([multiple]) {
+    --chevron: 0.4375rem;
     appearance: none;
-    padding-inline-end: 2.75rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23003F5C' stroke-width='1.5'/%3E%3C/svg%3E");
+    padding-inline-end: calc(2rem + var(--chevron) * 2);
+    background-image:
+      linear-gradient(to bottom left, transparent calc(50% - 0.06rem), var(--fg) calc(50% - 0.06rem) calc(50% + 0.06rem), transparent calc(50% + 0.06rem)),
+      linear-gradient(to bottom right, transparent calc(50% - 0.06rem), var(--fg) calc(50% - 0.06rem) calc(50% + 0.06rem), transparent calc(50% + 0.06rem));
     background-repeat: no-repeat;
-    background-position: right 1rem center;
-    background-size: 0.75rem;
+    background-size: var(--chevron) var(--chevron);
+    background-position: right calc(1rem + var(--chevron)) center, right 1rem center;
+  }
+  @media (forced-colors: active) {
+    :is(select.field__input, .field > select):not([multiple]) { appearance: auto; background-image: none; padding-inline-end: 0.875rem; }
   }
   :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):hover:not(:disabled) { border-color: var(--fg); }
   :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):focus-visible {
@@ -982,7 +1027,7 @@
   }
   :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):disabled, :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea))[readonly] {
     border-style: dashed;
-    background: var(--tint);
+    background-color: var(--tint);
     color: var(--fg-2);
     cursor: not-allowed;
   }
@@ -1127,8 +1172,12 @@
     clip-path: inset(50%) !important;
     white-space: nowrap !important;
   }
+  /* fixed, not absolute: an absolute link sat at the top of the document, so a guest who had scrolled and then pressed
+     Tab got focus on a link above the viewport. Fixed, it shows in the viewport at any scroll, over the fixed header
+     (z-index 100 is above the header, menu, Reserve bar and Wren). The target, main, lands under the header through
+     the scroll padding in 10-base.css. No transition: it answers a key press. */
   .skip-link {
-    position: absolute;
+    position: fixed;
     inset-inline-start: var(--s4);
     inset-block-start: var(--s3);
     z-index: 100;
@@ -1165,7 +1214,9 @@
   /* JS off (data-js absent, including after the load fallback in layout.mjs): the header is static and in the flow.
      At 200% text the no-JS header is taller than a phone screen, and a fixed one would cover the whole page. */
   html:not([data-js]) .site-header { position: static; }
-  html[data-js] body { padding-block-start: var(--header-bottom, var(--header-h)); }
+  /* Until chrome.js measures --header-bottom, the fallback is the row plus its hairline, the header's height at 100% text,
+     so the page does not move by the border's 1px when the measurement lands. */
+  html[data-js] body { padding-block-start: var(--header-bottom, calc(var(--header-h) + var(--hair))); }
   .site-header[data-scrolled="true"] { border-block-end-color: var(--rule); }
   .site-header__inner {
     display: flex;
@@ -1185,30 +1236,25 @@
     white-space: nowrap;
   }
   .site-header__mark { inline-size: 1.125rem; block-size: 1.5rem; flex: none; }
-  /* Large text on a phone (150-200%): the room left beside Menu and Ask Wren is too small for the name, which
-     ran under both. The mark stays; the link keeps the name as its aria-label (src/layout.mjs). The threshold is
-     in rem, so it follows the text size: a 360px phone leaves 20rem at 100% text and about 12.5rem at 150%
-     (its 40px-per-side gutter is fixed in px at 100%), so 17rem hides the name before the row runs out of room.
-     The name also ellipsizes (see the 40rem block) as a fallback, so the row cannot overlap at any width. */
-  .site-header__inner { container: site-header / inline-size; }
-  /* Ask Wren keeps its label while the header row has room for it. 19rem (304px at 100% text) is the row width
-     below which brand, Menu and the label would collide; at 200% text the row is far narrower, so the label
-     collapses to the dot. The label stays in the DOM and the button keeps "Ask Wren" as its name. */
-  @container site-header (width < 19rem) {
-    .wren__launcher { inline-size: 2.75rem; padding: 0; }
-    .wren__launcher-label {
-      position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-    }
+  /* Which layout the row uses is decided by chrome.js (initFit), by measuring the row (no breakpoint, so it follows the
+     text size). It sets data-nav-collapsed on <html> when the links do not fit inline (they move into the Menu panel),
+     and then, in that order of preference, data-nav-tight (Menu is its icon), data-nav-dot (Ask Wren is its dot) and
+     data-nav-compact (the wordmark hides; the mark keeps the name as the link's aria-label). Each hidden label stays
+     in the DOM, so every control keeps its name. There are no width thresholds here: they would only guess. */
+  html[data-nav-compact] .site-header__name { display: none; }
+  html[data-nav-dot] .wren__launcher { inline-size: 2.75rem; padding: 0; }
+  html[data-nav-dot] .wren__launcher-label {
+    position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
-  @container site-header (width < 17rem) {
-    .site-header__brand { flex: none; }
-    .site-header__name { display: none; }
+  html[data-nav-tight] .site-nav__toggle { inline-size: 2.75rem; justify-content: center; padding: 0; }
+  html[data-nav-tight] .site-nav__toggle-label {
+    position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   .site-header__name {
     font: 400 1.5rem / 1 var(--serif);
     letter-spacing: -0.005em;
   }
-  .site-header__brand:hover .site-header__name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; text-decoration-color: var(--accent); }
+  .site-header__brand:hover .site-header__name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; text-decoration-color: var(--fg); }
   .site-header__reserve { min-block-size: 2.75rem; padding-inline: 1.25rem; white-space: nowrap; }
   .site-header__reserve-long { display: none; }
   @media (width >= 80rem) {
@@ -1219,6 +1265,11 @@
   /* nav: a plain list on wide screens and whenever JS is off */
   .site-nav { display: flex; align-items: center; }
   .site-nav__toggle { display: none; }
+  /* JS on: the row stays on one line. Every child keeps its natural width so chrome.js can measure whether the row
+     fits; a child that does not fit is never wrapped onto a second row (that made the header 73px to 329px tall). */
+  html[data-js] .site-header__inner { flex-wrap: nowrap; }
+  html[data-js] .site-header__inner > * { flex: none; }
+  html[data-js] .site-nav__list { flex-wrap: nowrap; }
   .site-nav__list {
     list-style: none;
     margin: 0;
@@ -1234,7 +1285,7 @@
     font-size: var(--step--1);
     font-weight: 500;
     text-decoration: none;
-    background: linear-gradient(var(--accent), var(--accent)) left bottom 0.4rem / 0 1.5px no-repeat;
+    background: linear-gradient(currentColor, currentColor) left bottom 0.4rem / 0 1.5px no-repeat;
     transition: background-size 200ms var(--ease-out);
   }
   .site-nav__link:hover { background-size: 100% 1.5px; }
@@ -1243,98 +1294,93 @@
   }
 
   /* JS on and narrow: the list becomes a full-screen chart panel behind a Menu button */
-  @media (width <= 64rem) {
-    html[data-js] .site-nav__toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--s2);
-      min-block-size: 2.75rem;
-      padding: 0 var(--s3);
-      border: var(--hair) solid var(--rule-strong);
-      border-radius: var(--radius-pill);
-      background: transparent;
-      font: 600 var(--step--1) / 1 var(--sans);
-    }
-    html[data-js] .site-nav__toggle::before {
-      content: "";
-      inline-size: 1rem;
-      block-size: 0.625rem;
-      background:
-        linear-gradient(currentColor, currentColor) top / 100% 1.5px no-repeat,
-        linear-gradient(currentColor, currentColor) bottom / 100% 1.5px no-repeat;
-      transition: rotate 200ms var(--ease-out);
-    }
-    html[data-js] .site-nav__toggle[aria-expanded="true"]::before {
-      background: linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat;
-    }
-    /* the panel is hidden unless it is explicitly open. If chrome.js never confirms the menu, the layout.mjs fallback
-       removes data-js and the plain nav comes back; until then a hidden panel never covers the page. */
-    html[data-js] .site-nav__list { display: none; }
-    /* Hangs from the header's real bottom edge (--header-bottom, set by chrome.js from a ResizeObserver; the static
-       --header-h is only the fallback) and runs to the bottom of the viewport. It is fixed, not absolute: the header
-       row is a container (see .site-header__inner), which would make it the containing block; the open-menu rule
-       below drops that containment while the menu is open. */
-    html[data-js] .site-nav__list[data-state="open"] {
-      display: flex;
-      position: fixed;
-      inset-block-start: var(--header-bottom, var(--header-h));
-      inset-inline: 0;
-      /* explicit: with auto height the flex box did not fill the space under the header, so the height is set from
-         the viewport and the header bottom */
-      box-sizing: border-box;
-      block-size: calc(100vh - var(--header-bottom, var(--header-h)));
-      block-size: calc(100dvh - var(--header-bottom, var(--header-h)));
-      z-index: var(--z-menu);
-      flex-direction: column;
-      flex-wrap: nowrap;
-      gap: 0;
-      /* the bottom air is a spacer, not padding: with border-box the padding sum cannot exceed the panel height, and
-         at large text --s9 alone (192px) did */
-      padding: var(--s5) var(--gutter) var(--s4);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      background: var(--paper) var(--art-contours) center bottom / 100% auto no-repeat;
-      border-block-start: var(--hair) solid var(--rule);
-    }
-    html[data-js] .site-nav__list[data-state="open"]::after { content: ""; flex: none; block-size: var(--s5); }
-    /* Menu open: the header is only its Menu button. A wordmark and a Reserve button beside it wrap the row at large
-       text (the header was 208px tall at 200% on a 256px screen, leaving the panel 48px), so they leave the header
-       while the menu is open; Reserve comes back as the last item of the panel. The Menu button sits at the end of
-       the row, where it is on the closed header. */
-    html[data-menu-open] .site-header__inner { min-block-size: 0; container-type: normal; }
-    html[data-menu-open] .site-header__brand,
-    html[data-menu-open] .site-header__reserve { display: none; }
-    html[data-menu-open] .site-nav { margin-inline-start: auto; }
-    html[data-js][data-menu-open] .site-nav__item--reserve { display: block; margin-block-start: var(--s6); border-block-end: 0; }
-    html[data-js][data-menu-open] .site-nav__item--reserve .button { inline-size: 100%; }
-    html[data-js] .site-nav__item { border-block-end: var(--hair) solid var(--rule); }
-    html[data-js] .site-nav__link {
-      display: block;
-      padding-block: var(--s3);
-      font: 300 clamp(1.75rem, 1.4rem + 2vw, 2.25rem) / 1.2 var(--serif);
-      background: none;
-    }
-    /* a short screen (under 20rem tall, as the media query counts rem) with large text: a two-line item plus its
-       padding must still fit in the panel under the header, so the padding tightens */
-    @media (max-height: 20rem) {
-      html[data-js] .site-nav__link { padding-block: var(--s2); }
-    }
-    /* the current page is ink with a small ink dot: magenta is reserved for the action, focus and the hour dot */
-    html[data-js] .site-nav__link[aria-current="page"] { color: var(--fg); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
-    html[data-js] .site-nav__link[aria-current="page"]::after {
-      content: "";
-      display: inline-block;
-      inline-size: 0.5rem;
-      block-size: 0.5rem;
-      margin-inline-start: 0.75rem;
-      vertical-align: middle;
-      border-radius: 50%;
-      background: var(--fg);
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      html[data-js] .site-nav__list[data-state="open"] { animation: ah-menu-in 180ms var(--ease-out); }
-      @keyframes ah-menu-in { from { opacity: 0; } }
-    }
+  html[data-js][data-nav-collapsed] .site-nav__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    min-block-size: 2.75rem;
+    padding: 0 var(--s3);
+    border: var(--hair) solid var(--rule-strong);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    font: 600 var(--step--1) / 1 var(--sans);
+  }
+  html[data-js][data-nav-collapsed] .site-nav__toggle::before {
+    content: "";
+    inline-size: 1rem;
+    block-size: 0.625rem;
+    background:
+      linear-gradient(currentColor, currentColor) top / 100% 1.5px no-repeat,
+      linear-gradient(currentColor, currentColor) bottom / 100% 1.5px no-repeat;
+    transition: rotate 200ms var(--ease-out);
+  }
+  html[data-js][data-nav-collapsed] .site-nav__toggle[aria-expanded="true"]::before {
+    background: linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat;
+  }
+  /* the panel is hidden unless it is explicitly open. If chrome.js never confirms the menu, the layout.mjs fallback
+     removes data-js and the plain nav comes back; until then a hidden panel never covers the page. */
+  html[data-js][data-nav-collapsed] .site-nav__list { display: none; }
+  /* Hangs from the header's real bottom edge (--header-bottom, set by chrome.js from a ResizeObserver; the static
+     --header-h is only the fallback) and runs to the bottom of the viewport. */
+  html[data-js][data-nav-collapsed] .site-nav__list[data-state="open"] {
+    display: flex;
+    position: fixed;
+    inset-block-start: var(--header-bottom, var(--header-h));
+    inset-inline: 0;
+    /* explicit: with auto height the flex box did not fill the space under the header, so the height is set from
+       the viewport and the header bottom */
+    box-sizing: border-box;
+    block-size: calc(100vh - var(--header-bottom, var(--header-h)));
+    block-size: calc(100dvh - var(--header-bottom, var(--header-h)));
+    z-index: var(--z-menu);
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0;
+    /* the bottom air is a spacer, not padding: with border-box the padding sum cannot exceed the panel height, and
+       at large text --s9 alone (192px) did */
+    padding: var(--s5) var(--gutter) var(--s4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--paper) var(--art-contours) center bottom / 100% auto no-repeat;
+    border-block-start: var(--hair) solid var(--rule);
+  }
+  html[data-js][data-nav-collapsed] .site-nav__list[data-state="open"]::after { content: ""; flex: none; block-size: var(--s5); }
+  /* Menu open: the header does not move. The wordmark stays and the Menu button stays exactly where it was pressed
+     (it jumped to the corner and the brand vanished). Reserve and Ask Wren step out with visibility, which keeps their
+     boxes, so nothing in the row shifts and the header keeps its height; Reserve is the panel's last item instead, and
+     Wren waits until the menu closes. visibility:hidden also takes them out of the tab order. The row is already one
+     line at every width and text size (initFit), so the open header needs nothing of its own. */
+  html[data-menu-open] .site-header__reserve,
+  html[data-menu-open] .wren__launcher { visibility: hidden; }
+  html[data-js][data-nav-collapsed][data-menu-open] .site-nav__item--reserve { display: block; margin-block-start: var(--s6); border-block-end: 0; }
+  html[data-js][data-nav-collapsed][data-menu-open] .site-nav__item--reserve .button { inline-size: 100%; }
+  html[data-js][data-nav-collapsed] .site-nav__item { border-block-end: var(--hair) solid var(--rule); }
+  html[data-js][data-nav-collapsed] .site-nav__link {
+    display: block;
+    padding-block: var(--s3);
+    font: 300 clamp(1.75rem, 1.4rem + 2vw, 2.25rem) / 1.2 var(--serif);
+    background: none;
+  }
+  /* a short screen (under 20rem tall, as the media query counts rem) with large text: a two-line item plus its
+     padding must still fit in the panel under the header, so the padding tightens */
+  @media (max-height: 20rem) {
+    html[data-js][data-nav-collapsed] .site-nav__link { padding-block: var(--s2); }
+  }
+  /* the current page is ink with a small ink dot: magenta is reserved for the action, focus and the hour dot */
+  html[data-js][data-nav-collapsed] .site-nav__link[aria-current="page"] { color: var(--fg); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
+  html[data-js][data-nav-collapsed] .site-nav__link[aria-current="page"]::after {
+    content: "";
+    display: inline-block;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    margin-inline-start: 0.75rem;
+    vertical-align: middle;
+    border-radius: 50%;
+    background: var(--fg);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-js][data-nav-collapsed] .site-nav__list[data-state="open"] { animation: ah-menu-in 180ms var(--ease-out); }
+    @keyframes ah-menu-in { from { opacity: 0; } }
   }
   /* JS off on a phone: the nav wraps under the brand as a plain line of links */
   @media (width <= 64rem) {
@@ -1342,7 +1388,7 @@
     html:not([data-js]) .site-nav { order: 3; flex-basis: 100%; }
   }
   @media (width < 40rem) {
-    /* a name that still does not fit (between the container thresholds) ellipsizes instead of running under Menu */
+    /* a name that still does not fit (initFit measures with the fonts it has) ellipsizes instead of running under Menu */
     /* The clip box is taller than the glyphs' em box (line-height 1 leaves the ascent and descent 5-6px outside the line),
        so the padding keeps that area inside the box; the negative margin cancels it, so the header does not move. */
     .site-header__name { font-size: 1.3125rem; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; padding-block: 0.3em; margin-block: -0.3em; }
@@ -1354,13 +1400,6 @@
     html[data-js] .site-header__inner { flex-wrap: nowrap; }
     html[data-js] .site-header__reserve { display: none; }
   }
-  /* very narrow: the Menu button keeps its name for assistive tech but shows only its icon */
-  @media (width < 26rem) {
-    html[data-js] .site-nav__toggle { inline-size: 2.75rem; justify-content: center; padding: 0; }
-    html[data-js] .site-nav__toggle-label {
-      position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-    }
-  }
 
   /* ================================================================ phone menu: the Reserve action.
      Shown only on phones with JS, where the header's Reserve button and the bar are both out of the way
@@ -1370,6 +1409,11 @@
     html[data-js] .site-nav__item--reserve { display: block; margin-block-start: var(--s6); border-block-end: 0; }
     html[data-js] .site-nav__item--reserve .button { inline-size: 100%; }
   }
+  /* Menu-only links (My stays, src/layout.mjs MENU_ONLY): in the open menu panel, never in the wide header row,
+     which has no room for them; there they are in the footer. Keyed to the open panel, not a width, so it follows
+     whatever decides that the menu is collapsed. */
+  .site-nav__item--menu-only { display: none; }
+  .site-nav__list[data-state="open"] > .site-nav__item--menu-only { display: block; }
 
   /* ================================================================ phone Reserve bar */
   .reserve-bar { display: none; }
@@ -1467,10 +1511,11 @@
     padding-block: 0.3rem;
     text-decoration-color: transparent;
   }
-  .site-footer a:hover { text-decoration-color: var(--accent); }
+  .site-footer a:hover { text-decoration-color: var(--fg); }
   .site-footer a[aria-current="page"] { text-decoration-color: var(--accent); }
   .site-footer__address p { max-inline-size: none; }
   .site-footer__address p + p { margin-block-start: var(--s1); }
+  .site-footer__find .site-footer__list + .site-footer__address { margin-block-start: var(--s2); }
   .site-footer__address a { display: inline-block; padding-block: 0.15rem; }
   /* a long address breaks at 200% text instead of pushing the page sideways */
   .site-footer__address a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
@@ -1484,6 +1529,13 @@
   }
   .site-footer__hours dt { color: var(--fg-2); }
   .site-footer__hours dd { margin: 0; font-variant-numeric: lining-nums tabular-nums; }
+  /* A time keeps its am/pm (no-break space, keepTimes in helpers.mjs), so "6:00 pm – 10:30 pm" no longer breaks into
+     four short lines. When the list is narrow for its text (an em query: 200% text at tablet widths), each place
+     takes a line and its hours go under it, instead of the hours running past the screen. */
+  .site-footer__hours { container-type: inline-size; }
+  @container (width < 14em) {
+    .site-footer__hours-row { grid-template-columns: minmax(0, 1fr); row-gap: var(--s1); }
+  }
   .site-footer__legal {
     grid-column: 1 / -1;
     display: flex;
@@ -1530,10 +1582,11 @@
     border: 1.5px solid currentColor;
   }
   .wren__launcher:hover { background: var(--shoal-2); }
-  /* while the menu is open the launcher leaves the layout: visibility:hidden kept its box, so it still took header
-     room (the Menu button overlapped the wordmark at 360 with a scrollbar gutter) and it stayed in the tab order. */
-  html[data-menu-open] .wren__launcher { display: none; }
   .wren__launcher[aria-expanded="true"] { background: var(--sea-blue); color: var(--paper); }
+  /* The panel never grows past its cap. Its parts are a column: the head, the form and the note keep their size, the
+     log keeps at least 4rem (the greeting and the latest answer are always reachable), and the suggested questions
+     shrink and scroll. If the parts still do not fit a short screen, the panel scrolls as a whole, so the input and
+     the Ask button stay reachable inside it (focusing the input scrolls it into view). Nothing spills past the cap. */
   .wren {
     --bg: var(--paper);
     position: fixed;
@@ -1543,6 +1596,8 @@
     max-block-size: calc(100dvh - var(--header-bottom, var(--header-h)) - var(--reserve-bar-h, 0px) - var(--s5));
     margin: 0;
     padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     flex-direction: column;
     border: var(--hair) solid var(--sea-blue);
     background: var(--paper);
@@ -1551,6 +1606,7 @@
     font-size: var(--step--1);
   }
   .wren[open] { display: flex; }
+  .wren > * { flex: none; }
   @media (prefers-reduced-motion: no-preference) {
     .wren[open] { animation: ah-wren-in 150ms ease-out; }
     @keyframes ah-wren-in { from { opacity: 0; } }
@@ -1565,7 +1621,7 @@
   }
   .wren__title { font: 400 var(--step-2) / 1.1 var(--serif); }
   .wren__close {
-    min-block-size: 2.25rem;
+    min-block-size: 2.75rem;
     padding: 0 var(--s3);
     border: var(--hair) solid var(--rule-strong);
     border-radius: var(--radius-pill);
@@ -1577,7 +1633,7 @@
   .wren__sub { grid-column: 1 / -1; color: var(--fg-2); }
   .wren__log {
     flex: 1 1 auto;
-    min-block-size: 0;
+    min-block-size: 4rem;
     overflow: auto;
     overscroll-behavior: contain;
     padding: var(--s2) var(--s5);
@@ -1595,7 +1651,14 @@
   .wren__links li { margin: 0; }
   .wren__link { display: inline-block; padding-block: 0.3rem; font-weight: 500; text-decoration-color: var(--accent); }
   .wren__also, .wren__suggest-title { font-weight: 600; font-size: var(--step--2); color: var(--fg-2); }
-  .wren__suggest { padding: var(--s2) var(--s5) var(--s3); border-block-start: var(--hair) solid var(--rule); }
+  .wren__suggest {
+    flex: 0 1 auto;
+    min-block-size: 2.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--s2) var(--s5) var(--s3);
+    border-block-start: var(--hair) solid var(--rule);
+  }
   .wren__chips { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); margin-block-start: var(--s2); }
   .wren__chip-item { margin: 0; }
   .wren__chip {
@@ -1653,22 +1716,35 @@
   }
 }
 
-/* ================================================================ print: one request on paper,
-   black on white, the reference large at the top (My stays prints one record at a time). */
+/* ================================================================ print: black on white, no chrome.
+   The record layout for My stays lives with the page (50-my-stays.css, its own @media print). */
 @media print {
   @layer chrome {
     :root { --bg: #fff; --fg: #000; --fg-2: #222; --rule: #999; --rule-strong: #000; --accent: #000; }
+    /* night-toned bands print on paper too: printers drop the dark ground, which would leave pale ink on white */
+    [data-tone="night"] { --bg: #fff; --fg: #000; --fg-2: #222; --rule: #999; --rule-strong: #000; --accent: #000; --ink: #000; --paper: #fff; color-scheme: light; background: none !important; color: #000 !important; }
     html, body { background: #fff !important; color: #000 !important; padding: 0 !important; }
-    .site-header, .site-footer, .skip-link, .reserve-bar, .wren, .wren__launcher, .concierge,
-    .my-stays__routes, .stay-record__actions, .my-stays__dialog, .my-stays__status { display: none !important; }
+    .site-header, .site-footer, .skip-link, .reserve-bar, .wren, .wren__launcher, .concierge { display: none !important; }
     .site-main > * { padding-inline: 0 !important; margin-block: 0 0 1.5rem !important; }
     .page-head { background: none !important; border: 0 !important; padding: 0 0 1rem !important; }
     a { color: #000; text-decoration: none; }
-    .stay-record { border-block-start: 2px solid #000; break-inside: avoid; }
-    .stay-record__kind { order: -1; font: 400 20pt / 1.2 var(--serif); color: #000; }
-    .stay-record__title { font-size: 16pt; }
-    .stay-record__facts dd { font-size: 12pt; }
-    .my-stays__currency, .my-stays__footnote { font-size: 9pt; }
+    /* actions on paper: an action <button> does nothing there, so it goes; a link set as a button stays as a thin
+       black outline with black text. Printers drop backgrounds, so a filled pill printed as white text on
+       white (or a solid black slab where backgrounds print). !important because page layers size buttons. */
+    button.button, .site-nav__toggle { display: none !important; }
+    .button, :where(.my-stays__cta) {
+      --btn-bg: transparent !important;
+      --btn-fg: #000 !important;
+      --btn-border: #000 !important;
+      background: none !important;
+      color: #000 !important;
+      border: 1px solid #000 !important;
+      box-shadow: none !important;
+      min-block-size: 0 !important;
+      padding: 0.2em 0.9em !important;
+      transition: none !important;
+      print-color-adjust: economy;
+    }
   }
 }
 
@@ -2025,7 +2101,7 @@
     font-weight: 500;
     text-decoration-color: transparent;
   }
-  .not-found__links a:hover { text-decoration-color: var(--accent); }
+  .not-found__links a:hover { text-decoration-color: var(--fg); }
   .not-found__desk { font-size: var(--step--1); color: var(--fg-2); max-inline-size: 30em; }
 
   @media (width >= 60rem) {
@@ -2097,7 +2173,7 @@
       text-decoration-color: var(--rule-strong);
       transition: text-decoration-color var(--quick) var(--ease-out);
     }
-    & .contact-intro__route-link:hover { text-decoration-color: var(--accent); }
+    & .contact-intro__route-link:hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
     & .contact-intro__route { color: var(--fg-2); max-inline-size: 34em; }
     & .contact-intro__aside { display: grid; place-items: center; }
     & .contact-intro__compass { --ink: var(--night-ink-2); inline-size: min(100%, 15rem); max-block-size: 18rem; opacity: 0.9; }
@@ -2198,24 +2274,27 @@
   }
 }
 
-/* the hours table stacks under 40rem (a container query on its section): each place, then its hours, as labelled rows.
-   A four-column-wide table cannot fit 200% text in a phone column without sideways scrolling. */
+/* the hours table becomes a timetable under 40rem (a container query on its section), like the FAQ quick facts on a
+   phone: the place left and its hours right on one ruled line, the hours dropping below only when they do not fit
+   (a long note, or 200% text). One rule per row, the first strong, the table's own foot rule closing the list.
+   The selectors carry tbody so they out-rank the wide table's cell padding and cell rules above (no double rules). */
 @layer pages {
   [data-page="contact"] .contact-hours { inline-size: 100%; }
   @container (width < 40rem) {
     [data-page="contact"] .contact-hours,
-    [data-page="contact"] .contact-hours tbody,
-    [data-page="contact"] .contact-hours tr { display: block; }
+    [data-page="contact"] .contact-hours tbody { display: block; }
     [data-page="contact"] .contact-hours thead { display: none; }
     [data-page="contact"] .contact-hours tbody tr {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--s1);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--s1) var(--s4);
       padding-block: var(--s3);
-      border-block-end: var(--hair) solid var(--rule);
+      border-block-start: var(--hair) solid var(--rule);
     }
-    [data-page="contact"] .contact-hours :is(th, td) { display: block; inline-size: 100%; min-inline-size: 0; padding: 0; border: 0; text-align: start; }
-    [data-page="contact"] .contact-hours tbody th { inline-size: 100%; padding: 0; }
+    [data-page="contact"] .contact-hours tbody tr:first-child { border-block-start-color: var(--rule-strong); }
+    [data-page="contact"] .contact-hours tbody :is(th, td) { display: block; inline-size: auto; min-inline-size: 0; max-inline-size: 100%; padding: 0; border: 0; text-align: start; }
   }
 }
 
@@ -2441,8 +2520,12 @@
       & .experience__boat { margin-block-end: var(--s2); }
     }
     @media (width >= 56rem) {
+      /* display: grid was missing, so on wide screens the drawing sat centred over the text with empty margins on both
+         sides; now it is a 7/5 split, the mirror of the falls below */
       & .experience--sunrise-catamaran {
+        display: grid;
         grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        column-gap: clamp(2.5rem, 6vw, 6rem);
         align-items: center;
       }
       & .experience--sunrise-catamaran { padding-block-start: var(--s8); }
@@ -2581,6 +2664,9 @@
     & .experiences-practical__list {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+      /* the base <dl> measure stopped the three columns at 960px and left a fourth of the row empty at 1440;
+         each column keeps a short measure of its own */
+      max-inline-size: none;
       gap: var(--s5) var(--s7);
     }
   }
@@ -2718,9 +2804,9 @@
     }
     & .haven-family__text > .haven-family__links { margin-block-start: var(--s6); }
     & .haven-family__links > li { margin: 0; }
-    /* at rest these underline in ink; magenta (the accent) appears on hover only */
+    /* these underline in ink at rest and on hover: magenta is only the primary action, focus and the hour dot */
     & .haven-family__links a { display: inline-block; padding-block: var(--s2); font-weight: 500; text-decoration-color: var(--ink); }
-    & .haven-family__links a:hover { text-decoration-color: var(--accent); }
+    & .haven-family__links a:hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
 
     & .haven-facts__title { font-size: var(--step-2); max-inline-size: none; }
     & .haven-facts__list {
@@ -2776,45 +2862,30 @@
       list-style: none;
       margin: 0;
       padding: 0;
-      counter-reset: place;
       display: block;
       border-block-end: var(--hair) solid var(--rule);
     }
+    /* no numerals: the places follow the day, not a count, and the map does not key them */
     & .haven-coast__place {
-      counter-increment: place;
       display: grid;
-      grid-template-columns: 2.25rem minmax(0, 1fr);
-      grid-template-areas: "num name" "num when" "num line";
-      gap: 0 var(--s4);
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "name" "when" "line";
+      gap: 0;
       block-size: auto;
       padding-block: var(--s5);
       border-block-start: var(--hair) solid var(--rule);
     }
     & .haven-coast__place:first-child { border-block-start-color: var(--rule-strong); }
-    & .haven-coast__place::before {
-      content: counter(place);
-      grid-area: num;
-      align-self: start;
-      display: grid;
-      place-items: center;
-      inline-size: 2rem;
-      block-size: 2rem;
-      margin-block-start: 0.1rem;
-      border: var(--hair) solid var(--rule-strong);
-      border-radius: 50%;
-      font: 400 var(--step--1) / 1 var(--serif);
-      font-variant-numeric: lining-nums tabular-nums;
-    }
     & .haven-coast__name { grid-area: name; margin: 0; font-size: var(--step-2); }
     & .haven-coast__name a { color: inherit; text-decoration-thickness: var(--hair); text-underline-offset: 0.2em; text-decoration-color: var(--rule); }
-    & .haven-coast__name a:hover { text-decoration-color: var(--accent); }
+    & .haven-coast__name a:hover { text-decoration-color: var(--fg); }
     & .haven-coast__when { grid-area: when; margin: var(--s1) 0 0; color: var(--fg-2); font-size: var(--step--1); font-weight: 500; }
     & .haven-coast__line { grid-area: line; margin: var(--s3) 0 0; max-inline-size: 34em; }
     & .haven-coast__trip { margin: 0; max-inline-size: 34em; }
     @media (width >= 48rem) {
       & .haven-coast__place {
-        grid-template-columns: 2.25rem minmax(0, 5fr) minmax(0, 6fr);
-        grid-template-areas: "num name line" "num when line" "num . line";
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+        grid-template-areas: "name line" "when line" ". line";
         grid-template-rows: auto auto 1fr;
         column-gap: var(--s5);
         align-items: baseline;
@@ -2823,6 +2894,8 @@
     }
     @media (width >= 64rem) {
       & .haven-coast { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: clamp(3rem, 6vw, 7rem); align-items: start; }
+      /* the trip out follows the places it leaves from; in the head's column it sat alone under a tall empty gap */
+      & .haven-coast__trip { grid-column: 2; }
     }
 
     /* ---------------------------------------------------------------- the quote: alone, set large */
@@ -2873,9 +2946,9 @@
   .page--index .hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); }
   /* one action, two quiet ways on: the secondaries read as links, not three equal pills */
   .page--index .hero__link { min-block-size: 24px; display: inline-flex; align-items: center; }
-  /* magenta is the one action, focus and the hour dot: at rest these underline in ink; hover keeps the accent */
+  /* magenta is the one action, focus and the hour dot: these underline in ink, at rest and on hover */
   .page--index .hero__link { text-decoration-color: var(--ink); }
-  .page--index .hero__link:hover { text-decoration-color: var(--accent); }
+  .page--index .hero__link:hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
   .page--index .hero__facts {
     list-style: none; padding: 0;
     padding-block-start: var(--s4);
@@ -2956,6 +3029,28 @@
   }
   /* the key carries the chart's side padding; the base measure on <p> would crush it at wide screens */
   .page--index .daychart__key { max-inline-size: none; }
+  /* phones: the hour is set at 3rem with line-height .95, so its glyph box overhangs the line box by about a tenth of
+     the size. A fixed 10px gap was swallowed at 200% text and the time touched the title under it; the gap scales now. */
+  @media (width <= 760px) {
+    .page--index .daychart[data-enhanced] .daychart__time { margin-block-end: 0.25em; }
+  }
+  /* The tabs sit at their hour along the line, one label wide each. When the text is large for the width (an em
+     query, so 200% text at tablet widths counts), neighbouring labels ran into each other ("First light" over "8 am");
+     they fall back to the phone grid, every hour visible in two rows of four. */
+  .page--index .day { container-type: inline-size; }
+  @container (width < 32em) {
+    /* at most four to a row (25%), fewer when a label would not fit (3.75em: "11 am" keeps its am, so it cannot wrap); two at 200% text on a phone */
+    .page--index .daychart__tabs {
+      height: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(3.75em, 25% - 3px)), 1fr));
+      gap: 0 4px; padding-block-start: 2px;
+    }
+    .page--index .daychart__tab {
+      position: static; transform: none; min-block-size: 48px; padding: var(--s2) 2px;
+      white-space: normal; text-align: center; font-size: var(--step--2);
+    }
+    .page--index .daychart__tab::before { display: none; }
+    .page--index .daychart__tab[aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--day-accent); }
+  }
   @media (width >= 60rem) {
     .page--index .day__head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
   }
@@ -3070,7 +3165,7 @@
    A ledger, not a dashboard. Each request is a ruled entry: on wide screens the name and reference stand in
    the left margin like a ledger's account line, the facts run in a label/value column to the right, the
    actions sit under the name with the destructive one kept apart. Past and withdrawn entries go quieter.
-   Print rules live in the shared chrome. Tokens only. */
+   Paper has its own block at the end (@media print). Tokens only, except the print block's pt sizes. */
 @layer pages {
   [data-page="my-stays"] {
 
@@ -3103,6 +3198,9 @@
       display: block;
       padding: 0;
       border: 0;
+      /* each entry is its own container: a record lays out by the width it is given, in its own em, so the
+         same entry stacks in a narrow column, at 200% text, or wherever the list is placed later */
+      container: stay-record / inline-size;
     }
     & .stay-record {
       inline-size: 100%;
@@ -3127,17 +3225,17 @@
     }
     & .stay-record__facts dt { padding-block-start: 0.2em; }
     & .stay-record__facts dd { margin: 0; font-size: var(--step-0); line-height: 1.45; overflow-wrap: anywhere; }
-    @container my-stays (width < 30em) {
+    @container stay-record (width < 30em) {
       & .stay-record__facts > div { grid-template-columns: minmax(0, 1fr); }
     }
 
     /* actions: Print first, Withdraw kept apart */
     & .stay-record__actions { gap: var(--s3) var(--s7); translate: none; white-space: normal; }
-    @container my-stays (width < 40em) {
+    @container stay-record (width < 40em) {
       & .stay-record__actions { flex-direction: column; align-items: stretch; gap: var(--s5); }
     }
 
-    @container my-stays (width >= 50em) {
+    @container stay-record (width >= 50em) {
       & .stay-record {
         grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
         grid-template-rows: auto auto 1fr;
@@ -3180,7 +3278,7 @@
       font: 400 var(--step-1) / 1.3 var(--serif);
       text-decoration: none;
     }
-    & .my-stays__routes a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.22em; }
+    & .my-stays__routes a:hover { text-decoration: underline; text-decoration-color: var(--fg); text-underline-offset: 0.22em; }
     & .my-stays__empty > p:last-child { margin-block-start: var(--s6); }
     & .my-stays__cta { display: inline-flex; translate: none; padding-inline: var(--s7); max-inline-size: 100%; white-space: normal; }
     @container my-stays (width >= 50em) {
@@ -3199,6 +3297,57 @@
 
     & .my-stays__unavailable:not([hidden]) { margin-block-start: var(--s5); }
     & .my-stays__status:not(:empty) { margin-block-start: var(--s5); }
+  }
+}
+
+/* ------------------------------------------------------------ paper: a request a guest can hand to the front desk.
+   Print request hides everything but the page head (the front desk's phone and email) and that one record; printing
+   the whole page gives every record the same way. Black on white, one column, the reference set large and first,
+   then the item, then the ruled facts (dates, guests, name, email, phone). No buttons, no routes, no chrome. */
+@layer pages {
+  @media print {
+    @page { margin: 16mm 14mm; }
+    [data-page="my-stays"] {
+      & .my-stays { min-block-size: 0; }
+      & :is(.stay-record__actions, .my-stays__routes, .my-stays__cta, .my-stays__dialog, .my-stays__status, noscript) { display: none !important; }
+
+      & .my-stays__head { padding: 0 0 6pt; margin-block-end: 8pt; border: 0; }
+      & .my-stays__head h1 { font-size: 18pt; }
+      & .my-stays__head > p:nth-of-type(1) { margin-block-start: 6pt; font-size: 11pt; line-height: 1.4; max-inline-size: none; }
+      & .my-stays__head > p + p { margin-block-start: 4pt; font-size: 9pt; }
+      & .my-stays__head a { color: #000; text-decoration: none; white-space: nowrap; }
+
+      & .my-stays__group + .my-stays__group { margin-block-start: 18pt; }
+      & .my-stays__subhead { font-size: 13pt; break-after: avoid; }
+      & .my-stays__list { margin-block-start: 6pt; }
+
+      & .stay-record {
+        display: flex;
+        flex-direction: column;
+        gap: 4pt;
+        padding-block: 10pt 14pt;
+        border-block-start: 2px solid #000;
+        break-inside: avoid;
+      }
+      & .my-stays__list > li + li .stay-record { border-block-start: 1px solid #000; }
+      & .stay-record__kind { order: -1; max-inline-size: none; font: 400 15pt / 1.25 var(--serif); color: #000; }
+      & .stay-record__title { font-size: 13pt; font-weight: 600; font-family: var(--sans); color: #000; }
+      & .stay-record__facts { inline-size: 100%; max-inline-size: none; margin-block-start: 6pt; border-block-start: 1px solid #999; }
+      & .stay-record__facts > div {
+        grid-template-columns: 9.5em minmax(0, 1fr);
+        gap: 0 12pt;
+        padding-block: 3pt;
+        border-block-start: 0;
+        border-block-end: 1px solid #999;
+        break-inside: avoid;
+      }
+      & .stay-record__facts > div:first-child { padding-block-start: 3pt; }
+      & .stay-record__facts dt { padding: 0; font-size: 9pt; color: #000; }
+      & .stay-record__facts dd { font-size: 11pt; color: #000; }
+      & .stay-record:is([data-state="past"], [data-state="withdrawn"]) :is(.stay-record__title, .stay-record__facts dd) { color: #000; }
+
+      & .my-stays__footnote { margin-block-start: 12pt; padding-block-start: 4pt; font-size: 9pt; color: #000; border-color: #999; }
+    }
   }
 }
 
@@ -3260,7 +3409,7 @@
     text-underline-offset: 0.18em;
     text-decoration-color: var(--rule);
   }
-  [data-page="offers"] .offers__row-link:hover .offers__row__name { text-decoration-color: var(--accent); }
+  [data-page="offers"] .offers__row-link:hover .offers__row__name { text-decoration-color: var(--fg); }
   [data-page="offers"] .offers__row__nights { margin-block-start: var(--s2); }
   [data-page="offers"] .offers__table tbody th .offers__badge { margin-block-start: var(--s3); }
   [data-page="offers"] .offers__table td[data-label="For"] { white-space: nowrap; }
@@ -3482,8 +3631,14 @@
       border-color: var(--fg);
     }
     & .reserve__intro { margin-block-end: var(--s5); }
-    /* on a phone the title steps down a size so "reservation" stays whole at 200% text; hyphens: auto is only a fallback */
-    & .reserve__title { hyphens: auto; font-size: min(var(--step-5), 11.5vw); }
+    /* on a phone the title steps down a size so "reservation" stays whole at 200% text. The title is its own container,
+       so its em is the word's em: "reservation" is about 4.6em wide in the serif, and it may hyphenate only when the
+       title is narrower than that (200% text in a narrow column). Wider than that it never breaks, so no "reser-"
+       at 1440 when the word would fit whole on the next line. break-word is the last resort for a wider fallback face. */
+    & .reserve__title { hyphens: manual; overflow-wrap: break-word; container: reserve-title / inline-size; font-size: min(var(--step-5), 11.5vw); }
+    @container reserve-title (width < 4.75em) {
+      & .reserve__title-word { hyphens: auto; }
+    }
     & .reserve__currency { color: var(--fg-2); }
 
     /* the chart's note on datum: small, permanent, a short rule in front */
@@ -3944,9 +4099,19 @@
      so the label's foot clears the arc's top by a gap at every width */
   .spa-intro .spa-intro__text > .page-head__hour { inset-block-end: calc(var(--arc-h) + var(--s3)); }
   .spa-intro__action .button { white-space: normal; max-inline-size: 100%; }
-  /* phones: the arc climbs steeply, so the label sits clear of its crest instead of across it */
+  /* phones: the label wraps to two lines here, so it leaves the absolute slot (where it ran up into the button) and
+     takes its own full-width line in the flow, a clear gap below the action and the arc below it */
   @media (width < 40rem) {
-    .spa-intro .spa-intro__text > .page-head__hour { inset-block-end: calc(var(--s3) + var(--arc-h) + var(--s2)); }
+    .spa-intro .spa-intro__text { display: flex; flex-direction: column; padding-block-end: calc(var(--arc-h) + var(--s5)); }
+    .spa-intro .spa-intro__text > .page-head__hour.page-head__hour {
+      order: 1;
+      position: static;
+      translate: none;
+      inline-size: auto;
+      max-inline-size: none;
+      padding-inline: 0;
+      margin-block-start: var(--s6);
+    }
   }
 
   /* tablets: the photograph keeps a square of its own above the title box, which overlaps only its foot */
@@ -4138,6 +4303,12 @@
     [data-page="stay"] .stay-compare__table td[data-label="Size"] { grid-column: 1 / -1; }
     [data-page="stay"] .stay-compare__size .scalebar__bar { inline-size: calc(var(--m) * 1.5px); }
   }
+  /* enlarged text on a phone (an em query, so it follows the text size): a name such as "Driftwood" is wider than what
+     the rate leaves beside it and ran under the price. The rate drops to its own line under the name. */
+  @container (width < 15em) {
+    [data-page="stay"] .stay-compare__table tbody th { grid-column: 1 / -1; }
+    [data-page="stay"] .stay-compare__table td[data-label="Per night"] { grid-column: 1 / -1; grid-row: 2; text-align: start; }
+  }
   [data-page="stay"] .stay-compare__note { max-inline-size: 34em; color: var(--fg-2); }
 
   /* ------------------------------------------------------------ the four stays: shared frame */
@@ -4291,4 +4462,17 @@
   [data-page="stay"] .stay-arrival__note { max-inline-size: 30em; }
   [data-page="stay"] .stay-close { margin-block-start: var(--section-y); }
   [data-page="stay"] .stay-close__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s6); }
+}
+
+/* paper: the Blue Mahoe band drops its dark ground (printers do not print it), so its ink turns black too */
+@layer pages {
+  @media print {
+    [data-page="stay"] .stay--blue-mahoe-house {
+      --bg: #fff; --fg: #000; --fg-2: #222; --rule: #999; --rule-strong: #000;
+      --accent: #000; --ink: #000; --paper: #fff;
+      color-scheme: light;
+      background: none;
+      color: #000;
+    }
+  }
 }
