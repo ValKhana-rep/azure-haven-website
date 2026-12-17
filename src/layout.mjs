@@ -127,7 +127,8 @@ export function layout(page, body, data, { icons = '', css = true, publicData = 
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="text-scale" content="scale">
     <script>
-      // The early marker stops the no-JS to JS layout jump. chrome.js sets data-menu-ready once the menu is wired;
+      // The early marker stops the no-JS to JS layout jump: it is set before <body> is parsed, so the first paint is already
+      // the enhanced layout, and it is the only place data-js is set. chrome.js sets data-menu-ready once the menu is wired;
       // if that has not happened by the load event (script blocked, failed or threw), the marker goes and the plain nav returns.
       (function () {
         var r = document.documentElement;

@@ -16,7 +16,8 @@
  *   [data-year]             text is replaced by the current year (America/Jamaica).
  *   <script type="application/json" id="ah-data">  public site data, read through AH.data().
  *
- * State attributes set on <html>: data-js (always), data-menu-open (while the menu is open),
+ * State attributes on <html>: data-js is set before first paint by the inline script in <head> (src/layout.mjs), which
+ * removes it again at load if this file never set data-menu-ready; this file sets data-menu-ready, data-menu-open (while the menu is open),
  * data-scroll-locked (while the page is locked), and --ah-scrollbar (px width of the scrollbar gutter) plus
  * --reserve-bar-h (px height of the visible Reserve bar, 0 otherwise) so the skin can pad the footer.
  * --header-bottom (px bottom edge of the header, kept current by a ResizeObserver) is where the open menu panel starts,
@@ -391,7 +392,8 @@
   }
 
   /* ---------- start ---------- */
-  root.setAttribute('data-js', '');
+  // data-js is not set here: the inline script in <head> sets it before first paint, so the enhanced layout is the first
+  // one drawn. Setting it again this late could only undo the layout.mjs fallback for a menu that never got wired.
   AH.ready(function () {
     initYear();
     initHeader();

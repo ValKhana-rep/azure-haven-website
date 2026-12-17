@@ -20,8 +20,9 @@
 //   shift       cumulative layout shift above 0.1, counted from two frames after data-js is set (before load, so late images
 //               and font swaps count), through a full scroll and a quiet second, user-input shifts excluded. The detail
 //               names the elements that moved (entry.sources).
-//   shift:js-switch  <main> sits in a different place with JavaScript than without it: the page jumps when its scripts run
-//               (phone header: nav wraps under the brand until chrome.js sets data-js). Reported every run, not left to paint timing.
+//   shift:js-switch  <main> moves when the page's scripts run. Pages whose <head> sets data-js before <body> (src/layout.mjs)
+//               never paint the no-JS layout with JavaScript on, so the start is the no-JS page with data-js added by hand;
+//               otherwise it is the no-JS layout. Compared with the JS-on page, every run, not left to paint timing.
 //   weight      first load at 390 above 1.5 MB (HTML + every request before any scrolling), external or failed requests
 //   console     page errors and console errors
 //   zoom200     html font-size 200%: no overflow, clipping or overlap; text must actually scale
@@ -397,8 +398,9 @@ async function settle(page) {
   await page.waitForTimeout(450)
 }
 
-// chrome.js sets data-js on <html> when it runs. Until then the page shows its no-JS layout, and whether that first
-// paint lands before the deferred script is a race. So the window starts two frames after data-js is set (recorded by
+// data-js on <html> marks the enhanced layout. The site sets it from an inline script in <head> (src/layout.mjs), before
+// first paint; a page that left it to a deferred script would show its no-JS layout first, and whether that paint lands
+// before the script is a race. So the window starts two frames after data-js is set (recorded by
 // the init script as window.__dataJsAt). The size of the switch jump is measured on its own, every run (state.mainTop
 // here, compared in runNoJs), and reported there. Returns the window start on the performance.now() clock that
 // layout-shift entries use, or 0 when the page never sets data-js (a page without chrome.js: the window covers the load).
@@ -477,8 +479,10 @@ async function runStandard(browser, file, name, w, o, state) {
     // itself is not counted (it is measured on its own in runNoJs). Recorded here, not after load, so a shift that lands
     // between data-js and load (late images, font swaps, load-time scripts changing <main>) is inside the window.
     window.__dataJsAt = null
+    window.__dataJsBeforeBody = null // true when data-js was set while the parser was still in <head>: before any paint
     const markEnhanced = () => {
       if (window.__dataJsAt !== null || !document.documentElement || !document.documentElement.hasAttribute('data-js')) return
+      window.__dataJsBeforeBody = !document.body
       window.__dataJsAt = -1 // pending: the two frames are still to come
       requestAnimationFrame(() => requestAnimationFrame(() => { window.__dataJsAt = performance.now() }))
     }
@@ -491,6 +495,7 @@ async function runStandard(browser, file, name, w, o, state) {
   try {
     await page.goto(url, { waitUntil: 'load', timeout: 30000 })
     const windowFrom = await enhancedFrom(page)
+    state.earlyJs[w] = await page.evaluate(() => window.__dataJsBeforeBody === true)
     await settle(page)
     // first load weight: everything requested before any scrolling
     const first = track.sizes.slice()
@@ -581,12 +586,19 @@ async function runNoJs(browser, file, name, w, state) {
     if (!hasMain) fail(name, w, 'nojs', 'nojs', 'no <main> element')
     if (res.h1 !== 1) fail(name, w, 'nojs', 'nojs', `${res.h1} visible <h1> without JavaScript (need exactly 1)`)
     const on = state.mainText[w]
-    // The no-JS layout is what a visitor sees until chrome.js runs. If <main> sits somewhere else once it has, the page
-    // jumps when the script lands. Measured here every run, so the report does not depend on paint timing.
-    const mainTopNoJs = await page.evaluate(() => { const m = document.querySelector('main'); return m ? m.getBoundingClientRect().top : null })
+    // What a JS visitor sees before the deferred scripts run: the no-JS layout, or, when <head> sets data-js before
+    // <body>, the no-JS page with data-js on (the inline script is the only script that has run). If <main> sits
+    // somewhere else once the scripts have run, the page jumps when they land. Measured every run, not left to paint timing.
+    // This toggles data-js on the no-JS page, so it runs after the no-JS checks above.
+    const early = state.earlyJs[w] === true
+    const mainTopBefore = await page.evaluate((early) => {
+      if (early) document.documentElement.setAttribute('data-js', '')
+      const m = document.querySelector('main'); return m ? m.getBoundingClientRect().top : null
+    }, early)
     const mainTopJs = state.mainTop[w]
-    if (mainTopNoJs !== null && mainTopJs !== null && Math.abs(mainTopNoJs - mainTopJs) > 2) {
-      fail(name, w, 'nojs', 'shift:js-switch', `content moves ${Math.round(mainTopNoJs - mainTopJs)}px when the page's scripts run (main at ${Math.round(mainTopNoJs)}px without JavaScript, ${Math.round(mainTopJs)}px with it); a first paint before the scripts run shows that jump as layout shift`)
+    if (mainTopBefore !== null && mainTopJs !== null && Math.abs(mainTopBefore - mainTopJs) > 2) {
+      const before = early ? 'before the scripts run, with the early data-js' : 'without JavaScript'
+      fail(name, w, 'nojs', 'shift:js-switch', `content moves ${Math.round(mainTopBefore - mainTopJs)}px when the page's scripts run (main at ${Math.round(mainTopBefore)}px ${before}, ${Math.round(mainTopJs)}px after); a first paint before the scripts run shows that jump as layout shift`)
     }
     if (hasMain && res.mainTextLen < 80 && name !== '404') fail(name, w, 'nojs', 'nojs', `main holds only ${res.mainTextLen} characters without JavaScript`)
     if (on && res.mainTextLen < 0.8 * on) fail(name, w, 'nojs', 'nojs', `main text is ${res.mainTextLen} characters without JavaScript against ${on} with it (${Math.round((100 * res.mainTextLen) / on)}%)`)
@@ -632,7 +644,7 @@ async function runAudit({ dir, out, pages, widths, shots, jobs }) {
   async function worker() {
     for (let name; (name = queue.shift());) {
       const file = path.join(dir, name + '.html')
-      const state = { weight: {}, cls: {}, shiftSources: {}, mainText: {}, mainTop: {} }
+      const state = { weight: {}, cls: {}, shiftSources: {}, mainText: {}, mainTop: {}, earlyJs: {} }
       for (const w of widths) {
         await runStandard(browser, file, name, w, { out, shots }, state)
         await runForced(browser, file, name, w)

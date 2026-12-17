@@ -123,7 +123,7 @@
 
   /* section heading rhythm: heading, then a short intro, then content */
   :where(.site-main section, .site-main article, .site-main header) > :where(h2) + :where(p) { margin-block-start: var(--s4); }
-  :where(.site-main section) > :where(h2) { max-inline-size: 22ch; }
+  :where(.site-main section) > :where(h2) { max-inline-size: 11em; /* 22ch of Spectral 300, in em so the measure does not change when the font swaps in */ }
   :where(.site-main section) > :where(h2, p) + :where(table, ul, ol, dl, div, figure, form, nav) { margin-block-start: var(--s6); }
   :where(.site-main section) > :where(table, ul, ol, dl, div, figure, form) + :where(p) { margin-block-start: var(--s5); }
   :where(.site-main section) > :where(p) + :where(p) { margin-block-start: var(--s3); }
