@@ -1,10 +1,12 @@
 import { html, price, img, reserveHref } from '../lib/helpers.mjs'
 import { spot } from '../lib/chart.mjs'
+import { scene } from '../lib/scenes.mjs'
 
 // Experiences: each one drawn as its shape in time. Facts come from `data`; only connecting copy is written here.
-// Photos follow each experience's data.photo / DESIGN.md section 8: photo-05 the catamaran (lead), verandah the
-// cooking class, photo-08 Blue Hole. One spot drawing per page: the catamaran.
-// Sunrise Catamaran: photo plus the catamaran drawing on an out-and-back course (no clock times are published).
+// Leads (DESIGN.md section 8): Sunrise Catamaran is a generated scene (catamaran-dawn, src/lib/scenes.mjs), Blue Hole
+// & Falls the falls spot drawing, and the cooking class the verandah photo. No photograph shows a boat or a wave
+// that the copy does not describe. The catamaran spot stays in the sail course as the boat at the start of the line.
+// Sunrise Catamaran: the dawn scene plus the catamaran drawing on an out-and-back course (no clock times are published).
 // Yard Cooking Class: a clock line read out of its description ("Market at eight, cook at eleven, eat at one").
 // Blue Hole & Falls: a half day in two parts.
 const CLOCK = { eight: 8, eleven: 11, twelve: 12, one: 13, two: 14 }
@@ -29,8 +31,8 @@ const facts = (e) => html`<dl class="facts experience__facts">
 const action = (e) => html`<p class="experience__action"><a class="button button--primary" href="${reserveHref(e.id)}" aria-label="Request this experience: ${e.name}">Request this experience</a></p>`
 
 const catamaran = (e) => html`<article class="experience experience--${e.id}" id="${e.id}" aria-labelledby="${e.id}-h">
-  <figure class="experience__media">
-    ${img('photo-05-portrait', { alt: 'A white beach with a palm, a sailboat drawn up on the sand, a thatch umbrella and turquoise sea.', sizes: '(min-width: 82.5rem) 46rem, (min-width: 56rem) 56vw, 100vw', cls: 'experience__img', eager: true })}
+  <figure class="experience__media experience__media--scene">
+    ${scene('catamaran-dawn', { cls: 'experience__scene' })}
   </figure>
   <div class="experience__body">
     <h2 class="experience__title" id="${e.id}-h">${e.name}</h2>
@@ -73,8 +75,8 @@ const cookingClass = (e) => {
 }
 
 const falls = (e) => html`<article class="experience experience--${e.id}" id="${e.id}" aria-labelledby="${e.id}-h">
-  <figure class="experience__media">
-    ${img('photo-08-portrait', { alt: 'A deep-blue wave curling and breaking under a pink-tinged sky.', sizes: '(min-width: 82.5rem) 33rem, (min-width: 56rem) 38vw, 100vw', cls: 'experience__img' })}
+  <figure class="experience__media experience__media--scene">
+    ${spot('falls-blue-hole', { cls: 'experience__falls' })}
   </figure>
   <div class="experience__body">
     <h2 class="experience__title" id="${e.id}-h">${e.name}</h2>

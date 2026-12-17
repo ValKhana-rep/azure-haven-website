@@ -198,6 +198,19 @@
       & .experience--blue-hole-and-falls > .experience__media { aspect-ratio: 4 / 5; }
     }
 
+    /* ---- the leads of the sail and the falls are generated drawings (DESIGN.md section 5): a square panel of the
+       shoal tint with the line drawing set on it, in ink. Both cards keep one square lead at every width. */
+    & .experience > .experience__media--scene {
+      display: grid;
+      place-items: center;
+      margin: 0;
+      aspect-ratio: 1;
+      padding: var(--s6);
+      background: var(--shoal-2);
+      color: var(--sea-blue);
+    }
+    & .experience > .experience__media--scene > .spot { inline-size: 100%; block-size: auto; }
+
     /* ---- before you request */
     & .experiences-practical { padding-block-start: var(--section-y); border-block-start: var(--hair) solid var(--rule); margin-block-start: 0; }
     & .experiences-practical__list {

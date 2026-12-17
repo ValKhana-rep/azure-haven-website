@@ -2527,6 +2527,19 @@
       & .experience--blue-hole-and-falls > .experience__media { aspect-ratio: 4 / 5; }
     }
 
+    /* ---- the leads of the sail and the falls are generated drawings (DESIGN.md section 5): a square panel of the
+       shoal tint with the line drawing set on it, in ink. Both cards keep one square lead at every width. */
+    & .experience > .experience__media--scene {
+      display: grid;
+      place-items: center;
+      margin: 0;
+      aspect-ratio: 1;
+      padding: var(--s6);
+      background: var(--shoal-2);
+      color: var(--sea-blue);
+    }
+    & .experience > .experience__media--scene > .spot { inline-size: 100%; block-size: auto; }
+
     /* ---- before you request */
     & .experiences-practical { padding-block-start: var(--section-y); border-block-start: var(--hair) solid var(--rule); margin-block-start: 0; }
     & .experiences-practical__list {
@@ -2850,6 +2863,9 @@
   .page--index .day__intro { font: 300 var(--step-1) / 1.5 var(--serif); color: var(--fg-2); max-inline-size: 24em; margin: 0; }
   /* the chart art keeps two labels under the 14px floor; the floor wins on this page */
   .page--index :is(.daychart__key, .daychart__now-label) { font-size: var(--step--2); }
+  /* "Now in Negril" sits beside the now line with a gap, never on it (at the chart's end, to the line's left) */
+  .page--index .daychart__now-label { transform: translateX(var(--s2)); }
+  .page--index .daychart__now[data-edge="end"] .daychart__now-label { transform: translateX(calc(-100% - var(--s2))); }
   /* the key carries the chart's side padding; the base measure on <p> would crush it at wide screens */
   .page--index .daychart__key { max-inline-size: none; }
   @media (width >= 60rem) {
@@ -2859,6 +2875,9 @@
   /* ---------------------------------------------------------------- the stays: the table */
   .page--index .stays__intro { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 30em; }
   .page--index .stays__caption { font-size: var(--step--2); color: var(--fg-2); }
+  /* the stays table stacks by its data-label cells under 40rem; the stacking query needs a container ancestor,
+     and this section is the table's only one (index has no compare__wrap). Without it, 200% text scrolls sideways. */
+  .page--index .stays { container-type: inline-size; }
   /* tablets: keep each fact on one line so the six columns read across */
   @container (width >= 40rem) {
     .page--index .stays__table tbody :is(.stays__sleeps, .stays__size) { white-space: nowrap; }
@@ -2867,14 +2886,18 @@
     .page--index .stays__table tbody .stays__action .button { text-align: center; }
     .page--index .stays__table tbody .stays__price data { white-space: nowrap; }
   }
-  /* phones: name and rate on one line, the three facts on the next, a modest button under them */
+  /* phones: the name, then the rate, then the facts in pairs, then a modest button. Two columns, not three:
+     at 200% text the rate and the facts in a third of the width ran past the screen. */
   @container (width < 40rem) {
-    .page--index .compare.stays__table tbody .stays__row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); padding-block: var(--s4); }
-    .page--index .compare.stays__table tbody .stays__name { grid-column: 1 / 3; grid-row: 1; align-self: center; }
-    .page--index .compare.stays__table tbody .stays__price { grid-column: 3; grid-row: 1; text-align: end; align-self: center; }
+    .page--index .compare.stays__table tbody .stays__row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3) var(--s4); padding-block: var(--s4); }
+    .page--index .compare.stays__table tbody .stays__name { grid-column: 1 / -1; grid-row: 1; }
+    .page--index .compare.stays__table tbody .stays__price { grid-column: 1 / -1; grid-row: 2; text-align: start; }
     .page--index .compare.stays__table tbody .stays__price::before { display: none; }
     .page--index .compare.stays__table tbody .stays__price data { display: block; }
-    .page--index .compare.stays__table tbody .stays__action { margin-block-start: 0; }
+    .page--index .compare.stays__table tbody .stays__suits { grid-column: 1; grid-row: 3; }
+    .page--index .compare.stays__table tbody .stays__sleeps { grid-column: 2; grid-row: 3; }
+    .page--index .compare.stays__table tbody .stays__size { grid-column: 1; grid-row: 4; }
+    .page--index .compare.stays__table tbody .stays__action { grid-column: 1 / -1; grid-row: 5; margin-block-start: 0; }
     .page--index .compare.stays__table tbody .stays__action .button { inline-size: auto; }
   }
 
@@ -3234,6 +3257,9 @@
     .spa-intro .page-head__hour { position: static; translate: none; white-space: normal; padding-inline: 0; margin-block-start: var(--s5); }
   }
   .spa-intro .spa-intro__text { padding-block-end: calc(var(--arc-h) + var(--s4) + 2.75em); }
+  /* the hour label sits above the arc, never across it: the crest of the arc runs under the label's width,
+     so the label's foot clears the arc's top by a gap at every width */
+  .spa-intro .spa-intro__text > .page-head__hour { inset-block-end: calc(var(--arc-h) + var(--s3)); }
   .spa-intro__action .button { white-space: normal; max-inline-size: 100%; }
   /* phones: the arc climbs steeply, so the label sits clear of its crest instead of across it */
   @media (width < 40rem) {
