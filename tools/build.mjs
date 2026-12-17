@@ -406,6 +406,22 @@ for (const f of pageFiles) {
 /** The id values in an HTML or SVG document, comments removed first so a commented-out element does not count. */
 const idsIn = (html) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/\sid=(?:"([^"]+)"|'([^']+)')/g)].map((m) => m[1] ?? m[2])
 
+/** The HTML with every <script>…</script> element cut out (any case), for text checks. Not a sanitizer: it only reads our own built pages. */
+function withoutScripts(html) {
+  const lower = html.toLowerCase()
+  let out = ''
+  let i = 0
+  for (;;) {
+    const start = lower.indexOf('<script', i)
+    if (start < 0) return out + html.slice(i)
+    out += html.slice(i, start)
+    const end = lower.indexOf('</script', start)
+    if (end < 0) return out
+    const close = lower.indexOf('>', end)
+    i = close < 0 ? html.length : close + 1
+  }
+}
+
 const ids = new Map() // slug -> Set(id)
 for (const b of built) ids.set(b.slug, new Set(idsIn(b.doc)))
 const builtSlugs = new Set(built.map((b) => b.slug))
@@ -425,7 +441,7 @@ for (const b of built) {
   const dup = [...new Set(idList.filter((id, i) => idList.indexOf(id) !== i))]
   if (dup.length) warn(where, `duplicate id(s): ${dup.join(', ')}`)
   if (/<main[\s>]/.test(body)) warn(where, 'body contains its own <main>; the layout already provides it')
-  if (/\bjmd\b|\bj\$|\bjamaican dollars?\b|(?<!\bUS)\$\d/i.test(body.replace(/<script[\s\S]*?<\/script>/g, ''))) warn(where, 'bare "$" price or the old Jamaican currency in the page (prices are US$, USD)')
+  if (/\bjmd\b|\bj\$|\bjamaican dollars?\b|(?<!\bUS)\$\d/i.test(withoutScripts(body))) warn(where, 'bare "$" price or the old Jamaican currency in the page (prices are US$, USD)')
 
   for (const r of urlAttributes(doc)) {
     if (r.tag === 'use' && r.attr === 'href' && r.value.startsWith('#')) { // SVG sprite reference: <use href="#icon-name">
