@@ -358,7 +358,7 @@
         links: [{ label: 'See the Bath House', href: 'spa.html' }], related: ['spa-day-guests', 'hours'].concat(treatments.slice(0, 2).map(function (t) { return t.id }))
       })
       treatments.forEach(function (t) {
-        var unit = t.priceUnit ? ' ' + t.priceUnit : ' (the published price does not say whether it is per couple or per person; the front desk can confirm)'
+        var unit = t.priceUnit ? ' ' + t.priceUnit : (t.priceNote ? ' (the published price does not say whether it is per couple or per person; the front desk can confirm)' : '')
         add({
           desc: t.description,
           id: t.id, kind: 'treatment', title: t.name, question: 'Tell me about ' + t.name + '.',
