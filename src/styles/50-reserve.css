@@ -158,8 +158,9 @@
         block-size: auto;
       }
       & .reserve-progress > li:has(~ li[aria-current])::after { inline-size: 1.5px; block-size: auto; }
-      /* the acknowledgement note: the label keeps its room, so "understand" fits inside the bordered box */
-      & .field--ack { padding-inline: var(--s3); grid-template-columns: minmax(0, 1fr); row-gap: var(--s2); }
+      /* the acknowledgement note: the label keeps its room, so "understand" fits inside the bordered box.
+         The extra class wins over the bordered note's own padding further down, which would otherwise leave 11 lines at 200% text. */
+      & .field--ack.field--check { padding-inline: var(--s3); grid-template-columns: minmax(0, 1fr); row-gap: var(--s2); }
       & .field--ack > :not(.field__check, .field__error) { grid-column: 1; }
     }
 
@@ -193,8 +194,11 @@
 
     /* fields: dates side by side where there is room */
     & .reserve-step--request { container-type: inline-size; }
-    /* one column that can narrow: a date input's own minimum width must not push the label past the form at 200% text */
-    & .field { max-inline-size: 30rem; grid-template-columns: minmax(0, 1fr); }
+    /* one column that can narrow: a date input's own minimum width must not push the label past the form at 200% text.
+       Checkbox rows keep the two-column grid from 20-components.css (box, then label): a single column there would
+       drop the box into a 0px track and lay it over its label. */
+    & .field { max-inline-size: 30rem; }
+    & .field:not(.field--check) { grid-template-columns: minmax(0, 1fr); }
     & .field--transfer, & .field--staying, & .field--ack, & .field--notes { max-inline-size: 38rem; }
     & .field__readback { font-family: var(--serif); font-style: italic; font-size: var(--step-0); color: var(--fg); }
     & .field__help { max-inline-size: 36em; }
@@ -304,7 +308,7 @@
     & :is(.reserve-estimate__notes, .reserve-estimate__excludes) > li + li { margin-block-start: var(--s2); }
     & .reserve-estimate__disclaimer { margin-block-start: var(--s3); font-size: var(--step--2); font-weight: 600; }
     @container reserve-flow (width < calc(32ch + 23em)) {
-      /* compact: the heading and the figure share one line, the breakdown under it, the exclusions as one short paragraph */
+      /* compact: the heading on its own line, the breakdown under it, the total on its own row below, the exclusions as one short paragraph */
       & .reserve-estimate:not([hidden]) {
         display: flex;
         flex-wrap: wrap;
@@ -314,7 +318,7 @@
         padding: var(--s4);
         max-inline-size: 44rem;
       }
-      /* the heading keeps its whole word; the figure shares its line only when both fit, else it drops to the next */
+      /* the heading keeps its whole word; the figure sits in the total row, which always takes a row of its own */
       & .reserve-estimate > :not(.reserve-estimate__title, .reserve-estimate__total) { flex: 1 1 100%; }
       & .reserve-estimate__title { flex: 0 1 auto; min-inline-size: min-content; font-size: var(--step-1); }
       /* the total keeps its label and its rule: it is the last line of the breakdown, on its own row below it */
