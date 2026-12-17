@@ -17,6 +17,22 @@ import { dataForTarget } from '../../src/lib/demo-notice.mjs'
 import { WREN_ENDPOINT } from '../../src/layout.mjs'
 import { connectedConcierge, EDITS, PRIVACY_NOTE } from '../../src/lib/connected-concierge.mjs'
 
+/** The HTML with each <script>…</script> element cut out (any case), for text checks on our own built pages. Not a sanitizer. */
+function withoutScripts(html) {
+  const lower = html.toLowerCase()
+  let out = ''
+  let i = 0
+  for (;;) {
+    const start = lower.indexOf('<script', i)
+    if (start < 0) return out + html.slice(i)
+    out += html.slice(i, start)
+    const end = lower.indexOf('</script', start)
+    if (end < 0) return out
+    const close = lower.indexOf('>', end)
+    i = close < 0 ? html.length : close + 1
+  }
+}
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BUILD = path.join(ROOT, 'tools/build.mjs')
 const SITE = path.join(ROOT, 'site')
@@ -165,15 +181,15 @@ describe('connected target', () => {
         assert.doesNotMatch(html, /same day|same-day/i, `${target} ${f}: reply promise`)
         if (target === 'connected') assert.doesNotMatch(html, /Requests are not monitored/, f)
         // every printed address is marked as an example
-        const text = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, '')
+        const text = withoutScripts(html).replace(/<[^>]+>/g, '').replace(/</g, '')
         for (const after of text.split(/@azurehaven\.example/).slice(1)) assert.match(after, /^ \(example address\)/, `${target} ${f}: an unmarked address`)
       }
     }
   })
 
   test('the policies say where a raised request is held and that Ask Wren uses an AI service; the public ones say neither', () => {
-    const con = read(out, 'policies.html').replace(/<script[\s\S]*?<\/script>/g, '')
-    const pub = read(SITE, 'policies.html').replace(/<script[\s\S]*?<\/script>/g, '')
+    const con = withoutScripts(read(out, 'policies.html'))
+    const pub = withoutScripts(read(SITE, 'policies.html'))
     for (const id of ['arrival', 'privacy']) {
       const section = con.slice(con.indexOf(`<section class="policy" id="${id}"`)).split('</section>')[0]
       assert.match(section, /until you raise it in <a href="\/help\/my-tickets">My tickets<\/a>/, `#${id}: My tickets`)
