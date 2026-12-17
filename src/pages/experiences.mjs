@@ -61,7 +61,7 @@ const cookingClass = (e) => {
       <p class="experience__lede">${e.description}</p>
     </div>
     <figure class="experience__photo">
-      ${img('verandah', { alt: 'A verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, and a bowl of sea moss and ginger.', sizes: '(min-width: 82.5rem) 33rem, (min-width: 56rem) 38vw, 100vw', cls: 'experience__img' })}
+      ${img('verandah', { alt: 'A verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, and a bowl of sea moss and ginger.', sizes: '(min-width: 56rem) min(35.7vw, 32.125rem), 100vw', cls: 'experience__img' })}
     </figure>
     <ol class="experience__shape experience__shape--day" aria-label="The shape of the class">
       ${stages.map((s) => html`<li class="experience__stage" style="--at: ${((s.h - first) / span).toFixed(3)}"><time class="experience__at" datetime="${String(s.h).padStart(2, '0')}:00">${label(s.h)}</time> <strong class="experience__verb">${VERB[s.verb]}</strong> <span class="experience__note">${VERB_NOTE[s.verb]}</span></li>`)}

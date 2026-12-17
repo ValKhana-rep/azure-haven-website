@@ -7,17 +7,17 @@ import { spot } from '../lib/chart.mjs'
 const IMAGES = {
   'sorrel-and-sea-moss': {
     name: 'verandah',
-    sizes: '(min-width: 56rem) 40vw, 100vw',
+    sizes: '(min-width: 56rem) min(35.7vw, 32.125rem), 100vw',
     alt: 'A verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, a bowl of sea moss and fresh ginger, with palms and the sea beyond the railing.',
   },
   'firefly-beach-kitchen': {
     name: 'photo-05-wide',
-    sizes: '(min-width: 82.5rem) 82.5rem, (min-width: 56rem) 100vw, 160vw',
+    sizes: '(min-width: 56rem) min(91.6vw, 82.5rem), 100vw',
     alt: 'White sand, a palm and a thatch umbrella above a turquoise bay, with a small white sailboat pulled up on the beach.',
   },
   'the-cascade': {
     name: 'cascade-plate',
-    sizes: '(min-width: 56rem) 58vw, 115vw',
+    sizes: '(min-width: 56rem) min(50vw, 45rem), 100vw',
     alt: 'Seared fish on fresh greens with a dark sauce, plated close up, with a hand at the edge of the frame.',
   },
 }

@@ -1,4 +1,4 @@
-import { html, price, img, href, reserveHref } from '../lib/helpers.mjs'
+import { html, price, img, href, reserveHref, OPENER_ART } from '../lib/helpers.mjs'
 import { dayCurve } from '../lib/chart.mjs'
 
 // The data file was written for a one-page site: its links are in-page hashes (#rooms, #spa ...).
@@ -87,7 +87,7 @@ const bathHouse = (data) => {
   const hours = data.hours.find((h) => h.place.includes('Bath House'))
   return html`
   <section class="bath" id="bath-house" aria-labelledby="bath-heading">
-    <figure class="bath__photo">${img('treatment', { alt: 'Massage oil poured onto a guest’s back in a treatment room.', sizes: '(min-width: 60rem) 50vw, 100vw' })}</figure>
+    <figure class="bath__photo">${img('treatment', { alt: 'Massage oil poured onto a guest’s back in a treatment room.', sizes: '(min-width: 56rem) min(50.5vw, 45.5rem), 100vw' })}</figure>
     <div class="bath__text">
       <p class="bath__name">${data.spa.eyebrow}</p>
       <h2 id="bath-heading" class="bath__heading">${data.spa.heading}</h2>
@@ -103,7 +103,7 @@ const bathHouse = (data) => {
 
 const kitchens = (data) => html`
   <section class="kitchens" id="kitchens" aria-labelledby="kitchens-heading">
-    <figure class="kitchens__photo">${img('verandah', { alt: 'Glasses of sorrel and sea moss with cut fruit on a verandah table.', sizes: '(min-width: 56rem) 60vw, 100vw' })}</figure>
+    <figure class="kitchens__photo">${img('verandah', { alt: 'Glasses of sorrel and sea moss with cut fruit on a verandah table.', sizes: '(min-width: 56rem) min(50.5vw, 45.5rem), 100vw' })}</figure>
     <div class="kitchens__text">
       <h2 id="kitchens-heading" class="kitchens__heading">${data.dining.heading}</h2>
       <p class="kitchens__body">${data.dining.body}</p>
@@ -179,7 +179,7 @@ export default {
     "A boutique coastal hotel and wellness retreat in Negril, Jamaica. Holiday packages, oceanfront suites, the Bath House spa and dining on the water's edge.",
   body: (data) => html`
   <section class="hero" id="top" aria-labelledby="hero-heading">
-    <figure class="hero__photo">${img('photo-01', { alt: 'Pastel sunrise over a turquoise shoreline.', eager: true, sizes: '(max-width: 40rem) 190vw, (max-width: 64rem) 150vw, 100vw' })}</figure>
+    <figure class="hero__photo">${img('photo-01', { alt: 'Pastel sunrise over a turquoise shoreline.', eager: true, sizes: '100vw', art: OPENER_ART('photo-01-portrait') })}</figure>
     <div class="hero__text">${heroText(data)}</div>
   </section>
   ${timeline(data)}

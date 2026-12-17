@@ -40,7 +40,7 @@ export default {
     <p class="spa-intro__action"><a class="button button--secondary" href="#treatments">See the treatments</a></p>
   </div>
   <figure class="spa-intro__figure">
-    ${img('treatment', { alt: 'Golden oil poured from a small glass cup into a therapist’s hand, above a guest’s back on a white towel', sizes: '(min-width: 60rem) max(58vw, 50rem), 100vw', eager: true })}
+    ${img('treatment', { alt: 'Golden oil poured from a small glass cup into a therapist’s hand, above a guest’s back on a white towel', sizes: '(min-width: 60rem) 57.6vw, 100vw', eager: true })}
   </figure>
 </section>
 

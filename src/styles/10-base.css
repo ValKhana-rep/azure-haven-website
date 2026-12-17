@@ -72,7 +72,10 @@
   /* ---- media ---- */
   :where(img, svg, video) { display: block; max-inline-size: 100%; block-size: auto; }
   :where(figure) { margin: 0; }
-  :where(figure, [class$="__media"]) > img {
+  /* a photo with a second crop (img() art) sits in <picture>; the picture adds no box, so the img lays out as if it were the figure's child */
+  :where(figure, [class$="__media"]) > picture { display: contents; }
+  :where(figure, [class$="__media"]) > img,
+  :where(figure, [class$="__media"]) > :where(picture) > img {
     inline-size: 100%;
     background: var(--shoal);
   }
