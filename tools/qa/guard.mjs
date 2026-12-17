@@ -9,6 +9,11 @@
 //   boundaries, so "100.5px" and "version 100." do not match.
 // public:    also no "/help/" anywhere (the public site never links to the Hub), and no fetch( in any .js file.
 // connected: also no fetch( or XMLHttpRequest in any .js or .html file. The Hub links are the only links to it.
+//
+// Ask Wren's AI path (connected only): assets/js/wren-ai.js is the one script allowed to call fetch(; every
+//   <meta name="wren-endpoint"> must have content exactly "/azure-haven/api/wren"; assets/data/wren-knowledge.json,
+//   when present, must parse as JSON and hold no IPv4 address, no :809x port and no "@example.test" address.
+// public: none of the three (wren-ai.js, a wren-endpoint meta, wren-knowledge.json) may appear at all.
 // "fetch(" in a comment does not count: the scripts describe their own rules in comments. Strings and comments are
 // told apart by a small lexer (see stripJsComments), not a parser; a regex literal holding a quote can confuse it.
 import fs from 'node:fs'
@@ -20,6 +25,12 @@ export const PORT_809 = /:809\d/
 export const HUB_PATH = /\/help\//
 export const FETCH_CALL = /\bfetch\s*\(/
 export const XHR = /\bXMLHttpRequest\b/
+export const ANY_IPV4 = /\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b/
+export const TEST_EMAIL = /@example\.test/
+
+export const WREN_AI_JS = 'assets/js/wren-ai.js'
+export const WREN_KNOWLEDGE = 'assets/data/wren-knowledge.json'
+export const WREN_ENDPOINT = '/azure-haven/api/wren'
 
 const blank = (s) => s.replace(/[^\n]/g, ' ')
 
@@ -85,7 +96,8 @@ export function scanText(file, text, rules) {
   return problems
 }
 
-/** The rules for each target. kinds: which file types a rule reads (all files when absent). */
+/** The rules for each target. kinds: which file types a rule reads (all files when absent). allow: the paths
+ * (relative to the scanned folder, with forward slashes) the rule does not apply to. */
 export const RULES = {
   public: [
     { name: 'no /help/ link in the public site', re: HUB_PATH },
@@ -96,9 +108,64 @@ export const RULES = {
   connected: [
     { name: 'no 100.x.x.x IPv4 address', re: IPV4 },
     { name: 'no :809x port', re: PORT_809 },
-    { name: 'no fetch( in a script or page', re: FETCH_CALL, kinds: ['js', 'html'] },
+    { name: 'no fetch( in a script or page', re: FETCH_CALL, kinds: ['js', 'html'], allow: [WREN_AI_JS] },
     { name: 'no XMLHttpRequest in a script or page', re: XHR, kinds: ['js', 'html'] },
   ],
+}
+
+/** The value of attribute name in one start tag ("...", '...' or bare), or null when the tag lacks it. */
+function attr(tag, name) {
+  const m = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i'))
+  return m ? (m[1] ?? m[2] ?? m[3]) : null
+}
+
+/** Every <meta name="wren-endpoint"> in a page: [{ line, content }] (content is null when absent). Pure. */
+export function wrenEndpointMetas(text) {
+  const found = []
+  for (const m of text.matchAll(/<meta\b[^>]*>/gi)) {
+    if ((attr(m[0], 'name') ?? '').trim().toLowerCase() !== 'wren-endpoint') continue
+    found.push({ line: text.slice(0, m.index).split('\n').length, content: attr(m[0], 'content') })
+  }
+  return found
+}
+
+/** Problems in the Wren knowledge file's text (connected build): [{ line, rule, match }]. Pure. */
+export function checkWrenKnowledge(text) {
+  try {
+    JSON.parse(text)
+  } catch (err) {
+    return [{ line: 1, rule: 'wren-knowledge.json must parse as JSON', match: String(err.message).slice(0, 80) }]
+  }
+  return scanText(WREN_KNOWLEDGE, text, [
+    { name: 'no IPv4 address in wren-knowledge.json', re: ANY_IPV4 },
+    { name: 'no :809x port in wren-knowledge.json', re: PORT_809 },
+    { name: 'no @example.test address in wren-knowledge.json', re: TEST_EMAIL },
+  ])
+}
+
+/** Ask Wren's AI rules for one file (rel: its path in the build, forward slashes): [{ line, rule, match }]. */
+function wrenProblems(rel, text, target) {
+  const problems = []
+  const isHtml = /\.html?$/i.test(rel)
+  if (target === 'public') {
+    if (rel === WREN_AI_JS) problems.push({ line: 1, rule: 'no wren-ai.js in the public site', match: rel })
+    if (rel === WREN_KNOWLEDGE) problems.push({ line: 1, rule: 'no wren-knowledge.json in the public site', match: rel })
+    if (isHtml) {
+      for (const m of wrenEndpointMetas(text)) {
+        problems.push({ line: m.line, rule: 'no wren-endpoint meta in the public site', match: m.content ?? '' })
+      }
+    }
+  } else if (target === 'connected') {
+    if (rel === WREN_KNOWLEDGE) problems.push(...checkWrenKnowledge(Buffer.from(text, 'latin1').toString('utf8')))
+    if (isHtml) {
+      for (const m of wrenEndpointMetas(text)) {
+        if (m.content !== WREN_ENDPOINT) {
+          problems.push({ line: m.line, rule: `wren-endpoint meta content must be "${WREN_ENDPOINT}"`, match: m.content ?? '(none)' })
+        }
+      }
+    }
+  }
+  return problems
 }
 
 /** Scan every file under dir with the rules for target. Returns { files, problems: [{ file, line, rule, match }] }. */
@@ -107,10 +174,11 @@ export function scanTree(dir, target) {
   const files = listFiles(dir)
   const problems = []
   for (const abs of files) {
+    const rel = path.relative(dir, abs).split(path.sep).join('/')
     const text = fs.readFileSync(abs, 'latin1') // byte-exact, and safe for images and fonts
-    for (const p of scanText(abs, text, RULES[target])) {
-      problems.push({ file: path.relative(dir, abs).split(path.sep).join('/'), ...p })
-    }
+    const rules = RULES[target].filter((r) => !r.allow || !r.allow.includes(rel))
+    for (const p of scanText(abs, text, rules)) problems.push({ file: rel, ...p })
+    for (const p of wrenProblems(rel, text, target)) problems.push({ file: rel, ...p })
   }
   return { files: files.length, problems }
 }
