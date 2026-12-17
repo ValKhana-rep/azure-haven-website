@@ -469,7 +469,7 @@ async function notInjected(p, where) {
 // Words that would claim a booking exists or that something reached the Haven. "to be confirmed" and
 // "Nothing has been sent" are honest and allowed.
 function honestWording(text, where) {
-  const t = text.replace(/to be confirmed|not (yet )?confirmed|confirm you understand|nothing has been sent|has not been sent|not sent|until the front desk agrees/gi, '')
+  const t = text.replace(/to be confirmed|not (yet )?(a )?confirmed( booking)?|confirm you understand|nothing has been sent|has not been sent|not sent|until the front desk agrees/gi, '')
   const bad = t.match(/\b(booked|booking (is )?confirmed|reservation (is )?confirmed|is confirmed|confirmed|has been sent|we have received|we've received|cancelled|canceled|best rate)\b/i)
   expect(!bad, `${where}: misleading wording "${bad && bad[0]}"`)
 }
