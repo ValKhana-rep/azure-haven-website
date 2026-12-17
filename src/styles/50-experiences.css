@@ -6,10 +6,12 @@
 @layer pages {
   [data-page="experiences"] {
 
+    /* the hour label sits above the arc, never across it, at every width (as spa does): the arc's crest runs
+       under the label, so its foot clears the arc's top by a gap */
+    & .page-head > .page-head__hour { inset-block-end: calc(var(--arc-h) + var(--s3)); }
+
     @media (width < 40rem) {
       & .page-head__hour { white-space: normal; max-inline-size: calc(100% - var(--gutter)); }
-      /* the arc climbs steeply on a phone: set the label clear of its crest, not across it */
-      & .page-head > .page-head__hour { inset-block-end: calc(var(--arc-h) + var(--s3)); }
       /* room for a label that wraps to a second line (text zoom) above the arc */
       & .page-head:has(> .page-head__hour) { padding-block-end: calc(var(--arc-h) + var(--s8) + var(--s7)); }
     }
