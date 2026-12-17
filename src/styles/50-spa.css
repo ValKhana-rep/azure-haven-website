@@ -23,6 +23,9 @@
     .spa-intro .page-head__hour { position: static; translate: none; white-space: normal; padding-inline: 0; margin-block-start: var(--s5); }
   }
   .spa-intro .spa-intro__text { padding-block-end: calc(var(--arc-h) + var(--s4) + 2.75em); }
+  /* the hour label sits above the arc, never across it: the crest of the arc runs under the label's width,
+     so the label's foot clears the arc's top by a gap at every width */
+  .spa-intro .spa-intro__text > .page-head__hour { inset-block-end: calc(var(--arc-h) + var(--s3)); }
   .spa-intro__action .button { white-space: normal; max-inline-size: 100%; }
   /* phones: the arc climbs steeply, so the label sits clear of its crest instead of across it */
   @media (width < 40rem) {
