@@ -144,6 +144,11 @@
 .daychart[data-tone="dusk"], .daychart[data-tone="night"] {
   --day-ink: var(--night-ink); --day-ink-2: var(--night-2); --day-accent: var(--night-mag); --day-rule: var(--night-2);
 }
+/* The Night row sits on the navy night band (00-tokens.css re-maps its background), but the chart's ink
+   comes from the parent, which is still in the dawn tone. Re-map the row's own ink so it reads with JS off too. */
+.daychart__hour[data-tone="night"] {
+  --day-ink: var(--night-ink); --day-ink-2: var(--night-2); --day-accent: var(--night-mag); --day-rule: var(--night-2);
+}
 
 /* ---------- JS off (and before day.js runs): the whole day as an ordered timetable ---------- */
 .daychart__list { list-style: none; margin: 0 auto; padding: 0 var(--day-field); max-width: none; }
