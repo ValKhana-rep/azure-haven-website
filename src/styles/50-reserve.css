@@ -8,7 +8,7 @@
 
     /* ------------------------------------------------------------ intro */
     /* the form arrives with the script: hold the footer below the first screen so nothing jumps */
-    & .reserve { min-block-size: calc(100dvh - var(--header-h)); }
+    & .reserve { min-block-size: calc(100dvh - var(--header-bottom, var(--header-h))); }
     /* a long address may break at 200% text rather than push the page sideways */
     & .reserve a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
     /* Continue is a submit, and a submit marks every empty required field :user-invalid, including the
@@ -83,7 +83,8 @@
         grid-column: 2;
         grid-row: 1 / span 6;
         position: sticky;
-        inset-block-start: calc(var(--header-h) + var(--s5));
+        /* sticks below the fixed header's real bottom edge (--header-bottom), which grows at 200% text */
+        inset-block-start: calc(var(--header-bottom, var(--header-h)) + var(--s5));
       }
       /* nothing in the right column (the chooser, the confirmation): the left column takes the page */
       & .reserve__flow:has(.reserve-estimate[hidden]) > * { grid-column: 1 / -1; }

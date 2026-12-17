@@ -7,7 +7,7 @@
   [data-page="my-stays"] {
 
     /* the list arrives with the script: hold the footer below the first screen so nothing jumps */
-    & .my-stays { min-block-size: calc(100dvh - var(--header-h)); }
+    & .my-stays { min-block-size: calc(100dvh - var(--header-bottom, var(--header-h))); }
     & .my-stays a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
     & .my-stays__head { margin-block-end: var(--s7); }
     & noscript > .my-stays__routes { margin-block-start: var(--s5); }
