@@ -26,6 +26,13 @@ export default {
     </ul>
   </noscript>
 
+  <div class="my-stays__damaged" data-role="damaged" hidden>
+    <h2 class="my-stays__subhead" id="my-stays-damaged-title" tabindex="-1">Saved requests could not be read</h2>
+    <p data-role="damaged-count"></p>
+    <p>Nothing has been removed. Removing the unreadable data cannot be undone. It does not cancel anything with the Haven.</p>
+    <p><button type="button" class="button button--secondary" data-action="clear-damaged" data-testid="clear-damaged">Remove unreadable items</button></p>
+  </div>
+
   <div class="my-stays__unavailable" data-role="unavailable" hidden>
     <h2 class="my-stays__subhead" id="my-stays-unavailable-title">This browser cannot save requests</h2>
     <p>Storage is switched off here, which happens in some private windows and with some privacy settings. Requests cannot be kept or listed on this page.</p>
@@ -68,6 +75,18 @@ export default {
       <div class="my-stays__dialog-actions">
         <button value="keep" autofocus>Keep it</button>
         <button value="withdraw" data-testid="confirm-withdraw">Withdraw</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="my-stays__dialog" data-role="clear-dialog" aria-labelledby="my-stays-clear-title">
+    <form method="dialog" class="my-stays__dialog-form">
+      <h2 id="my-stays-clear-title">Remove unreadable items?</h2>
+      <p data-role="clear-what"></p>
+      <p>They cannot be opened or recovered in this browser. Readable requests stay. This does not cancel anything with the Haven.</p>
+      <div class="my-stays__dialog-actions">
+        <button value="keep" autofocus>Keep them</button>
+        <button value="remove" data-testid="confirm-clear">Remove unreadable items</button>
       </div>
     </form>
   </dialog>
