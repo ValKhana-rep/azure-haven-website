@@ -4,6 +4,13 @@
 //   node tools/build.mjs                 build every src/pages/*.mjs into site/<slug>.html
 //   node tools/build.mjs --strict        also fail (exit 1) when an expected page is missing or a check warns
 //   node tools/build.mjs --pages=DIR --out=DIR [--styles=DIR] [--assets=DIR]   build other page modules into another folder (tests, stubs)
+//   node tools/build.mjs --target=connected [--strict]   the connected build: same pages, written to dist-connected/
+//
+// Targets. "public" (the default) writes site/, the committed public site: nothing in it links to the Hub.
+// "connected" writes dist-connected/ (never committed): the same pages with the Hub's request links and copy
+// (page bodies receive { target } as their second argument). Its assets are copied from site/assets/{img,fonts,js}.
+// Every URL in both builds is relative, so either folder works under a sub-path such as /azure-haven/; the one
+// exception is the Hub's own root-relative /help/ links in the connected build, which are not checked here.
 //
 // One broken or missing page is reported and never stops the others. Exit code 1 if any page failed.
 // Also concatenates src/styles/*.css (filename order) into <out>/assets/css/site.css when any exist.
@@ -24,12 +31,20 @@ const args = Object.fromEntries(
     return [k, v ?? true]
   }),
 )
+const TARGETS = ['public', 'connected']
+const TARGET = args.target === undefined ? 'public' : args.target
+if (!TARGETS.includes(TARGET)) {
+  console.error(`FATAL  --target must be one of ${TARGETS.join(', ')} (got ${JSON.stringify(TARGET)})`)
+  process.exit(2)
+}
+const CONNECTED = TARGET === 'connected'
 const PAGES_DIR = path.resolve(ROOT, args.pages || 'src/pages')
-const OUT_DIR = path.resolve(ROOT, args.out || 'site')
+const OUT_DIR = path.resolve(ROOT, args.out || (CONNECTED ? 'dist-connected' : 'site'))
 const SITE_DIR = path.resolve(ROOT, args.assets || 'site') // assets (img, js, fonts) live here
 const STYLES_DIR = path.resolve(ROOT, args.styles || 'src/styles')
 const ICONS_FILE = path.join(SITE_DIR, 'assets/img/icons.svg')
 const STRICT = !!args.strict
+const HUB_PREFIX = '/help/' // the Haven's helpdesk, served at the host root beside this site; connected build only
 
 /** Pages the contract lists. Missing ones are reported, not fatal (unless --strict). */
 const EXPECTED = ['index', 'offers', 'stay', 'spa', 'dining', 'experiences', 'haven', 'faq', 'contact', 'reserve', 'my-stays', 'policies', '404']
@@ -280,6 +295,19 @@ function scanCss(src) {
     .map((p) => ({ line: lineAt(p.index), message: p.message }))
 }
 
+// ---------------------------------------------------------------- connected target: a fresh folder with the shared assets
+if (CONNECTED) {
+  if (path.resolve(OUT_DIR) === path.resolve(SITE_DIR)) {
+    console.error('FATAL  --target=connected must not write into the public site/ folder: give it another --out')
+    process.exit(2)
+  }
+  fs.rmSync(OUT_DIR, { recursive: true, force: true }) // never leave a page from an earlier build behind
+  for (const sub of ['img', 'fonts', 'js']) {
+    const from = path.join(SITE_DIR, 'assets', sub)
+    if (fs.existsSync(from)) fs.cpSync(from, path.join(OUT_DIR, 'assets', sub), { recursive: true })
+  }
+}
+
 // ---------------------------------------------------------------- CSS
 const cssOut = path.join(OUT_DIR, 'assets/css/site.css')
 let cssFiles = []
@@ -325,7 +353,7 @@ for (const f of pageFiles) {
     if (seenSlugs.has(page.slug)) throw new Error(`slug "${page.slug}" already used by ${seenSlugs.get(page.slug)}`)
     seenSlugs.set(page.slug, where)
 
-    const bodyOut = await page.body(data)
+    const bodyOut = await page.body(data, { target: TARGET })
     const body = String(bodyOut ?? '')
     if (!body.trim()) throw new Error('body returned nothing')
 
@@ -368,6 +396,7 @@ for (const b of built) {
     }
     for (const raw of urlsOf(r)) { // a file-backed <use href="file.svg#id"> goes through the asset check below too
       if (!raw || isExternalUrl(raw)) continue
+      if (CONNECTED && raw.startsWith(HUB_PREFIX)) continue // the Hub is another site: its pages are not in this build
       const [, file = '', hash = ''] = raw.match(/^([^#?]*)(?:\?[^#]*)?(?:#(.*))?$/) || []
       if (file === '' || file.endsWith('.html')) { // a page, or a #fragment on this page
         const target = file === '' ? b.slug : file.replace(/^\.\//, '').replace(/\.html$/, '')
@@ -424,7 +453,7 @@ for (const b of built) {
 
 // ---------------------------------------------------------------- report
 const out = []
-out.push(`Azure Haven build  pages: ${rel(PAGES_DIR)}  ->  ${rel(OUT_DIR)}`)
+out.push(`Azure Haven build${CONNECTED ? ' (target: connected)' : ''}  pages: ${rel(PAGES_DIR)}  ->  ${rel(OUT_DIR)}`)
 out.push(`  indexing: ${seoMod.ALLOW_SEARCH_INDEXING ? 'ALLOWED' : 'noindex (ALLOW_SEARCH_INDEXING = false in src/lib/seo.mjs)'}`)
 out.push(`  css: ${cssFiles.length ? `${cssFiles.length} file(s) -> ${rel(cssOut)}` : 'no src/styles/*.css yet; site.css not written'}`)
 const ok = built.filter((b) => !errors.some((e) => e.where === b.where))

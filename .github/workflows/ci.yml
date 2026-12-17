@@ -37,6 +37,28 @@ jobs:
       - name: Build the site
         run: node tools/build.mjs --strict
 
+      - name: Public build guard
+        # The public site never links to the Hub, never carries a Hub address or port, and has no fetch( in code.
+        run: node tools/qa/guard.mjs public site
+
+      - name: Connected build
+        # The same pages with the Hub's request links, written to dist-connected/ (never committed).
+        run: node tools/build.mjs --target=connected --strict
+
+      - name: Connected build guard
+        # No Hub address, no :809x port, and no fetch( or XMLHttpRequest. The /help/ links are the point of this build.
+        run: node tools/qa/guard.mjs connected dist-connected
+
+      - name: Pack the connected build
+        run: tar -czf azure-haven-connected.tar.gz -C dist-connected .
+
+      - name: Upload the connected build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: azure-haven-connected
+          path: azure-haven-connected.tar.gz
+          if-no-files-found: error
+
       - name: Committed site/ matches a fresh build
         shell: bash
         run: |
