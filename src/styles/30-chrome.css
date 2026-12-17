@@ -20,7 +20,9 @@
   /* JS off (data-js absent, including after the load fallback in layout.mjs): the header is static and in the flow.
      At 200% text the no-JS header is taller than a phone screen, and a fixed one would cover the whole page. */
   html:not([data-js]) .site-header { position: static; }
-  html[data-js] body { padding-block-start: var(--header-bottom, var(--header-h)); }
+  /* Until chrome.js measures --header-bottom, the fallback is the row plus its hairline, the header's height at 100% text,
+     so the page does not move by the border's 1px when the measurement lands. */
+  html[data-js] body { padding-block-start: var(--header-bottom, calc(var(--header-h) + var(--hair))); }
   .site-header[data-scrolled="true"] { border-block-end-color: var(--rule); }
   .site-header__inner {
     display: flex;
