@@ -32,9 +32,9 @@
     }
     & .haven-family__text > .haven-family__links { margin-block-start: var(--s6); }
     & .haven-family__links > li { margin: 0; }
-    /* at rest these underline in ink; magenta (the accent) appears on hover only */
+    /* these underline in ink at rest and on hover: magenta is only the primary action, focus and the hour dot */
     & .haven-family__links a { display: inline-block; padding-block: var(--s2); font-weight: 500; text-decoration-color: var(--ink); }
-    & .haven-family__links a:hover { text-decoration-color: var(--accent); }
+    & .haven-family__links a:hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
 
     & .haven-facts__title { font-size: var(--step-2); max-inline-size: none; }
     & .haven-facts__list {
@@ -90,45 +90,30 @@
       list-style: none;
       margin: 0;
       padding: 0;
-      counter-reset: place;
       display: block;
       border-block-end: var(--hair) solid var(--rule);
     }
+    /* no numerals: the places follow the day, not a count, and the map does not key them */
     & .haven-coast__place {
-      counter-increment: place;
       display: grid;
-      grid-template-columns: 2.25rem minmax(0, 1fr);
-      grid-template-areas: "num name" "num when" "num line";
-      gap: 0 var(--s4);
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "name" "when" "line";
+      gap: 0;
       block-size: auto;
       padding-block: var(--s5);
       border-block-start: var(--hair) solid var(--rule);
     }
     & .haven-coast__place:first-child { border-block-start-color: var(--rule-strong); }
-    & .haven-coast__place::before {
-      content: counter(place);
-      grid-area: num;
-      align-self: start;
-      display: grid;
-      place-items: center;
-      inline-size: 2rem;
-      block-size: 2rem;
-      margin-block-start: 0.1rem;
-      border: var(--hair) solid var(--rule-strong);
-      border-radius: 50%;
-      font: 400 var(--step--1) / 1 var(--serif);
-      font-variant-numeric: lining-nums tabular-nums;
-    }
     & .haven-coast__name { grid-area: name; margin: 0; font-size: var(--step-2); }
     & .haven-coast__name a { color: inherit; text-decoration-thickness: var(--hair); text-underline-offset: 0.2em; text-decoration-color: var(--rule); }
-    & .haven-coast__name a:hover { text-decoration-color: var(--accent); }
+    & .haven-coast__name a:hover { text-decoration-color: var(--fg); }
     & .haven-coast__when { grid-area: when; margin: var(--s1) 0 0; color: var(--fg-2); font-size: var(--step--1); font-weight: 500; }
     & .haven-coast__line { grid-area: line; margin: var(--s3) 0 0; max-inline-size: 34em; }
     & .haven-coast__trip { margin: 0; max-inline-size: 34em; }
     @media (width >= 48rem) {
       & .haven-coast__place {
-        grid-template-columns: 2.25rem minmax(0, 5fr) minmax(0, 6fr);
-        grid-template-areas: "num name line" "num when line" "num . line";
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+        grid-template-areas: "name line" "when line" ". line";
         grid-template-rows: auto auto 1fr;
         column-gap: var(--s5);
         align-items: baseline;

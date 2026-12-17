@@ -50,7 +50,7 @@
     text-decoration-thickness: 1px;
     text-underline-offset: 0.22em;
   }
-  .button--text:hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  .button--text:hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
   .button:focus-visible { outline-offset: 3px; border-radius: var(--radius-pill); }
   .button[aria-disabled="true"], :where(.button, dialog form button):disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
@@ -435,7 +435,7 @@
     letter-spacing: -0.01em;
   }
   .compare tbody th a { text-decoration-color: var(--rule); }
-  .compare tbody th a:hover { text-decoration-color: var(--accent); }
+  .compare tbody th a:hover { text-decoration-color: var(--fg); }
   /* rates: right-aligned, set in the serif, so the eye reads them as a rate card */
   .compare :is(td[class$="__price"], td[data-label="Per night"], td[data-label="Rate"], td[data-label="Price"], td[data-label="From"]) {
     text-align: end;
@@ -551,9 +551,22 @@
     justify-items: center;
     gap: var(--s4);
     text-align: center;
-    /* the contours stay in the bottom padding, never behind the text (DESIGN 5) */
-    background: var(--art-contours) center bottom / 100% calc(var(--section-y) + 2.5rem) no-repeat;
+    position: relative;
+    isolation: isolate;
     border-block-start: var(--hair) solid var(--rule);
+  }
+  /* the contours stay in the bottom padding, never behind the text (DESIGN 5). The art is cropped to that strip,
+     so its top edge fades out: no contour ends in a hard cut and no crest shows as a stray dash under the links. */
+  .closing::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    block-size: calc(var(--section-y) + 2.5rem);
+    z-index: -1;
+    pointer-events: none;
+    background: var(--art-contours) center bottom / cover no-repeat;
+    mask-image: linear-gradient(to top, #000 35%, transparent 95%);
   }
   .closing > :where(h2) { max-inline-size: 20ch; font-size: var(--step-4); }
   .closing > * + * { margin-block-start: 0; }
@@ -632,7 +645,7 @@
     background: linear-gradient(var(--accent), var(--accent)) center / 100% 1.5px no-repeat;
     transform: rotate(180deg);
   }
-  :where(.site-main) summary:hover { color: var(--fg); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
+  :where(.site-main) summary:hover { color: var(--fg); text-decoration: underline; text-decoration-color: var(--fg); text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
   :where(.site-main) summary:focus-visible { outline-offset: 2px; }
   :where(.site-main) details > :not(summary) { padding-block-end: var(--s5); max-inline-size: var(--measure); }
   :where(.site-main) details > :not(summary) > * + * { margin-block-start: var(--s3); }
