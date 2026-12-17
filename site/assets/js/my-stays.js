@@ -107,7 +107,7 @@
     var a = el('a', 'button button--secondary stay-record__email', 'Email this request (example address)')
     a.href = B.requestMailto(rec, email)
     a.setAttribute('data-testid', 'email-request')
-    a.setAttribute('aria-label', 'Email this request to the example address, reference ' + r.ref)
+    a.setAttribute('aria-label', 'Email this request (example address), reference ' + r.ref)
     return a
   }
 
