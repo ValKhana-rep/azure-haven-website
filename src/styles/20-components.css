@@ -217,7 +217,8 @@
     position: relative;
     margin: 0;
   }
-  :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) > img {
+  :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) > img,
+  :where(.site-main) > :first-child > :is(figure:not(.quote), [class$="__media"]):not(.page-head__aside) > :where(picture) > img {
     block-size: 100%;
     inline-size: 100%;
     object-fit: cover;

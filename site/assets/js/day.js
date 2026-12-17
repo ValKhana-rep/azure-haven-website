@@ -73,7 +73,7 @@
       panel.setAttribute('role', 'tabpanel')
       panel.setAttribute('aria-labelledby', b.id)
       panel.tabIndex = 0
-      // Photos stay lazy (the markup's default). select() makes the open hour's photo eager, and its neighbours' on interaction.
+      // Photos stay lazy (the markup's default). select() makes the open hour's photo and its neighbours' eager on interaction.
     })
     marks.appendChild(light)
     plate.insertAdjacentElement('afterend', tabs)
@@ -103,12 +103,13 @@
         buttons[k].tabIndex = on ? 0 : -1
         dots[k].setAttribute('data-state', on ? 'on' : 'off')
       })
-      // Images: the open hour's photo loads now; its neighbours load once the reader moves (not at start-up, when
-      // only one photo is on screen). Every other photo stays lazy, so a phone fetches one or three photos, not nine.
+      // Images: at start-up the open hour's photo stays lazy (the chart sits below the fold at every width, so it loads as
+      // the reader scrolls to it). Once the reader moves, the open hour and its neighbours load now. Every other photo
+      // stays lazy, so a phone fetches one or three photos, not nine.
       hours.forEach(function (li, k) {
         var im = li.querySelector('img')
         if (!im) return
-        if (k === i) im.loading = 'eager'
+        if (k === i) im.loading = first ? 'lazy' : 'eager'
         else if (!first && Math.abs(k - i) === 1) im.loading = 'eager'
         else im.loading = 'lazy'
       })
