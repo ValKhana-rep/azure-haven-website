@@ -643,7 +643,7 @@
     }
     // "I can't make it" is about cancelling only at the end of its clause, with a day, or for something booked. "Can't make it
     // before midnight" (a late check-in), "to the front desk" or "up the stairs" is about something else.
-    var CANT_MAKE_IT = /\b(cant|cannot|can not|wont|will not|unable to|not able to) make it(?=\s*([.,;:!?)]|$)| (and|but|so|or|because|since|due|do|does|will|what|can|is|are)\b| (today|tonight|tomorrow|after all|any ?more|this (?!far|way)\w+|next \w+)\b| on (the )?(\d|mon|tues?|wed|thur?s?|fri|sat|sun|jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)| (to|for) (dinner|(my|our|the) (\w+ )?(reservations?|bookings?|stays?|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|tables?|catamaran|excursions?|spa|weddings?|events?))\b)/
+    var CANT_MAKE_IT = /\b(cant|cannot|can not|wont|will not|unable to|not able to) make it(?=\s*([.,;:!?)]|$)| (and|but|so|or|because|since|due|do|does|will|what|can|is|are)\b| (today|tonight|tomorrow|after all|any ?more|this (?!far|way)\w+|next \w+)\b| on (the )?(\d|mon|tues?|wed|thur?s?|fri|sat|sun|jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)| (to|for) (dinner|breakfast|brunch|lunch|(my|our|the) (\w+ )?(reservations?|bookings?|stays?|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|breakfasts?|brunch(es)?|lunch(es)?|tables?|catamaran|excursions?|spa|weddings?|events?))\b)/
     // Cancelling, refunds and changes. Every such question gets the same answer (cancellationLines), whatever it names:
     // the words are never used to decide whether the stay rule applies, because the answer says so itself.
     var CANCEL_RE = /\b(cancel\w*|cancle\w*|cansel\w*|(non-?)?refund\w*|reimburse\w*|money back|call(ed|ing)? (it |this |that |everything )?off|reschedul\w*|postpon\w*|withdraw\w*|deposits? back|no longer (want|need)|no[- ]?shows?|not show(ing)? up|dont show up|(?<!\b(not|dont|never|to|wanna) )miss(ed|es|ing)? (my|our|the|this|that|a) (\w+ )?(reservations?|bookings?|stays?|arrival|check[- ]?in|appointments?|massages?|treatments?|sessions?|class(es)?|tours?|trips?|dinners?|tables?|catamaran|excursions?|spa)|back(ed|ing|s)? out|pull(ed|ing|s)? out of|push(ed|es|ing)? (my|our|the|this|that) (\w+ )?(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival|check-?in|trip|visit|dinner) (\w+ ){0,2}back|bring(ing|s)? (my|our|the|this|that) (\w+ )?(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival|check-?in|trip|visit|dinner) (\w+ ){0,2}forward|mov(e|ed|es|ing) (\w+ ){1,2}(reservations?|bookings?|stays?|rooms?|treatments?|massages?|tables?|dates?|arrival))\b/
@@ -727,6 +727,9 @@
         if (UNKNOWN_TOPICS[u][0].test(lower0)) return { type: 'none', tokens: [], topic: UNKNOWN_TOPICS[u][1] }
       }
       // "Room for 4 people" asks for the stays that fit. Packages come only when the guest asks about them.
+      // "The Cascade for four": a named restaurant, treatment, experience or package with a bare number is about that thing.
+      var forN = /\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/.test(lower0) && !ROOM_RE.test(lower0) && namedEntry(q)
+      if (forN) return { type: 'answer', entry: forN, score: 99, cov: 1, alts: [], tokens: [] }
       var party = partySize(lower0)
       if (party && !ROOM_RE.test(lower0.replace(/\bbath[\s-]?house\b/g, ' '))) {
         var thing = namedEntry(q)
