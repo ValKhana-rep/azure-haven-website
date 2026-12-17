@@ -37,6 +37,45 @@ function buildCss(css, { strict = false, name = 'site.css' } = {}) {
   return { code: r.status, text: `${r.stdout}${r.stderr}` }
 }
 
+const SLUGS = ['index', 'offers', 'stay', 'spa', 'dining', 'experiences', 'haven', 'faq', 'contact', 'reserve', 'my-stays', 'policies', '404']
+
+/**
+ * A complete site (every expected page, the head assets and the icon sprite) with one stylesheet, so the only
+ * warnings it can produce are the CSS ones. With a clean stylesheet it passes --strict.
+ */
+function cleanSite(css, { strict = false } = {}) {
+  const dir = path.join(tmp, `site-${counter++}`)
+  const pages = path.join(dir, 'pages')
+  const styles = path.join(dir, 'styles')
+  fs.mkdirSync(pages, { recursive: true })
+  fs.mkdirSync(styles, { recursive: true })
+  for (const slug of SLUGS) {
+    const extra = slug === 'policies' ? '<h2 id="cancellation">Cancellation</h2><h2 id="accessibility">Accessibility</h2>' : ''
+    fs.writeFileSync(path.join(pages, `${slug}.mjs`), [
+      'export default {',
+      `  slug: '${slug}', title: 'Fixture ${slug}', description: 'Fixture page ${slug} for the strict build.',`,
+      `  body: () => \`<section id="top"><h1>Fixture ${slug}</h1>${extra}<p>Text for ${slug}.</p></section>\`,`,
+      '}',
+      '',
+    ].join('\n'))
+  }
+  for (const f of ['img/favicon.ico', 'img/favicon-32.png', 'img/apple-touch-icon.png', 'js/chrome.js', 'js/concierge.js']) {
+    fs.mkdirSync(path.dirname(path.join(dir, 'assets', f)), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'assets', f), '')
+  }
+  fs.writeFileSync(path.join(dir, 'assets/img/icons.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><symbol id="i-x" viewBox="0 0 1 1"></symbol></svg>')
+  fs.writeFileSync(path.join(styles, 'site.css'), css)
+  const r = spawnSync(process.execPath, [
+    BUILD,
+    `--pages=${pages}`,
+    `--out=${path.join(dir, 'out')}`,
+    `--styles=${styles}`,
+    `--assets=${dir}`,
+    ...(strict ? ['--strict'] : []),
+  ], { encoding: 'utf8' })
+  return { code: r.status, text: `${r.stdout}${r.stderr}` }
+}
+
 /** The CSS warnings only: "  warn    <file>:<line>: <message>" lines. */
 const cssWarnings = (text) => text.split('\n').filter((l) => /^\s+warn\s.*\.css:\d+: /.test(l)).map((l) => l.trim())
 
@@ -98,6 +137,42 @@ describe('declarations outside rules', () => {
     assert.match(cssWarnings(text).join('\n'), /:2: declaration outside any rule: "padding: 0"/)
   })
 
+  test('a declaration with no semicolon before a rule inside @layer is reported, not read as part of the selector', () => {
+    const { text } = buildCss('@layer base { color: red\n.review { color: blue } }\n')
+    const w = cssWarnings(text)
+    assert.equal(w.length, 1)
+    assert.match(w[0], /:1: declaration outside any rule: "color: red"/)
+  })
+
+  test('a missing-semicolon declaration in a rule-only block is reported on its own line', () => {
+    const { text } = buildCss('@layer base {\n  .a { top: 0 }\n  margin: 0\n  .b { top: 0 }\n}\n')
+    assert.match(cssWarnings(text).join('\n'), /:3: declaration outside any rule: "margin: 0"/)
+  })
+
+  test('the descriptor block of @view-transition takes declarations', () => {
+    assert.deepEqual(cssWarnings(buildCss('@view-transition {\n  navigation: auto;\n}\n').text), [])
+  })
+
+  test('selectors with pseudo-classes, pseudo-elements, :is(), :where(), :not(), :has() and attribute colons are not declarations', () => {
+    const selectors = [
+      'a:hover, a:focus-visible { color: red }',
+      '.x::before { content: "a: b" }',
+      ':is(.a, .b):not(.c) .d { top: 0 }',
+      ':where(',
+      '  .e,',
+      '  .f:hover',
+      ') > .g { top: 0 }',
+      '[title="a: b"] { top: 0 }',
+      '.k,',
+      '[href^="https:"] { top: 0 }',
+      'input[type="text"]:focus { top: 0 }',
+      '.h:has(> .i) { top: 0 }',
+      '.j:nth-child(2n+1) { top: 0 }',
+    ]
+    assert.deepEqual(cssWarnings(buildCss(['@layer base {', ...selectors.map((l) => `  ${l}`), '}', ''].join('\n')).text), [])
+    assert.deepEqual(cssWarnings(buildCss([...selectors, ''].join('\n')).text), [])
+  })
+
   test('legitimate nesting passes: declarations in style rules, nested rules and at-rules, descriptors, keyframes', () => {
     const css = [
       '@layer base {',
@@ -137,6 +212,35 @@ describe('layer boundaries', () => {
   })
 })
 
+describe('at-rules', () => {
+  test('a block at-rule with no block inside @layer is reported', () => {
+    const w = cssWarnings(buildCss('@layer base { @media (width > 1px) }\n').text)
+    assert.equal(w.length, 1)
+    assert.match(w[0], /:1: at-rule needs a block: "@media \(width > 1px\)"/)
+  })
+
+  test('every block at-rule that ends with ; instead of a block is reported', () => {
+    const css = [
+      '@supports (display: grid);',
+      '@container card (width > 1px);',
+      '@scope (.a);',
+      '@starting-style;',
+      '@font-face;',
+      '@keyframes spin;',
+      '@page;',
+      '@property --x;',
+      '@view-transition;',
+      '',
+    ].join('\n')
+    assert.equal(cssWarnings(buildCss(css).text).length, 9)
+  })
+
+  test('@import, @charset, @namespace and the @layer statement end with ; and need no block', () => {
+    const css = '@import url(a.css);\n@charset "UTF-8";\n@namespace svg url(http://www.w3.org/2000/svg);\n@layer tokens, base;\n@layer base { .a { top: 0 } }\n'
+    assert.deepEqual(cssWarnings(buildCss(css).text), [])
+  })
+})
+
 describe('exit codes', () => {
   test('a warning does not fail the build without --strict', () => {
     const r = buildCss('@layer base {\n  .a { color: red }\n}\n.leak { color: blue }\n')
@@ -144,10 +248,17 @@ describe('exit codes', () => {
     assert.notEqual(r.code, 1, 'no-strict build must not fail on warnings alone')
   })
 
-  test('the same warning fails the build with --strict', () => {
-    const r = buildCss('@layer base {\n  .a { color: red }\n}\n.leak { color: blue }\n', { strict: true })
-    assert.equal(r.code, 1)
-    assert.match(r.text, /RESULT\s+FAILED in --strict mode/)
+  test('a complete site with a clean stylesheet passes --strict', () => {
+    const r = cleanSite('@layer base {\n  .a { color: red }\n}\n', { strict: true })
+    assert.equal(r.code, 0, r.text)
+    assert.deepEqual(cssWarnings(r.text), [])
+  })
+
+  test('the same CSS defect on that complete site fails --strict with exit 1 and names the warning', () => {
+    const r = cleanSite('@layer base {\n  .a { color: red }\n}\n.leak { color: blue }\n', { strict: true })
+    assert.equal(r.code, 1, r.text)
+    assert.match(r.text, /RESULT\s+FAILED in --strict mode: 1 warning\(s\)\./)
+    assert.match(cssWarnings(r.text).join('\n'), /:4: rule outside every @layer: "\.leak"/)
   })
 })
 

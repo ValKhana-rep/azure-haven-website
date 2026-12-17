@@ -16,14 +16,14 @@ let tmp
 before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ah-links-')) })
 after(() => { fs.rmSync(tmp, { recursive: true, force: true }) })
 
-/** A fixture folder: pages/<slug>.mjs for each entry, assets/ with the given files, no CSS. */
-function fixture(name, pages, assetFiles = []) {
+/** A fixture folder: pages/<slug>.mjs for each entry, assets/ with the given files (text: { file: content }), no CSS. */
+function fixture(name, pages, assetFiles = [], text = {}) {
   const dir = path.join(tmp, name)
   fs.mkdirSync(path.join(dir, 'pages'), { recursive: true })
   fs.mkdirSync(path.join(dir, 'styles'), { recursive: true })
   for (const f of assetFiles) {
     fs.mkdirSync(path.dirname(path.join(dir, 'assets', f)), { recursive: true })
-    fs.writeFileSync(path.join(dir, 'assets', f), '')
+    fs.writeFileSync(path.join(dir, 'assets', f), text[f] ?? '')
   }
   fs.mkdirSync(path.join(dir, 'assets'), { recursive: true })
   for (const [slug, body] of Object.entries(pages)) {
@@ -91,6 +91,52 @@ describe('link and asset checks', () => {
 
   test('the build still succeeds without --strict (broken links are warnings by default)', () => {
     assert.equal(code, 0)
+  })
+})
+
+describe('SVG <use> references to files', () => {
+  const sprite = '<svg xmlns="http://www.w3.org/2000/svg"><symbol id="here"><rect/></symbol><!-- <symbol id="old"></symbol> --></svg>'
+  const fx = fixture('use-files', {
+    a: '<svg><use href="#local-only"></use><use href="assets/img/sprite.svg#here"></use>'
+      + '<use href="assets/img/sprite.svg#absent"></use><use href="assets/img/sprite.svg#old"></use>'
+      + '<use href="assets/img/missing.svg#here"></use></svg>',
+  }, ['img/sprite.svg'], { 'img/sprite.svg': sprite })
+  const { warnings } = build(fx)
+
+  test('a file-backed <use> whose fragment id exists in that file is not reported', () => {
+    assert.doesNotMatch(warnings, /sprite\.svg#here|sprite\.svg: missing/)
+  })
+
+  test('a file-backed <use> whose fragment id is not in that file is reported', () => {
+    assert.match(warnings, /link "assets\/img\/sprite\.svg#absent": no id="absent" in assets\/img\/sprite\.svg/)
+  })
+
+  test('an id that is only commented out in the SVG file does not satisfy the fragment', () => {
+    assert.match(warnings, /link "assets\/img\/sprite\.svg#old": no id="old" in assets\/img\/sprite\.svg/)
+  })
+
+  test('a file-backed <use> to a missing file is reported like any other missing asset', () => {
+    assert.match(warnings, /missing\.svg: missing/)
+  })
+})
+
+describe('ids for fragment links', () => {
+  test('an id inside an HTML comment does not satisfy a fragment link, and a commented-out copy is not a duplicate', () => {
+    const fx = fixture('commented-ids', {
+      a: '<section id="top"><!-- <h2 id="gone">old</h2> --><p><a href="#gone">jump</a> <a href="b.html#gone">other page</a></p></section>',
+      b: '<section id="top"><h2 id="here">B</h2><!-- <p id="here">old copy</p> --></section>',
+    })
+    const { warnings } = build(fx)
+    assert.match(warnings, /link "#gone": no id="gone" on a\.html/)
+    assert.match(warnings, /link "b\.html#gone": no id="gone" on b\.html/)
+    assert.doesNotMatch(warnings, /duplicate id/)
+  })
+
+  test('an id in single quotes satisfies a fragment link, as the link check reads single-quoted links', () => {
+    const fx = fixture('single-quote-ids', {
+      a: "<section id='top'><h2 id='sq'>Quoted</h2><p><a href='#sq'>jump</a></p></section>",
+    })
+    assert.doesNotMatch(build(fx).warnings, /no id="sq"/)
   })
 })
 

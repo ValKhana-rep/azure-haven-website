@@ -116,8 +116,12 @@ const iconIds = new Set([...icons.matchAll(/<symbol[^>]*\sid="([^"]+)"/g)].map((
 //   3. when the file opens with `@layer <name> {`: a rule or declaration outside every @layer after that first
 //      layer has closed. Further @layer blocks may follow it (20-components.css, 50-index.css). A rule with a
 //      comment that says "unlayered" directly above it is allowed (30-chrome.css documents one that way).
-const DESCRIPTOR_AT = new Set(['property', 'font-face', 'page', 'counter-style', 'font-feature-values', 'position-try'])
+const DESCRIPTOR_AT = new Set(['property', 'font-face', 'page', 'counter-style', 'font-feature-values', 'position-try', 'view-transition'])
+// At-rules that end with ; and have no block. Every other at-rule must have one.
+const STATEMENT_AT = new Set(['import', 'charset', 'namespace', 'layer'])
 const DECLARATION = /^(?:--[\w-]+|-?[a-zA-Z_][\w-]*)\s*:/
+// A line of a rule's prelude that reads as a declaration: "color: red" (colon then whitespace). a:hover and ::before have no space after the colon.
+const DECLARATION_LINE = /^[ \t]*(?=-{0,2}[a-z][a-z0-9-]*[ \t]*:[ \t]+\S)/m
 
 /** Comments, strings and unquoted url(...) replaced by spaces (newlines kept), so the rest is code only. */
 function maskCss(src) {
@@ -203,7 +207,13 @@ function scanCss(src) {
   /** Text from `from` to `to` that is a statement or trailing text: only legal where rules are allowed if it is not an at-rule. */
   const checkStatement = (from, to) => {
     const text = masked.slice(from, to).trim()
-    if (!text || permissive() || text.startsWith('@')) return
+    if (!text) return
+    if (text.startsWith('@')) {
+      const name = (/^@([\w-]+)/.exec(text) || [])[1] || ''
+      if (!STATEMENT_AT.has(name)) found.push({ index: startOf(from, to), message: `at-rule needs a block: "${shown(src.slice(from, to))}"` })
+      return
+    }
+    if (permissive()) return
     const message = DECLARATION.test(text)
       ? `declaration outside any rule: "${shown(src.slice(from, to))}"`
       : `text outside any rule: "${shown(src.slice(from, to))}"`
@@ -218,6 +228,13 @@ function scanCss(src) {
     } else if (c === '{') {
       const at = startOf(pending, k)
       const text = masked.slice(at, k).trim()
+      // In a rule-only context a declaration with no semicolon would swallow the next rule's selector: "color: red" + ".x {".
+      const decl = permissive() ? null : DECLARATION_LINE.exec(masked.slice(at, k))
+      if (decl) {
+        const start = at + decl.index + decl[0].length
+        const nl = src.indexOf('\n', start)
+        found.push({ index: start, message: `declaration outside any rule: "${shown(src.slice(start, Math.min(nl === -1 ? k : nl, k)))}"` })
+      }
       if (text.startsWith('@')) {
         const name = (/^@([\w-]+)/.exec(text) || [])[1] || ''
         const kind = DESCRIPTOR_AT.has(name) ? 'desc' : /keyframes$/.test(name) ? 'keyframes' : 'rules'
@@ -306,8 +323,11 @@ for (const f of pageFiles) {
 }
 
 // ---------------------------------------------------------------- checks (warnings; never block a write)
+/** The id values in an HTML or SVG document, comments removed first so a commented-out element does not count. */
+const idsIn = (html) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/\sid=(?:"([^"]+)"|'([^']+)')/g)].map((m) => m[1] ?? m[2])
+
 const ids = new Map() // slug -> Set(id)
-for (const b of built) ids.set(b.slug, new Set([...b.doc.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])))
+for (const b of built) ids.set(b.slug, new Set(idsIn(b.doc)))
 const builtSlugs = new Set(built.map((b) => b.slug))
 
 const missingAssets = new Map() // absolute path -> slugs that use it
@@ -321,18 +341,18 @@ for (const b of built) {
     if (lvl > last + 1) warn(where, `heading jumps from h${last} to h${lvl}`)
     last = lvl
   }
-  const idList = [...doc.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
+  const idList = idsIn(doc)
   const dup = [...new Set(idList.filter((id, i) => idList.indexOf(id) !== i))]
   if (dup.length) warn(where, `duplicate id(s): ${dup.join(', ')}`)
   if (/<main[\s>]/.test(body)) warn(where, 'body contains its own <main>; the layout already provides it')
   if (/\bUSD\b|(?<![J\w])\$\d/.test(body.replace(/<script[\s\S]*?<\/script>/g, ''))) warn(where, 'bare "$" price or "USD" in the page (prices are J$, JMD)')
 
   for (const r of urlAttributes(doc)) {
-    if (r.tag === 'use') { // SVG sprite reference: <use href="#icon-name">
-      if (r.attr === 'href' && r.value.startsWith('#') && iconIds.size && !iconIds.has(r.value.slice(1))) warn(where, `icon "${r.value.slice(1)}" not in icons.svg`)
+    if (r.tag === 'use' && r.attr === 'href' && r.value.startsWith('#')) { // SVG sprite reference: <use href="#icon-name">
+      if (iconIds.size && !iconIds.has(r.value.slice(1))) warn(where, `icon "${r.value.slice(1)}" not in icons.svg`)
       continue
     }
-    for (const raw of urlsOf(r)) {
+    for (const raw of urlsOf(r)) { // a file-backed <use href="file.svg#id"> goes through the asset check below too
       if (!raw || isExternalUrl(raw)) continue
       const [, file = '', hash = ''] = raw.match(/^([^#?]*)(?:\?[^#]*)?(?:#(.*))?$/) || []
       if (file === '' || file.endsWith('.html')) { // a page, or a #fragment on this page
@@ -347,7 +367,13 @@ for (const b of built) {
       // Any other local URL is a file: under site/, or the generated site.css under the output folder.
       const name = safeDecode(file).replace(/^\/+/, '')
       const abs = path.join(name.startsWith('assets/css/') ? OUT_DIR : SITE_DIR, name)
-      if (fs.existsSync(abs) && fs.statSync(abs).isFile()) continue
+      if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+        if (r.tag === 'use' && hash) { // <use href="file.svg#id">: the id must be in that file
+          const frag = safeDecode(hash)
+          if (!idsIn(fs.readFileSync(abs, 'utf8')).includes(frag)) warn(where, `link "${raw}": no id="${frag}" in ${file}`)
+        }
+        continue
+      }
       if ((r.tag === 'a' || r.tag === 'area') && !/\.[a-z0-9]+$/i.test(file)) { warn(where, `link "${raw}" is not a page link`); continue }
       missingAssets.set(abs, [...(missingAssets.get(abs) || []), b.slug])
     }
