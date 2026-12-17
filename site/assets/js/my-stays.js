@@ -96,17 +96,18 @@
     return (q.estimate ? 'From ' : '') + money(q.total) + (q.totalNote ? ' — ' + q.totalNote : '') + '. Not a quote or a charge.'
   }
 
-  /** The primary action: the same mailto the saved screen offers, built from the stored request. */
+  /** The same mailto the saved screen offers, built from the stored request. The inbox is an example address in this
+      demo, so the button says so and is not the primary action. */
   function emailLink(r) {
     var email = data && data.contact && data.contact.email
     if (!email || !B || !B.requestMailto) return null
     var rec = {}
     Object.keys(r).forEach(function (k) { rec[k] = r[k] })
     try { rec.quote = B.quote(data, r) } catch (e) { rec.quote = null }
-    var a = el('a', 'button button--primary stay-record__email', 'Email this request to the front desk')
+    var a = el('a', 'button button--secondary stay-record__email', 'Email this request (example address)')
     a.href = B.requestMailto(rec, email)
     a.setAttribute('data-testid', 'email-request')
-    a.setAttribute('aria-label', 'Email this request to the front desk, reference ' + r.ref)
+    a.setAttribute('aria-label', 'Email this request (example address), reference ' + r.ref)
     return a
   }
 
