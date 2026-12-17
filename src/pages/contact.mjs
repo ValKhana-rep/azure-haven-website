@@ -55,7 +55,7 @@ export default {
     <p class="contact-form__how" id="message-how">This opens your own email app with the message already written. Nothing is sent from this site: you send it from your mail app.</p>
   </div>
   <form class="contact-form__form" id="contact-form" method="get" action="${c.emailHref}" aria-describedby="message-how"
-    data-default-to="${c.email}">
+    data-default-to="${c.email}" data-hides-reserve-bar>
     <div class="field contact-form__field contact-form__field--topic">
       <label for="cf-topic">What is it about?</label>
       <select id="cf-topic" name="subject">
