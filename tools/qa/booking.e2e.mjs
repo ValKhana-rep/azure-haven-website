@@ -824,6 +824,51 @@ test('storage blocked: no crash, no fake reference, details kept, my-stays expla
   expect((await p.locator('h1').count()) === 1, 'my-stays lost its h1 with storage blocked')
 })
 
+/** The last screen when nothing was saved: it says so, and no reference, "saved" claim or My stays link is left. */
+async function unsavedScreen(p, where) {
+  const s = p.locator('[data-reserve-saved]')
+  expect(await s.isVisible(), `${where}: the finished request is not shown`)
+  const t = await s.innerText()
+  expect(/^Request not saved/.test(t.trim()), `${where}: title is not "Request not saved": "${t.slice(0, 60)}"`)
+  expect(t.includes('We couldn’t save this request in your browser. Copy or email the details now.'), `${where}: the unsaved message is missing`)
+  expect(!/Saved here|Request saved|is saved|Request reference|your reference|View in My stays/i.test(t), `${where}: still claims the request was saved, or names a reference: "${t}"`)
+  expect(!/AH-[A-Z0-9]{6}/.test(t), `${where}: shows a reference`)
+  const mail = decodeURIComponent(await p.locator('[data-reserve-mailto]').getAttribute('href'))
+  expect(mail.includes(PERSON.name) && /Not saved on the Azure Haven website/.test(mail) && !/Saved only in my browser/.test(mail), `${where}: the email text is wrong: "${mail}"`)
+  // the copy must also be right for the build under test (--site=dist-connected runs these cases on the connected one)
+  const hub = (await p.locator('[data-reserve]').getAttribute('data-delivery')) === 'hub'
+  expect(/paste them into the request; there is no reference to include/.test(t) === hub, `${where}: ${hub ? 'the connected build does not say to paste the details without a reference' : 'the public build mentions a ticket'}`)
+  expect(/My tickets/.test(t) === hub, `${where}: My tickets wording does not match the build`)
+}
+
+test('storage blocked: the form and the last screen never say the request is saved', async () => {
+  const p = await open({ blockStorage: true })
+  await reserve(p, 'sea-grape-suite')
+  await runFlow(p, { ...CASES.stay.req, guests: 2 }, { max: 6, onStep: async (pp, i) => {
+    const t = await bodyText(pp)
+    expect(!/Saved here, not yet sent|your request stays in this browser|request is saved only in this browser/i.test(t), `step ${i + 1} says the request is saved`)
+  } })
+  await unsavedScreen(p, 'storage blocked')
+})
+
+for (const [why, name] of [['full', 'QuotaExceededError'], ['refused', 'SecurityError']]) {
+  test(`storage ${why} at the moment of saving: the request is shown as not saved`, async () => {
+    const p = await open()
+    // the small probe and draft writes work; only saving the request throws
+    await p.addInitScript((errName) => {
+      const set = Storage.prototype.setItem
+      Storage.prototype.setItem = function (k, v) {
+        if (this === window.localStorage && k !== 'ah.__probe') throw new DOMException('no', errName)
+        return set.call(this, k, v)
+      }
+    }, name)
+    await reserve(p, 'sea-grape-suite')
+    const r = await runFlow(p, { ...CASES.stay.req, guests: 2 }, { max: 6 })
+    expect(!r.ref, 'a reference was shown although the save failed')
+    await unsavedScreen(p, `storage ${why}`)
+  })
+}
+
 test('JavaScript off: reserve and my-stays are readable, the email/phone route is shown', async () => {
   const p = await open({ js: false })
   await reserve(p, 'sea-grape-suite')

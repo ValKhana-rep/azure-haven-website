@@ -169,7 +169,10 @@
   html[data-js][data-nav-collapsed] .site-nav__link {
     display: block;
     padding-block: var(--s3);
-    font: 300 clamp(1.75rem, 1.4rem + 2vw, 2.25rem) / 1.2 var(--serif);
+    /* 13.9vw: at 320px with 200% text "Experiences" (5.3em) still fits its line whole; at 100% text the clamp is always the
+       smaller */
+    font: 300 min(clamp(1.75rem, 1.4rem + 2vw, 2.25rem), 13.9vw) / 1.2 var(--serif);
+    overflow-wrap: break-word;
     background: none;
   }
   /* a short screen (under 20rem tall, as the media query counts rem) with large text: a two-line item plus its
@@ -370,6 +373,7 @@
     padding-block-start: var(--s4);
     border-block-start: var(--hair) solid var(--rule);
   }
+  .site-footer__legal .demo-notice { flex: 1 0 100%; max-inline-size: none; min-inline-size: 0; }
   .site-footer__utility { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
   .site-footer__utility li { margin: 0; }
   .site-footer__utility a { text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
@@ -412,6 +416,8 @@
      the Ask button stay reachable inside it (focusing the input scrolls it into view). Nothing spills past the cap. */
   .wren {
     --bg: var(--paper);
+    --pad: min(var(--s5), 6.5vw); /* large text must not spend a phone's width on the panel's side padding */
+    container: wren / inline-size;
     position: fixed;
     inset: calc(var(--header-bottom, var(--header-h)) + var(--s2)) var(--inset) auto auto;
     z-index: calc(var(--z-wren) + 1);
@@ -439,7 +445,7 @@
     grid-template-columns: minmax(min-content, 1fr) auto; /* min-content: the name stays whole at 200% text on a phone */
     align-items: center;
     gap: var(--s1) var(--s3);
-    padding: var(--s4) min(var(--s5), 6.5vw) var(--s3);
+    padding: var(--s4) var(--pad) var(--s3);
     border-block-end: var(--hair) solid var(--rule);
   }
   .wren__title { font: 400 var(--step-2) / 1.1 var(--serif); }
@@ -459,7 +465,7 @@
     min-block-size: 4rem;
     overflow: auto;
     overscroll-behavior: contain;
-    padding: var(--s2) var(--s5);
+    padding: var(--s2) var(--pad);
   }
   .wren__log:focus-visible { outline-offset: -3px; }
   .wren__msg { padding-block: var(--s3); }
@@ -479,7 +485,7 @@
     min-block-size: 2.5rem;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: var(--s2) var(--s5) var(--s3);
+    padding: var(--s2) var(--pad) var(--s3);
     border-block-start: var(--hair) solid var(--rule);
   }
   .wren__chips { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); margin-block-start: var(--s2); }
@@ -500,13 +506,14 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--s2);
-    padding: var(--s3) var(--s5);
+    padding: var(--s3) var(--pad);
     border-block-start: var(--hair) solid var(--rule);
   }
   .wren__label { grid-column: 1 / -1; font-weight: 600; }
   .wren__input {
+    min-inline-size: 0;
     min-block-size: 2.75rem;
-    padding: 0.5rem 0.75rem;
+    padding: 0.5rem min(0.75rem, 3.2vw);
     border: var(--hair) solid var(--sea-blue-2);
     border-radius: var(--radius-field);
     background: var(--white);
@@ -522,8 +529,12 @@
     font-weight: 600;
   }
   .wren__send:hover { background: #00293D; }
+  /* a phone with large text (rem follows the root size): the Ask button goes under the input, which keeps the full width */
+  @container wren (width < 16rem) {
+    .wren__form { grid-template-columns: minmax(0, 1fr); }
+  }
   .wren__help { grid-column: 1 / -1; color: var(--fg-2); font-size: var(--step--2); }
-  .wren__note { padding: 0 var(--s5) var(--s4); color: var(--fg-2); font-size: var(--step--2); }
+  .wren__note { padding: 0 var(--pad) var(--s4); color: var(--fg-2); font-size: var(--step--2); }
   @media (width < 40rem) {
     .wren {
       inset: calc(var(--header-bottom, var(--header-h)) + var(--s2)) var(--s2) auto var(--s2);

@@ -2,6 +2,7 @@
 // Follows design/BOOKING-SPEC.md. With JS off this is a phone-and-email page with every item and price;
 // reserve.js reveals and drives the form (chooser, then steps 1 to 3, then the saved confirmation).
 import { html, price, href } from '../lib/helpers.mjs'
+import { demoNotice } from '../lib/demo-notice.mjs'
 
 const KINDS = [
   { kind: 'stay', list: 'stays', label: 'A stay', legend: 'Which suite or villa?', page: 'stay', plural: 'Suites and villas' },
@@ -65,6 +66,7 @@ export default {
   <header class="reserve__intro">
     <h1 class="reserve__title">Request a <span class="reserve__title-word">reser&shy;va&shy;tion</span></h1>
     <p class="reserve__lede">Request a stay, a holiday package, a treatment, a table or an experience. Three short steps; for your details we ask only a name, an email and a phone number.${hub ? ' It is a request, not a confirmed booking. You save it here, then raise it in My tickets with your Haven guest login.' : ''}</p>
+    ${demoNotice(data)}
     <p class="reserve__currency">Prices are in US dollars (USD).</p>
   </header>
 
@@ -73,7 +75,7 @@ export default {
     <p class="reserve-offline__why">The request form needs JavaScript, which is off or blocked in this browser. Phone or email works just as well.</p>
     <dl class="reserve-offline__contacts">
       <div class="reserve-offline__contact"><dt>Phone</dt><dd><a href="${c.phoneHref}">${c.phone}</a>. The front desk is ${frontDesk}.</dd></div>
-      <div class="reserve-offline__contact"><dt>Email</dt><dd><a href="${mailto}">${c.email}</a></dd></div>
+      <div class="reserve-offline__contact"><dt>Email</dt><dd><a href="${mailto}">${c.email}</a> ${c.emailNote}</dd></div>
     </dl>
     <p class="reserve-offline__tell">Tell us what you would like, your dates (or the day and time), how many guests, your name and a phone number.</p>
     <p class="reserve-offline__policy">${p.cancellation} ${p.cancellationScopeNote} <a href="${href('policies', 'cancellation')}">Read the full policy</a></p>
@@ -88,7 +90,7 @@ export default {
   </section>
 
   <div class="reserve__flow" data-reserve-flow hidden>
-    <p class="reserve__honesty-line">Times and dates are Jamaica time. ${hub ? 'Your request is saved only in this browser until you raise it in My tickets.' : 'Your request is saved only in this browser.'}</p>
+    <p class="reserve__honesty-line"><span>Times and dates are Jamaica time.<span data-reserve-if-storage> ${hub ? 'Your request is saved only in this browser until you raise it in My tickets.' : 'Your request is saved only in this browser.'}</span></span></p>
     <p class="reserve__storage-banner" data-reserve-storage-banner hidden>This browser is not letting the site save anything (private browsing or blocked site data). You can still fill in the form and email it, but the request will not be kept.</p>
     <p class="visually-hidden" role="status" data-reserve-announce></p>
 
@@ -179,7 +181,7 @@ export default {
         <div class="field field--transfer field--check" data-reserve-field="transfer" data-show-for="stay package">
           <input class="field__check" type="checkbox" id="reserve-transfer" name="transfer" value="yes" data-testid="transfer" aria-describedby="reserve-transfer-help reserve-error-transfer">
           <label class="field__label" for="reserve-transfer">Request an airport transfer from Montego Bay (MBJ)</label>
-          <p class="field__help" id="reserve-transfer-help">The Haven meets guests at Montego Bay (MBJ) and drives to the Haven in about thirty-five minutes. We do not have a transfer price to show here. Ask the front desk for it. Put your flight number and arrival time in the note on the next step.</p>
+          <p class="field__help" id="reserve-transfer-help">The Haven meets guests at Montego Bay (MBJ) and drives to the Haven in about 90 minutes. We do not have a transfer price to show here. Ask the front desk for it. Put your flight number and arrival time in the note on the next step.</p>
           <p class="field__error" id="reserve-error-transfer" data-testid="error-transfer" hidden></p>
         </div>
       </section>
@@ -211,7 +213,7 @@ export default {
         </div>
         <div class="field field--ack field--check" data-reserve-field="ack">
           <input class="field__check" type="checkbox" id="reserve-ack" name="ack" value="yes" required data-testid="ack" aria-describedby="reserve-error-ack">
-          <label class="field__label" for="reserve-ack">${hub ? 'I understand this request is saved only in this browser and is not sent to the Haven until I raise it in My tickets.' : 'I understand this request is saved only in this browser and has not been sent to the Haven.'}</label>
+          <label class="field__label" for="reserve-ack" data-reserve-ack-label>${hub ? 'I understand this request is saved only in this browser and is not sent to the Haven until I raise it in My tickets.' : 'I understand this request is saved only in this browser and has not been sent to the Haven.'}</label>
           <p class="field__error" id="reserve-error-ack" data-testid="error-ack" hidden></p>
         </div>
       </section>
@@ -247,16 +249,21 @@ export default {
       <div class="reserve-honesty" data-delivery-local>
         ${hub
           ? html`<p><strong>Saved here, not yet sent.</strong> This request is saved only in this browser on this device. It is not sent to the Haven until you raise it in <a href="${HUB_LINK}">My tickets</a>.</p>
-        <p>To reach the front desk by email or phone instead: <a href="${c.emailHref}">${c.email}</a>, <a href="${c.phoneHref}">${c.phone}</a>.</p>`
+        <p>To reach the front desk by email or phone instead: <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}, <a href="${c.phoneHref}">${c.phone}</a>.</p>`
           : html`<p><strong>Nothing has been sent. This request is saved only in this browser on this device.</strong></p>
-        <p>Clearing this browser’s site data removes it. To reach the Haven, email or phone: <a href="${c.emailHref}">${c.email}</a>, <a href="${c.phoneHref}">${c.phone}</a> (front desk ${frontDesk}).</p>`}
+        <p>Clearing this browser’s site data removes it. To reach the Haven, email or phone: <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}, <a href="${c.phoneHref}">${c.phone}</a> (front desk ${frontDesk}).</p>`}
+      </div>
+      <div class="reserve-honesty" data-reserve-unsaved hidden>
+        <p><strong>We couldn’t save this request in your browser. Copy or email the details now.</strong></p>
+        <p>Nothing has been sent to the Haven. The details are lost when you close or reload this page.${hub ? '' : html` Or phone the front desk: <a href="${c.phoneHref}">${c.phone}</a>.`}</p>
       </div>
       <p class="reserve-saved__actions">
-        ${hub ? html`<a class="button button--primary" href="${HUB_LINK}">${HUB_SEND}</a>
+        ${hub ? html`<a class="button button--primary" href="${HUB_LINK}" data-reserve-if-saved>${HUB_SEND}</a>
         ` : ''}<a class="button ${hub ? 'button--secondary' : 'button--primary'}" href="${c.emailHref}" data-reserve-mailto>Email this request to the front desk</a>
         <button class="button button--secondary" type="button" data-reserve-copy-details>Copy request details</button>
       </p>${hub ? html`
-      <p class="reserve-saved__hub">Sign in with your Haven guest login, then include your reference and dates in the request. In the form, choose Booking as the type.</p>` : ''}
+      <p class="reserve-saved__hub" data-reserve-if-saved>Sign in with your Haven guest login, then include your reference and dates in the request. In the form, choose Booking as the type.</p>
+      <p class="reserve-saved__hub" data-reserve-if-unsaved hidden>Copy the request details first. Then open <a href="${HUB_LINK}">My tickets</a>, sign in with your Haven guest login and paste them into the request; there is no reference to include. In the form, choose Booking as the type.</p>` : ''}
       <p class="reserve-saved__copy-fallback" data-reserve-copy-fallback hidden>
         <label for="reserve-copy-text">Select the text and press Ctrl+C or Cmd+C to copy it.</label>
         <textarea id="reserve-copy-text" readonly rows="6" data-reserve-copy-text></textarea>
@@ -273,7 +280,7 @@ export default {
 
   <section class="reserve-direct" aria-labelledby="reserve-direct-title" data-reserve-direct hidden>
     <h2 class="reserve-direct__title" id="reserve-direct-title">Rather phone or email?</h2>
-    <p>The front desk is ${frontDesk}: <a href="${c.phoneHref}">${c.phone}</a>, or write to <a href="${mailto}">${c.email}</a>.</p>
+    <p>The front desk is ${frontDesk}: <a href="${c.phoneHref}">${c.phone}</a>, or write to <a href="${mailto}">${c.email}</a> ${c.emailNote}.</p>
   </section>
 </div>`
   },

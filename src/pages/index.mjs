@@ -1,4 +1,4 @@
-import { html, price, img, href, reserveHref, OPENER_ART, OPENER_SIZES } from '../lib/helpers.mjs'
+import { html, price, img, href, staysOnly, reserveHref, OPENER_ART, OPENER_SIZES } from '../lib/helpers.mjs'
 import { dayCurve, spot } from '../lib/chart.mjs'
 
 // The data file was written for a one-page site: its links are in-page hashes (#rooms, #spa ...).
@@ -161,9 +161,7 @@ const gettingHere = (data) => {
   </section>`
 }
 
-// The hero line sits beside "See holiday offers", so the rule says that it is for stays (policies.cancellationScopeNote).
-const staysOnly = (rule) => `Stays: ${rule.charAt(0).toLowerCase()}${rule.slice(1)}`
-
+// The rule sits beside "See holiday offers", so it says that it is for stays (staysOnly).
 const heroText = (data) => html`
       <p class="hero__place">${data.brand.location}</p>
       <h1 id="hero-heading" class="hero__heading">${data.hero.headline}</h1>

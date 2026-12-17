@@ -10,7 +10,8 @@ const root = path.resolve(here, '../..')
 const sandbox = { module: { exports: {} } }
 vm.runInNewContext(fs.readFileSync(path.join(root, 'site/assets/js/concierge.js'), 'utf8'), sandbox, { filename: 'concierge.js' })
 const AH = sandbox.module.exports
-const data = (await import(pathToFileURL(path.join(root, 'content/site-data.mjs')).href)).default
+const { dataForTarget } = await import(pathToFileURL(path.join(root, 'src/lib/demo-notice.mjs')).href)
+const data = dataForTarget((await import(pathToFileURL(path.join(root, 'content/site-data.mjs')).href)).default, 'public')
 const wren = AH.concierge.createEngine(data)
 
 // [query, expected entry id or 'none', note]
@@ -257,6 +258,57 @@ const cases = [
   ['How do I make a reservation?', 'reserve'],
   ['What is the address?', 'location'],
   ['Are there activities for kids?', 'children'],
+  // "offer" and "include" never choose an answer by themselves: what is offered must be on the site
+  ...['babysitting', 'snorkeling', 'kayaking', 'childcare', 'car rental', 'manicures', 'salsa dancing'].map((x) => [`Do you offer ${x}?`, 'none']),
+  ['Is babysitting available?', 'none'],
+  ['Do you have a babysitting service?', 'none'],
+  ['Is snorkeling included?', 'none'],
+  ['Can I rent a car?', 'none'],
+  ['What services do you offer?', 'none'],
+  ['Do you offer massages?', 'spa'],
+  ['Do you offer cooking classes?', 'yard-cooking-class'],
+  ['Do you offer late checkout?', 'check-in-and-check-out'],
+  ['What does the spa offer?', 'spa'],
+  ['Is wifi included?', 'wifi-and-work'],
+  ['Do you offer wedding packages?', 'events-and-weddings'],
+  ['Is the airport transfer included?', 'airport-transfers'],
+  ['What is included in the Sea Grape Suite?', 'sea-grape-suite'],
+  ['Do you have availability?', 'reserve'],
+  // "offers" the noun is the packages
+  ['Any offers?', 'offers'],
+  ['What offers do you have?', 'offers'],
+  // taxes, fees, service charges, tips and all-inclusive are not on the site
+  ...['Are taxes included?', 'Is tax included in the price?', 'taxes', 'Are there any fees?', 'Is there a resort fee?', 'Are there service charges?', 'Is there a service charge?',
+    'Is gratuity included?', 'Are gratuities included?', 'Should I tip?', 'Are tips included?', 'Any tips for the staff?', 'Are you all inclusive?', 'Is it all-inclusive?'].map((q) => [q, 'none']),
+  ['Any tips for packing?', 'what-to-pack'],
+  // words that are spelled right are never "repaired" into this site's words (start -> star -> review, service -> serve)
+  ['What time does Little Turtle start?', 'children'],
+  ['Little Turtle', 'children'],
+  ['start', 'none'],
+  ['service', 'none'],
+  // "can't make it": cancelling only at the end of a clause, with a day, or for something booked
+  ["We can't make it before midnight. Can we check in late?", 'check-in-and-check-out'],
+  ["I can't make it to the front desk. What's your phone number?", 'contact'],
+  ['I cannot make it for my spa appointment', 'cancellation-policy'],
+  ...["What if I can't make it?", "We can't make it tomorrow", "I can't make it this weekend", "Sorry, we won't make it after all", "I can't make it to my massage", "We can't make it to dinner",
+    'I am unable to make it on 26 December', "I can't make it and need to tell you", 'We cannot make it for our cooking class'].map((q) => [q, 'cancellation-policy']),
+  // a named restaurant, treatment, experience or package comes before the number of guests
+  ['Can I book the Cascade for four people?', 'the-cascade'],
+  ['Twilight Couples Massage for two', 'twilight-couples-massage'],
+  ['Twilight Couples Massage for two people', 'twilight-couples-massage'],
+  ['Can 4 people go to Blue Hole?', 'blue-hole-and-falls'],
+  ['Sorrel for 3 guests', 'sorrel-and-sea-moss'],
+  ['Twelve Days of Haven for 2 people', 'twelve-days-of-haven'],
+  ['A massage for 2 people', 'spa'],
+  ['room for 4', 'party-4'],
+  ['Can I book a room for 4 people near The Cascade?', 'party-4'],
+  ['Do you have space for 4 people?', 'party-4'],
+  // a demonstration site, and Wren says so
+  ...['Is this real?', 'Is this a real hotel?', 'Is Azure Haven real?', 'Is this a demo?', 'Does Azure Haven exist?', 'Are you a real hotel?', 'Is this site legit?'].map((q) => [q, 'demo']),
+  ['Are you a real person?', 'identity'],
+  // the owner's figures of 2026-12-17
+  ['How far is it from Montego Bay?', 'airport-transfers'],
+  ['How long is the cooking class?', 'yard-cooking-class'],
 ]
 
 let failed = 0
@@ -270,6 +322,7 @@ const total = cases.length
 
 // Structural and honesty checks
 const checks = []
+const all0 = () => wren.entries.map((e) => e.lines.join(' ') + ' ' + e.links.map((l) => l.label).join(' ; ')).join('\n')
 const check = (name, ok) => checks.push([name, !!ok])
 
 check('at least 40 query cases', total >= 40)
@@ -277,6 +330,10 @@ check('missing out on views or a missed call is not a cancellation', ['Will I mi
 check('a first-night price question is not the cancellation answer', ['What does the first night cost?', 'How much is the first night?'].every((q) => { const r = wren.search(q); return !(r.type === 'answer' && r.entry.id === 'cancellation-policy') }))
 check('moving furniture or a shuttle leaving is not a cancellation', ['Can you bring a chair forward?', 'Can you push the chair back?', 'When does the shuttle pull out?', 'Can I move to Jamaica?'].every((q) => { const r = wren.search(q); return !(r.type === 'answer' && r.entry.id === 'cancellation-policy') }))
 check('small talk is not an answer', wren.search('hello').type === 'hello' && wren.search('thank you').type === 'thanks')
+check('the drive from Montego Bay is about 90 minutes, from every answer that gives it', ['airport-transfers', 'location'].every((id) => /about 90 minutes/.test(wren.byId[id].lines.join(' '))) && !/\b35\b|thirty-five/.test(wren.entries.map((e) => e.lines.join(' ')).join(' ')))
+check('the cooking class takes 5 hours', /\b5 hours\b/.test(wren.byId['yard-cooking-class'].lines.join(' ')) && /\(5 hours, /.test(wren.byId.experiences.lines.join(' ')))
+check('taxes, tips and all-inclusive: Wren says what the site does not say, with the front desk', [['Are taxes included?', /taxes, service charges or other fees/], ['Should I tip?', /tips are included/], ['Are you all inclusive?', /all-inclusive/]].every(([q, re]) => { const a = wren.noAnswer(wren.search(q).topic); return re.test(a.lines[0]) && /front desk/.test(a.lines[0]) && a.lines.join(' ').includes(data.contact.phone) }))
+check('the demo answer is the notice with the phone number, and the emails are marked as examples', wren.byId.demo.lines[0] === data.demoNotice && data.demoNotice.includes(data.contact.phone) && all0().split(data.contact.email).slice(1).every((t) => t.startsWith(' (example address)')))
 check('empty and too-long input are handled', wren.search('   ').type === 'empty' && wren.search('x'.repeat(501)).type === 'toolong')
 const none = wren.noAnswer()
 const noneText = none.lines.join(' ') + none.links.map((l) => l.href).join(' ')

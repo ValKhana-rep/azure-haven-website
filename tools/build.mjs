@@ -31,6 +31,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { usesSprite } from '../src/lib/sprite.mjs'
 import { minifyCss } from './minify-css.mjs'
 import { connectedConcierge } from '../src/lib/connected-concierge.mjs'
+import { dataForTarget } from '../src/lib/demo-notice.mjs'
 import { wrenKnowledge, WREN_KNOWLEDGE_FILE } from '../src/lib/wren-knowledge.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -105,7 +106,7 @@ const isExternalUrl = (u) => /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(u)
 // ---------------------------------------------------------------- shared inputs (fatal if broken)
 let data, layoutMod, seoMod
 try {
-  data = (await import(pathToFileURL(path.join(ROOT, 'content/site-data.mjs')).href)).default
+  data = dataForTarget((await import(pathToFileURL(path.join(ROOT, 'content/site-data.mjs')).href)).default, TARGET)
   layoutMod = await import(pathToFileURL(path.join(ROOT, 'src/layout.mjs')).href)
   seoMod = await import(pathToFileURL(path.join(ROOT, 'src/lib/seo.mjs')).href)
 } catch (e) {

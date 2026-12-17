@@ -12,6 +12,7 @@
 //   <body data-page="<slug>"> on every page
 import { html, raw, esc, href, keepTimes } from './lib/helpers.mjs'
 import { headTags, scriptJson } from './lib/seo.mjs'
+import { demoNotice } from './lib/demo-notice.mjs'
 
 /** Primary navigation, in the order from content/COPY.md section 2. */
 export const NAV = [
@@ -114,7 +115,7 @@ function footer(page, data) {
           <address class="site-footer__address">
             <p>${c.address}</p>
             <p><a href="${c.phoneHref}">${c.phone}</a></p>
-            <p><a href="${c.emailHref}">${c.email}</a></p>
+            <p><a href="${c.emailHref}">${c.email}</a> ${c.emailNote}</p>
           </address>
           ${data.hours && data.hours.length
             ? html`<dl class="site-footer__hours">
@@ -123,6 +124,7 @@ function footer(page, data) {
             : ''}
         </div>
         <div class="site-footer__legal">
+          ${demoNotice(data)}
           <ul class="site-footer__utility">
             ${link('policies', 'Cancellation policy', POLICY_ANCHORS.cancellation)}
             ${link('policies', 'Accessibility', POLICY_ANCHORS.accessibility)}

@@ -482,7 +482,8 @@
       lines.push('Estimate: ' + (q.estimate ? 'From ' : '') + formatPrice(q.total) + (q.totalNote ? ' (' + q.totalNote + ')' : '') +
         ' (US dollars, USD; not a quote or a charge)')
     }
-    lines.push('', 'Saved only in my browser on the Azure Haven website; this email is the request.')
+    lines.push('', rec && rec.ref ? 'Saved only in my browser on the Azure Haven website; this email is the request.'
+      : 'Not saved on the Azure Haven website; this message is the request.')
     return lines.join('\n')
   }
   /** The mailto: target (address plus subject and body) for a saved or just-saved request. */

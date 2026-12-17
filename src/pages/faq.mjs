@@ -20,7 +20,7 @@ export default {
   title: 'Guest FAQ',
   description:
     'Check-in and check-out, airport transfers, day guests at the spa, children, cancellation, events, Wi-Fi and what to pack.',
-  body: (data) => {
+  body: (data, { target } = {}) => {
     const items = new Map(data.faq.items.map((i) => [i.id, i]))
     const p = data.policies
     const hoursOf = (start) => data.hours.find((h) => h.place.startsWith(start))
@@ -36,7 +36,7 @@ export default {
       'spa-day-guests': { label: 'See the Bath House treatments', href: href('spa') },
       'children': { label: `See ${villa.name}`, href: href('stay', villa.id) },
       'cancellation-policy': { label: 'Read the full policy', href: href('policies') },
-      'events-and-weddings': { label: `Write to ${data.contact.eventsEmail}`, href: `mailto:${data.contact.eventsEmail}` },
+      'events-and-weddings': { label: `Write to ${data.contact.eventsEmail} ${data.contact.emailNote}`, href: `mailto:${data.contact.eventsEmail}` },
       'wifi-and-work': { label: `See ${mahoe.name}`, href: href('stay', mahoe.id) },
     }
 
@@ -95,7 +95,7 @@ ${GROUPS.map((g) => html`
 
 <section class="closing faq-help" aria-labelledby="faq-help-title">
   <h2 class="faq-help__title" id="faq-help-title">Not answered here</h2>
-  <p>Ask Wren, which searches the answers on this site, or write to the front desk. To book, send a reservation request.</p>
+  <p>Ask Wren, which ${target === 'connected' ? 'answers with AI help from this site’s published information' : 'searches the answers on this site'}, or write to the front desk. To book, send a reservation request.</p>
   <ul class="faq-help__links">
     <li><a class="button button--primary faq-help__primary" href="${reserveHref()}">Request a reservation</a></li>
     <li><a class="link" href="${href('contact')}">Contact the front desk</a></li>

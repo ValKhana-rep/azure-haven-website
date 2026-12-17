@@ -68,7 +68,7 @@ Optional prefill parameters (all validated; an invalid one is dropped and a poli
 | firefly-beach-kitchen | Firefly Beach Kitchen | table | from US$85 | "Lunch"; no hours published | |
 | blue-hole-and-falls | Blue Hole & Falls | experience | US$165 | half day | guided morning |
 | sunrise-catamaran | Sunrise Catamaran | experience | US$145 | 3 hours | leaves at first light |
-| yard-cooking-class | Yard Cooking Class | experience | US$110 | 4 hours | market at eight, cook at eleven, eat at one |
+| yard-cooking-class | Yard Cooking Class | experience | US$110 | 5 hours | market at eight, cook at eleven, eat at one |
 
 
 
@@ -251,7 +251,7 @@ Messages (`{x}` is filled in; dates are written out in full, in Jamaica terms):
 
 ## 9. Transfer request (stay and package only)
 
-Checkbox: "Request an airport transfer from Montego Bay (MBJ)". Help: "The Haven meets guests at Montego Bay (MBJ) and drives to the Haven in about thirty-five minutes. No transfer price is published, so none is shown; ask the front desk for it. Put your flight number and arrival time in the note, and include them when you email the request." Stored as `transfer: { requested: true }`. Never added to the estimate. Not offered for treatments, tables or experiences. The original mentions only arrival transfers, so no departure transfer option exists.
+Checkbox: "Request an airport transfer from Montego Bay (MBJ)". Help: "The Haven meets guests at Montego Bay (MBJ) and drives to the Haven in about 90 minutes. No transfer price is published, so none is shown; ask the front desk for it. Put your flight number and arrival time in the note, and include them when you email the request." Stored as `transfer: { requested: true }`. Never added to the estimate. Not offered for treatments, tables or experiences. The original mentions only arrival transfers, so no departure transfer option exists.
 
 ## 10. Record shape and the one backend seam
 
@@ -476,7 +476,7 @@ Assume Jamaica "now" is **Wednesday 16 December 2026, 10:00 am** (UTC 15:00) unl
 | T-75 | `#saved-AH-ZZZZZZ` | Chooser (step 0 with no draft) with "We could not find that request in this browser." and a My stays link; never a blank step 1. |
 | T-76 | Two saves | Different references. Force the random function to repeat once: second attempt used, still unique. |
 | T-77 | `localStorage.setItem` throws QuotaExceededError | Save returns `code: "quota"`; message on review; entered data kept. |
-| T-78 | `localStorage` access throws SecurityError | Banner on step 1; button reads "Show my request"; "Request ready to email" layout, no reference, mailto works. |
+| T-78 | `localStorage` access throws SecurityError | Banner on step 1; button reads "Show my request"; "Request not saved" screen: "We couldn't save this request in your browser. Copy or email the details now.", no reference, no "saved" wording, mailto works. The same screen when the save itself fails. |
 | T-79 | 50 stored records, save a 51st | `code: "limit"`; message in section 10. |
 | T-80 | Call `submitReservation` with a record missing `contact.email` | `{ ok: false, code: "invalid", fields: { "contact.email": ... } }`; nothing stored. |
 | T-81 | Replace `submitReservation` body with a stub returning `delivery: "received"` | "Nothing has been sent" notices not rendered; no other file edited. |

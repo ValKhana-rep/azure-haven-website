@@ -19,6 +19,8 @@
 //   [currency-line]     a page that shows any US$ price must say "Prices are in US dollars (USD)".
 //   [cancellation]      every cancellation mention must state the whole rule (free, seven days, before arrival,
 //                       first night retained). Short link / heading / question labels are exempt.
+//   [cancellation-scope] the rule is for stays only: wherever it is printed, "Stays: " stands right before it or the shared
+//                       scope note (policies.cancellationScopeNote) is in the same <section>.
 //   [link-*]            every href/src/srcset/poster/action/use/CSS url(): file exists (exact case), hash target
 //                       exists, no root-absolute or directory links, no javascript:. A plain https <a href> the visitor
 //                       clicks (e.g. Google Maps) is allowed; page-load requests to other hosts (img, script, link, css) are not.
@@ -198,6 +200,8 @@ function analyse(file) {
   const jsonBlobs = []
   const cssChunks = []
   const svgNeedsName = []
+  const page = { text: '', pos: 0 }
+  const sections = [page] // visible text by innermost <section>; the page itself holds the rest
   const stack = []
   let cap = null, capDepth = 0, derivedDepth = 0
 
@@ -218,6 +222,10 @@ function analyse(file) {
   }
 
   for (const tk of toks) {
+    if (tk.t === 'text') {
+      const home = stack.findLast((el) => el.section)?.section ?? page
+      home.text += decode(tk.text)
+    }
     if (tk.t === 'text') { addText(decode(tk.text), tk.pos); continue }
     if (tk.t === 'raw') {
       if (tk.name === 'title') { brk(); const t = decode(tk.text); full.add(t, tk.pos); pr.add(t, tk.pos); cl.add(t, tk.pos); brk() }
@@ -264,13 +272,14 @@ function analyse(file) {
     if (name === 'svg' && attrs.role === 'img' && !attrs['aria-label'] && !attrs['aria-labelledby']) svgNeedsName.push(pos)
     if (VOID.has(name) || tk.selfClose) continue
     const el = { name, attrs }
+    if (name === 'section') { el.section = { text: '', pos }; sections.push(el.section) }
     if ('data-derived-price' in attrs) { el.derived = true; derivedDepth++ }
     if (EXEMPT.has(name) && !cap) { cap = new Buf(); capDepth = 1; el.captureStart = true }
     stack.push(el)
   }
   // svg role=img needs a <title> child; look ahead in source
   const svgBad = svgNeedsName.filter((pos) => { const e = src.indexOf('</svg', pos); return !/<title[\s>]/i.test(src.slice(pos, e < 0 ? undefined : e)) })
-  const res = { file, src, lineOf, ids, links, imgs, jsonBlobs, cssChunks, svgBad, full: full.done(), cl: cl.done(), pr: pr.done() }
+  const res = { file, src, lineOf, ids, links, imgs, jsonBlobs, cssChunks, svgBad, sections, full: full.done(), cl: cl.done(), pr: pr.done() }
   analyseCache.set(file, res)
   return res
 }
@@ -438,7 +447,22 @@ function imgAltProblems(alt, src, hidden) {
 const POLICY_WORDS = /\b(free|fee|charge[sd]?|refund\w*|retain\w*|(?:\w+\s+)days|first night|arrival|flexible|anytime|any time|penalt\w*|deadline|notice|policy applies|no[- ]charge)\b/i
 // A scope note says where the rule does not reach (the shared sentence policies.cancellationScopeNote). It is not a
 // restatement of the rule, so it is not checked as one.
-const SCOPE_NOTE = /\bapplies to stays\b/i
+const SCOPE_NOTE = /\bcovers stays only\b/i
+/** [cancellation-scope]: the innermost <section> texts that print the rule without saying it is for stays, as [{ pos, text }].
+    The scope is "Stays: " or "For stays: " right before the rule, or policies.cancellationScopeNote in the same section. */
+function unscopedRules(sections, rule, note) {
+  const flat = (s) => s.replace(/\s+/g, ' ').trim().toLowerCase()
+  const want = flat(rule).split('. ')[0].replace(/\.$/, '') // "free cancellation up to seven days before arrival"
+  const out = []
+  for (const s of sections) {
+    const text = flat(s.text)
+    if (text.includes(flat(note))) continue
+    for (let i = text.indexOf(want); i >= 0; i = text.indexOf(want, i + 1)) {
+      if (!/\bstays: $/.test(text.slice(0, i))) { out.push({ pos: s.pos, text: text.slice(Math.max(0, i - 30), i + want.length) }); break }
+    }
+  }
+  return out
+}
 const CANCEL_PARTS = [
   [/\bfree\b/i, '"free"'],
   [/\b(seven|7)[\s-]*days?\b/i, '"seven days"'],
@@ -483,6 +507,10 @@ function checkPage(file) {
     // split into sentences only when the line holds more than one statement about cancelling
     const missing = CANCEL_PARTS.filter(([re]) => !re.test(l.text)).map(([, n]) => n)
     if (missing.length) add('cancellation', file, lineOf(l.pos), `incomplete cancellation statement (missing ${missing.join(', ')}): "${l.text.slice(0, 140)}"`)
+  }
+
+  for (const u of unscopedRules(a.sections, data.policies.cancellation, data.policies.cancellationScopeNote)) {
+    add('cancellation-scope', file, lineOf(u.pos), `the cancellation rule is printed without its stays scope ("Stays: …" or policies.cancellationScopeNote in the same section): "${u.text}"`)
   }
 
   // prices

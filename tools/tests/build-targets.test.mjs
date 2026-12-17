@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { stripJsComments, FETCH_CALL, HUB_PATH, scanTree } from '../qa/guard.mjs'
 import siteData from '../../content/site-data.mjs'
 import { publicFacts, wrenKnowledge, INTERNAL_KEYS, WREN_KNOWLEDGE_FILE } from '../../src/lib/wren-knowledge.mjs'
+import { dataForTarget } from '../../src/lib/demo-notice.mjs'
 import { WREN_ENDPOINT } from '../../src/layout.mjs'
 import { connectedConcierge, EDITS, PRIVACY_NOTE } from '../../src/lib/connected-concierge.mjs'
 
@@ -123,7 +124,7 @@ describe('connected target', () => {
     assert.match(read(out, 'contact.html'), /<a href="\/help\/my-tickets\/new">Raise a request<\/a>/)
     assert.match(read(out, 'my-stays.html'), /<a href="\/help\/my-tickets">My tickets<\/a>/)
     const reserve = read(out, 'reserve.html')
-    assert.match(reserve, /<a class="button button--primary" href="\/help\/my-tickets\/new">Send request to the Haven<\/a>/)
+    assert.match(reserve, /<a class="button button--primary" href="\/help\/my-tickets\/new" data-reserve-if-saved>Send request to the Haven<\/a>/)
     assert.doesNotMatch(reserve, /method="post"/i)
     assert.doesNotMatch(reserve, /action="\/help/)
     for (const f of ['contact.html', 'my-stays.html', 'reserve.html']) {
@@ -148,6 +149,62 @@ describe('connected target', () => {
       assert.match(read(out, f), /In the form, choose Booking as the type\./, f)
       assert.doesNotMatch(read(SITE, f), /choose Booking as the type/, f)
     }
+  })
+
+  test('every page of both builds carries the demonstration notice, in its own words, and no reply promise', () => {
+    const call = `For real enquiries, call <a href="${siteData.contact.phoneHref}">${siteData.contact.phone}</a>.</p>`
+    const notice = (middle) => `<p class="demo-notice" data-demo-notice>Azure Haven is a demonstration site. ${middle}${call}`
+    const texts = { public: notice('Requests are not monitored. '), connected: notice('') }
+    for (const [target, dir] of [['public', SITE], ['connected', out]]) {
+      for (const f of listHtml(dir)) {
+        const html = read(dir, f)
+        const early = ['contact.html', 'reserve.html'].includes(f) // also near the top, before any details are asked for
+        assert.equal(html.split(texts[target]).length - 1, early ? 2 : 1, `${target} ${f}`)
+        assert.ok(html.lastIndexOf('data-demo-notice') > html.indexOf('<footer class="site-footer"'), `${target} ${f}: not in the footer`)
+        if (early) assert.ok(html.indexOf('data-demo-notice') < html.indexOf('<form'), `${target} ${f}: after the form`)
+        assert.doesNotMatch(html, /same day|same-day/i, `${target} ${f}: reply promise`)
+        if (target === 'connected') assert.doesNotMatch(html, /Requests are not monitored/, f)
+        // every printed address is marked as an example
+        const text = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, '')
+        for (const after of text.split(/@azurehaven\.example/).slice(1)) assert.match(after, /^ \(example address\)/, `${target} ${f}: an unmarked address`)
+      }
+    }
+  })
+
+  test('the policies say where a raised request is held and that Ask Wren uses an AI service; the public ones say neither', () => {
+    const con = read(out, 'policies.html').replace(/<script[\s\S]*?<\/script>/g, '')
+    const pub = read(SITE, 'policies.html').replace(/<script[\s\S]*?<\/script>/g, '')
+    for (const id of ['arrival', 'privacy']) {
+      const section = con.slice(con.indexOf(`<section class="policy" id="${id}"`)).split('</section>')[0]
+      assert.match(section, /until you raise it in <a href="\/help\/my-tickets">My tickets<\/a>/, `#${id}: My tickets`)
+      assert.match(section, /held in the Haven’s guest desk/, `#${id}: held in the guest desk`)
+    }
+    assert.match(con, /Ask Wren are sent to an AI service, so please do not include personal details\./)
+    assert.doesNotMatch(con, /Nothing is sent to us|nothing is sent to us|Nothing is stored on a server/)
+    assert.doesNotMatch(pub, /My tickets|guest desk|\bAI\b/)
+    assert.match(pub, /Nothing is sent to us\./)
+    assert.match(pub, /Nothing is stored on a server/)
+  })
+
+  test('deleting in My stays: the connected copy says a request already sent stays with the Haven; the public copy is unchanged', () => {
+    const note = (dir) => /<p data-role="delete-note">([\s\S]*?)<\/p>/.exec(read(dir, 'my-stays.html'))[1]
+    assert.match(note(out), /removes only the copy in this browser/)
+    assert.match(note(out), /to change or cancel it, reply on your ticket in <a href="\/help\/my-tickets">My tickets<\/a>\./)
+    assert.doesNotMatch(read(out, 'my-stays.html'), /Nothing was sent to the Haven/)
+    assert.match(note(SITE), /Nothing was sent to the Haven\. If you have already emailed or phoned the front desk about it, contact them to cancel\./)
+  })
+
+  test('the unsaved request screen: both builds say it was not saved; only the connected one says to paste into a ticket', () => {
+    for (const dir of [out, SITE]) assert.match(read(dir, 'reserve.html'), /data-reserve-unsaved hidden>\s*<p><strong>We couldn’t save this request in your browser\. Copy or email the details now\./)
+    assert.match(read(out, 'reserve.html'), /data-reserve-if-unsaved hidden>.*paste them into the request; there is no reference to include/)
+    assert.doesNotMatch(read(SITE, 'reserve.html'), /paste them into/)
+  })
+
+  test('the Haven and FAQ pages are true for the connected build, and the public wording stays', () => {
+    assert.match(read(out, 'haven.html'), /nothing is sent to the hotel until you raise it in <a href="\/help\/my-tickets">My tickets<\/a>\./)
+    assert.match(read(SITE, 'haven.html'), /nothing is sent to the hotel\.<\/p>/)
+    assert.match(read(out, 'faq.html'), /Ask Wren, which answers with AI help from this site’s published information,/)
+    assert.match(read(SITE, 'faq.html'), /Ask Wren, which searches the answers on this site,/)
   })
 
   test('the request copy says it is a request, not a confirmed booking, and names the Haven guest login', () => {
@@ -239,12 +296,13 @@ describe('connected target', () => {
     const file = path.join(out, WREN_KNOWLEDGE_FILE)
     assert.equal(WREN_KNOWLEDGE_FILE, 'assets/data/wren-knowledge.json')
     const text = fs.readFileSync(file, 'utf8')
-    assert.equal(text, wrenKnowledge(siteData), 'the file is not what wrenKnowledge(site-data) gives')
+    assert.equal(text, wrenKnowledge(dataForTarget(siteData, 'connected')), 'the file is not what wrenKnowledge(site-data) gives')
     assert.equal(text, `${JSON.stringify(JSON.parse(text), null, 2)}\n`, 'not pretty-printed with two spaces')
     const json = JSON.parse(text)
     assert.equal(json.generatedFrom, 'content/site-data.mjs')
     // The facts the pages show are there.
     assert.equal(json.brand.name, siteData.brand.name)
+    assert.equal(json.demoNotice, `Azure Haven is a demonstration site. For real enquiries, call ${siteData.contact.phone}.`)
     assert.equal(json.policies.checkIn, siteData.policies.checkIn)
     assert.equal(json.policies.cancellation, siteData.policies.cancellation)
     assert.equal(json.contact.phone, siteData.contact.phone)

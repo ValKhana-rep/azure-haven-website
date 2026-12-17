@@ -1,5 +1,6 @@
 import { html, price, reserveHref, href } from '../lib/helpers.mjs'
 import { compass } from '../lib/chart.mjs'
+import { demoNotice } from '../lib/demo-notice.mjs'
 
 // Topics in the message form. `to` picks the recipient: events go to the events address.
 const topics = (c) => [
@@ -37,16 +38,17 @@ export default {
 
     // The other way in sits beside the form on wide screens and below it on narrow ones. Focus must follow what is seen
     // (WCAG 2.4.3), so it is in the markup at both places and 50-contact.css displays exactly one of them.
-    const fallback = (place) => html`<p class="contact-form__fallback contact-form__fallback--${place}">Prefer to write it yourself? <a href="${c.emailHref}?body=${mailBody}">Open an email to ${c.email}</a>, or call <a href="${c.phoneHref}">${c.phone}</a>.</p>`
+    const fallback = (place) => html`<p class="contact-form__fallback contact-form__fallback--${place}">Prefer to write it yourself? <a href="${c.emailHref}?body=${mailBody}">Open an email to ${c.email}</a> ${c.emailNote}, or call <a href="${c.phoneHref}">${c.phone}</a>.</p>`
 
     return html`
 <section class="page-head contact-intro" id="contact-intro" aria-labelledby="contact-title">
   <div class="page-head__text contact-intro__text">
     <h1 class="page-head__title contact-intro__title" id="contact-title">${c.formHeading}</h1>
     <p class="page-head__lede contact-intro__lede">${c.formCopy.replace('the concierge', 'Wren')}</p>
+    ${demoNotice(data)}
     <dl class="contact-intro__ways">
       <div class="contact-intro__way"><dt class="contact-intro__label">Call</dt><dd><a class="contact-intro__route-link" href="${c.phoneHref}">${c.phone}</a></dd></div>
-      <div class="contact-intro__way"><dt class="contact-intro__label">Write</dt><dd><a class="contact-intro__route-link" href="${c.emailHref}">${c.email}</a></dd></div>
+      <div class="contact-intro__way"><dt class="contact-intro__label">Write</dt><dd><a class="contact-intro__route-link" href="${c.emailHref}">${c.email}</a> ${c.emailNote}</dd></div>
     </dl>
     <p class="contact-intro__route">To book a stay, a package, a treatment, a table or an experience, <a href="${reserveHref()}">request a reservation</a>. This page is for questions.${target === 'connected' ? html` Already planning a stay? <a href="/help/my-tickets/new">Raise a request</a> in the Haven's guest desk: sign in with your Haven guest login. In the form, choose Booking as the type. It's a request, not a confirmed booking.` : ''}</p>
     <p class="page-head__hour"><span class="page-head__hour-name">Night</span> The front desk is ${c.frontDesk.toLowerCase()}</p>
@@ -99,7 +101,7 @@ export default {
   <div class="contact-events__text">
     <h2 class="contact-events__title" id="events-title">Weddings, boardroom days and events at ${house.name}</h2>
     <p>${house.description}</p>
-    <p>Write to <a href="mailto:${c.eventsEmail}">${c.eventsEmail}</a>${eventsPack.replace(/^Write to\s*/, '').replace(/^and/, ' and')}</p>
+    <p>Write to <a href="mailto:${c.eventsEmail}">${c.eventsEmail}</a>${eventsPack.replace(/^Write to\s*/, ' ')}</p>
     <p>${house.name} is also a private residence to stay in, sleeping up to ${house.guests}, from ${price(house.price)} ${house.priceUnit}. We do not publish event prices, so ask for one in your message. ${data.priceNotice}</p>
     <p><a class="link" href="${href('stay', 'blue-mahoe-house')}">See ${house.name}</a></p>
   </div>

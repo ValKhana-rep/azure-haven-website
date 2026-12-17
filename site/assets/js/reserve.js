@@ -127,6 +127,7 @@
     var busy = false
     var savedRef = '' // set once a request is saved; the flow will not save it a second time
     var storageOK = booking.storageAvailable()
+    var emailText = contact.email + (contact.emailNote ? ' ' + contact.emailNote : '') // the address as printed in a message
     var announceTimer = null
     var lastAnnounced = ''
 
@@ -136,6 +137,9 @@
     if (!storageOK) {
       $('[data-reserve-storage-banner]', root).hidden = false
       ui.submit.textContent = 'Show my request'
+      // Nothing can be saved here, so the form must not say that it will be.
+      $('[data-reserve-ack-label]', form).textContent = 'I understand this request cannot be saved in this browser and has not been sent to the Haven.'
+      $$('[data-delivery-local]', form).concat($$('[data-reserve-if-storage]', root)).forEach(function (el) { el.hidden = true })
     }
 
     /* ---------- reading the form ---------- */
@@ -266,7 +270,7 @@
       var help = ''
       if (item.kind === 'stay') help = item.name + ' is listed for up to ' + guestsText(item.guests) + '.'
       else if (item.kind === 'package' && !lim.fixed) help = 'Listed as a family villa, for up to ' + guestsText(lim.max) + '. Ask the front desk how the price changes with the number of guests.'
-      else if (item.kind === 'table') help = 'For a group larger than ' + GROUP_MAX + ', write to ' + contact.email + ' or phone the front desk on ' + contact.phone + '.'
+      else if (item.kind === 'table') help = 'For a group larger than ' + GROUP_MAX + ', write to ' + emailText + ' or phone the front desk on ' + contact.phone + '.'
       $('[data-reserve-guests-help]', form).textContent = help
 
       // dates
@@ -332,7 +336,7 @@
       var v = req[dateKey]
       if (isISO(v) && v > limitDate) e[dateKey] = 'Requests can be made up to ' + longDate(limitDate) + ' (two years ahead).'
       if (item.kind === 'stay' && isISO(req.arrive) && isISO(req.depart) && booking.nights(req.arrive, req.depart) > MAX_NIGHTS) {
-        e.depart = 'A request here is limited to ' + MAX_NIGHTS + ' nights. For a longer stay, write to ' + contact.email + '.'
+        e.depart = 'A request here is limited to ' + MAX_NIGHTS + ' nights. For a longer stay, write to ' + emailText + '.'
       }
       if (item.kind === 'treatment') {
         var staying = stayingValue()
@@ -356,7 +360,7 @@
       }
       if (req.guests === null) e.guests = 'Choose how many people.'
       else if ((item.kind === 'table' || item.kind === 'experience') && req.guests > GROUP_MAX) {
-        e.guests = 'For a group larger than ' + GROUP_MAX + ', write to ' + contact.email + ' or phone the front desk on ' + contact.phone + '.'
+        e.guests = 'For a group larger than ' + GROUP_MAX + ', write to ' + emailText + ' or phone the front desk on ' + contact.phone + '.'
       }
       if (req.name.length > 100) e.name = 'Please keep your name to 100 characters or fewer.'
       if (req.notes.length > 500) e.notes = 'Please keep the note to 500 characters or fewer.'
@@ -380,7 +384,8 @@
           if (!all[k] || /already passed in Jamaica|No start times are left|day guests book/.test(local[k])) all[k] = local[k]
         })
       }
-      if (!f.ack.checked) all.ack = 'Tick the box to confirm you understand this request is saved only in this browser.'
+      if (!f.ack.checked) all.ack = storageOK ? 'Tick the box to confirm you understand this request is saved only in this browser.'
+        : 'Tick the box to confirm you understand this request cannot be saved in this browser.'
       if (n === 'all') return all
       var out = {}
       Object.keys(all).forEach(function (k) {
@@ -680,11 +685,14 @@
           busy = false
           ui.submit.disabled = false
           ui.submit.textContent = 'Save my request'
+          // Blocked or full storage: the request is finished but was not kept, so the guest gets it to copy or email.
+          if (err && (err.code === 'storage-unavailable' || err.code === 'storage-full')) { showSaved(rec, true); return }
           var msg = (err && err.message) || 'Your request was not saved.'
           notice([textNode(msg + ' Nothing you entered has been lost. '), linkNode('my-stays.html', 'Open My stays')], true)
         })
     }
 
+    /** The last screen. Without a reference nothing was saved: it says so, and shows no reference and no "saved" wording. */
     function showSaved(rec, focus) {
       step = 'saved'
       var local = !rec.delivery || rec.delivery === 'local'
@@ -694,8 +702,11 @@
       ui.progress.hidden = true
       ui.estimate.hidden = true
       ui.saved.hidden = false
-      $$('[data-delivery-local]', root).forEach(function (el) { el.hidden = !local })
-      var title = hasRef ? 'Request saved' : 'Request ready to email'
+      $$('[data-delivery-local]', root).forEach(function (el) { el.hidden = !local || !hasRef })
+      $('[data-reserve-unsaved]', ui.saved).hidden = hasRef
+      $$('[data-reserve-if-saved]', ui.saved).forEach(function (el) { el.hidden = !hasRef })
+      $$('[data-reserve-if-unsaved]', ui.saved).forEach(function (el) { el.hidden = hasRef })
+      var title = hasRef ? 'Request saved' : 'Request not saved'
       $('[data-reserve-saved-title]', ui.saved).textContent = title
       $('[data-reserve-ref-block]', ui.saved).hidden = !hasRef
       $('[data-reserve-reference]', ui.saved).textContent = rec.ref || ''
@@ -828,7 +839,7 @@
       var nodes = [item.name + ' is listed for up to ' + guestsText(item.guests) + '. ']
       if (!fits.length) {
         var most = Math.max.apply(null, (data.stays || []).map(function (s) { return s.guests }))
-        nodes.push('No single room or villa is listed for more than ' + guestsText(most) + '. For a larger group, write to ' + contact.email + '.')
+        nodes.push('No single room or villa is listed for more than ' + guestsText(most) + '. For a larger group, write to ' + emailText + '.')
       } else {
         fits.forEach(function (s, i) {
           var q = new URLSearchParams()
