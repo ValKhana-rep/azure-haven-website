@@ -24,10 +24,12 @@
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '')
     return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN
   }
+  /** "Sunday 20 December 2026": the same long date the reservation flow shows (booking-core longDate). */
   function fmtDate(iso) {
+    if (B && B.longDate) return B.longDate(iso)
     var t = parseISO(iso)
     if (isNaN(t)) return ''
-    return new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    return new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   }
   function money(n) { return 'J$' + Math.round(n).toLocaleString('en-US') }
   // Saved records are data this page did not write itself (another tab, an older version, a curious guest with
@@ -90,7 +92,21 @@
     var q = null
     try { q = B && data ? B.quote(data, r) : null } catch (e) { q = null }
     if (!q || typeof q.total !== 'number' || !isFinite(q.total)) return ''
-    return (q.estimate ? 'From ' : '') + money(q.total) + '. Not a quote or a charge.'
+    return (q.estimate ? 'From ' : '') + money(q.total) + (q.totalNote ? ' — ' + q.totalNote : '') + '. Not a quote or a charge.'
+  }
+
+  /** The primary action: the same mailto the saved screen offers, built from the stored request. */
+  function emailLink(r) {
+    var email = data && data.contact && data.contact.email
+    if (!email || !B || !B.requestMailto) return null
+    var rec = {}
+    Object.keys(r).forEach(function (k) { rec[k] = r[k] })
+    try { rec.quote = B.quote(data, r) } catch (e) { rec.quote = null }
+    var a = el('a', 'button button--primary stay-record__email', 'Email this request to the front desk')
+    a.href = B.requestMailto(rec, email)
+    a.setAttribute('data-testid', 'email-request')
+    a.setAttribute('aria-label', 'Email this request to the front desk, reference ' + r.ref)
+    return a
   }
 
   function build(r, past) {
@@ -118,6 +134,10 @@
     art.appendChild(dl)
 
     var actions = el('div', 'stay-record__actions')
+    if (!isWithdrawn(r)) {
+      var mail = emailLink(r)
+      if (mail) actions.appendChild(mail)
+    }
     var print = el('button', 'stay-record__print', 'Print request')
     print.type = 'button'
     print.setAttribute('data-action', 'print')
@@ -131,6 +151,12 @@
       w.setAttribute('aria-label', 'Withdraw request ' + r.ref)
       actions.appendChild(w)
     }
+    var del = el('button', 'stay-record__delete', 'Delete from this browser')
+    del.type = 'button'
+    del.setAttribute('data-testid', 'delete')
+    del.setAttribute('data-action', 'delete')
+    del.setAttribute('aria-label', 'Delete request ' + r.ref + ' from this browser')
+    actions.appendChild(del)
     art.appendChild(actions)
     li.appendChild(art)
     return li
@@ -142,12 +168,21 @@
     show(role('unavailable'), !ok)
     show(role('empty'), false)
     show(role('lists'), false)
-    showDamage(ok ? damageState() : null)
+    var st = ok ? damageState() : null
+    var damaged = !!st && (st.corrupt || st.unreadable > 0)
+    showDamage(ok ? st : null)
     if (!ok) { root.setAttribute('data-state', 'unavailable'); return }
 
     var all = []
     try { all = B.list() || [] } catch (e) { all = [] }
-    if (!all.length) { show(role('empty'), true); root.setAttribute('data-state', 'empty'); return }
+    if (!all.length) {
+      // Saving is refused until the unreadable data is removed, so the new-request link would lead to a dead end.
+      show(role('empty'), true)
+      show(role('cta-wrap'), !damaged)
+      show(role('blocked'), damaged)
+      root.setAttribute('data-state', 'empty')
+      return
+    }
 
     var today = todayISO()
     var up = [], past = []
@@ -252,6 +287,37 @@
     }
   }
 
+  /** Deleting is always started by the guest. The default button is "Keep it"; only "Delete from this browser" removes. */
+  function askDelete(ref, trigger) {
+    var r = recordFor(ref)
+    if (!r) { render(); return }
+    var dlg = role('delete-dialog')
+    role('delete-what').textContent = itemName(r) + (when(r) ? ', ' + when(r) : '') + '. Reference ' + r.ref + '.'
+
+    function done() {
+      dlg.removeEventListener('close', done)
+      if (dlg.returnValue === 'delete') {
+        var removed = false
+        try { removed = B.remove(ref) } catch (e) { removed = false }
+        render()
+        say(removed ? 'Request ' + ref + ' deleted from this browser.' : 'The request could not be deleted. Try again.')
+        var h1 = $('#my-stays-title')
+        if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus() }
+      } else if (trigger && document.contains(trigger)) {
+        trigger.focus()
+      }
+    }
+
+    if (typeof dlg.showModal === 'function') {
+      dlg.returnValue = ''
+      dlg.addEventListener('close', done)
+      dlg.showModal()
+    } else if (window.confirm('Delete this request from this browser? Its name, email, phone and note are removed. It cannot be undone. Nothing was sent to the Haven.')) {
+      dlg.returnValue = 'delete'
+      done()
+    }
+  }
+
   function printOne(art) {
     var hidden = []
     function hide(node) { if (!node.hidden) { node.hidden = true; hidden.push(node) } }
@@ -284,8 +350,10 @@
     if (btn.getAttribute('data-action') === 'clear-damaged') { askClear(btn); return }
     var art = btn.closest('[data-ref]')
     if (!art) return
-    if (btn.getAttribute('data-action') === 'withdraw') askWithdraw(art.getAttribute('data-ref'), btn)
-    else if (btn.getAttribute('data-action') === 'print') printOne(art)
+    var action = btn.getAttribute('data-action')
+    if (action === 'withdraw') askWithdraw(art.getAttribute('data-ref'), btn)
+    else if (action === 'delete') askDelete(art.getAttribute('data-ref'), btn)
+    else if (action === 'print') printOne(art)
   })
 
   // Another tab may add or withdraw a request.

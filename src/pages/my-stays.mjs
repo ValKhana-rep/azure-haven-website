@@ -27,7 +27,7 @@ export default {
   </noscript>
 
   <div class="my-stays__damaged" data-role="damaged" hidden>
-    <h2 class="my-stays__subhead" id="my-stays-damaged-title" tabindex="-1">Saved requests could not be read</h2>
+    <h2 class="my-stays__subhead" id="my-stays-damaged-title">Saved requests could not be read</h2>
     <p data-role="damaged-count"></p>
     <p>Nothing has been removed. Removing the unreadable data cannot be undone. It does not cancel anything with the Haven.</p>
     <p><button type="button" class="button button--secondary" data-action="clear-damaged" data-testid="clear-damaged">Remove unreadable items</button></p>
@@ -36,7 +36,7 @@ export default {
   <div class="my-stays__unavailable" data-role="unavailable" hidden>
     <h2 class="my-stays__subhead" id="my-stays-unavailable-title">This browser cannot save requests</h2>
     <p>Storage is switched off here, which happens in some private windows and with some privacy settings. Requests cannot be kept or listed on this page.</p>
-    <p>Call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>, or <a href="${href('contact')}">find the front desk's details</a>.</p>
+    <p>Call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>, or <a href="${href('contact')}">find the front desk’s details</a>.</p>
   </div>
 
   <div class="my-stays__empty" data-role="empty" data-hides-reserve-bar hidden>
@@ -49,7 +49,8 @@ export default {
       <li><a href="${href('dining')}">Dining</a></li>
       <li><a href="${href('experiences')}">Experiences</a></li>
     </ul>
-    <p><a class="my-stays__cta" href="${reserveHref()}">Request a reservation</a></p>
+    <p data-role="cta-wrap"><a class="my-stays__cta" href="${reserveHref()}">Request a reservation</a></p>
+    <p class="my-stays__blocked" data-role="blocked" hidden>Remove the unreadable items first to save a new request.</p>
   </div>
 
   <div class="my-stays__lists" data-role="lists" hidden>
@@ -61,7 +62,7 @@ export default {
       <h2 class="my-stays__subhead" id="my-stays-past-title">Past</h2>
       <ol class="my-stays__list" data-role="list-past"></ol>
     </section>
-    <p class="my-stays__footnote">Cancellation: ${data.policies.cancellation}</p>
+    <p class="my-stays__footnote">Cancellation: ${data.policies.cancellation} ${data.policies.cancellationScopeNote}</p>
   </div>
 
   <p class="my-stays__status" role="status" aria-live="polite" data-role="status"></p>
@@ -75,6 +76,18 @@ export default {
       <div class="my-stays__dialog-actions">
         <button value="keep" autofocus>Keep it</button>
         <button value="withdraw" data-testid="confirm-withdraw">Withdraw</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="my-stays__dialog" data-role="delete-dialog" aria-labelledby="my-stays-delete-title">
+    <form method="dialog" class="my-stays__dialog-form">
+      <h2 id="my-stays-delete-title">Delete this request from this browser?</h2>
+      <p data-role="delete-what"></p>
+      <p>This removes the request, and the name, email, phone and note saved with it, from this browser. It cannot be undone. Nothing was sent to the Haven. If you have already emailed or phoned the front desk about it, contact them to cancel.</p>
+      <div class="my-stays__dialog-actions">
+        <button value="keep" autofocus>Keep it</button>
+        <button value="delete" data-testid="confirm-delete">Delete from this browser</button>
       </div>
     </form>
   </dialog>

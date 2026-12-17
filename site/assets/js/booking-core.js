@@ -257,8 +257,11 @@
 
   /* ---------- quote ---------- */
 
+  /** Guest-facing quote. Notes are guest wording only; the data holds no internal notes to pass through.
+      When the unit for party size is not stated, the listed price is shown once, never multiplied, and totalNote
+      says the unit is to be confirmed. `estimate` means "From" (the lowest listed price). */
   function quote(data, req) {
-    var q = { lines: [], total: null, currency: CURRENCY, notes: ['Prices are in Jamaican dollars (JMD).'], estimate: false }
+    var q = { lines: [], total: null, currency: CURRENCY, notes: ['Prices are in Jamaican dollars (JMD).'], estimate: false, totalNote: '' }
     req = req || {}
     var item = getItem(data, req.itemId)
     if (!item || (req.kind && req.kind !== item.kind) || typeof item.price !== 'number') return q
@@ -276,29 +279,25 @@
     } else if (item.kind === 'package') {
       label = packageName(item) + (item.priceUnit ? ', ' + item.priceUnit : '') + tag
       amount = item.price
-      if (!item.priceUnit) q.notes.push('The Haven does not say how the ' + item.name + ' price changes with the number of guests; ask the front desk.')
+      if (!item.priceUnit) q.notes.push('Ask the front desk how the ' + item.name + ' price changes with the number of guests.')
     } else if (item.priceUnit === 'per guest') {
       label = item.name + ', ' + guestWord(g) + ' × ' + formatPrice(item.price) + ' per guest' + tag
       amount = g * item.price
-    } else if (isCouples(item)) {
-      label = item.name + ', for two' + tag
-      amount = item.price
     } else {
       label = item.name + tag
       amount = item.price
-      q.notes.push('The Haven does not say whether this price is per person or per booking; ask the front desk.')
+      q.totalNote = isCouples(item) ? 'price per couple or per person to be confirmed' : 'price per person or per group to be confirmed'
     }
 
-    if (item.priceNote) q.notes.push(item.priceNote)
-    if ((item.kind === 'table' || item.kind === 'experience') && !item.hours) {
-      q.notes.push(item.name + ' has no published hours. The time you give is a preferred time.')
+    if (item.kind === 'table' && !item.hours) {
+      q.notes.push('Ask the front desk for the opening hours. The time you give is a preferred time, not confirmed until the front desk agrees it.')
     }
     if (req.transfer === true || req.transfer === 'yes' || req.transfer === 'on') {
-      q.notes.push('Airport transfer from Montego Bay requested. No transfer price is published; it is not in this total.')
+      q.notes.push('Your airport transfer from Montego Bay is not priced here. Ask the front desk for the transfer price.')
     }
     if (isFrom) {
       q.estimate = true
-      q.notes.push('"From" is the lowest listed price, so this is an estimate. Ask the front desk for the rate on your dates.')
+      q.notes.push('The price shown is a "From" price, the lowest listed, so this is an estimate. Ask the front desk for the rate on your dates.')
     }
     q.lines.push({ label: label, amount: amount })
     q.total = amount
@@ -423,6 +422,74 @@
     }
     return null
   }
+  /** Deletes ONE saved request from this browser for good, personal details included. Unreadable items are kept
+      exactly as they are. Returns true when a record was removed, false when the reference is unknown. Throws coded errors.
+      Withdraw keeps the record; this is the only call that removes it. */
+  function remove(ref) {
+    var s = storage()
+    if (!s) throw coded('storage-unavailable', 'This browser is not letting the site save anything.')
+    var state = readAll(s)
+    var r = normRef(ref)
+    var kept = [], found = false
+    state.items.forEach(function (item) {
+      if (!found && isRecord(item) && normRef(item.ref) === r) found = true
+      else kept.push(item)
+    })
+    if (!found) return false
+    writeAll(s, kept)
+    return true
+  }
+
+  /* ---------- the request as text (review, saved screen, My stays email) ---------- */
+
+  var KIND_LABEL = { stay: 'Stay', package: 'Holiday package', treatment: 'Treatment', table: 'Table', experience: 'Experience' }
+  function ownKey(map, key) { return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : '' }
+  function guestsOrNone(n) { return n ? guestWord(n) : '' }
+  /** The request as labelled rows, in two groups: what was asked for, and the guest's details. Used by the
+      review step, the saved screen and the email text, so all three say the same thing. */
+  function requestRows(rec) {
+    rec = rec || {}
+    var str = function (v) { return typeof v === 'string' ? v : '' }
+    var g = Number(rec.guests)
+    var what = [['What', (ownKey(KIND_LABEL, rec.kind) || 'Request') + ': ' + str(rec.itemName)]]
+    if (rec.kind === 'stay' || rec.kind === 'package') {
+      var n = nights(rec.arrive, rec.depart)
+      what.push(['Dates', longDate(rec.arrive) + ' to ' + longDate(rec.depart) + (n ? ', ' + nightWord(n) : '')])
+    } else {
+      what.push(['Date', longDate(rec.date)])
+      var pt = parseTime(rec.time)
+      if (pt !== null) {
+        var end = parseTime(rec.endTime)
+        what.push(['Time', formatTime(pt) + (end !== null ? ' to ' + formatTime(end) : '') +
+          (rec.timeStatus === 'to-be-confirmed' ? ' (preferred; to be confirmed)' : '')])
+      }
+    }
+    what.push([rec.kind === 'stay' || rec.kind === 'package' ? 'Guests' : 'People', guestsOrNone(g)])
+    if (rec.kind === 'treatment') what.push(['Staying at the Haven', rec.staying === 'yes' ? 'Yes' : 'No, day guest'])
+    if (rec.kind === 'stay' || rec.kind === 'package') {
+      what.push(['Airport transfer', rec.transfer ? 'Requested from Montego Bay (MBJ), price to be confirmed' : 'Not requested'])
+    }
+    var who = [['Name', str(rec.name)], ['Email', str(rec.email)], ['Phone', str(rec.phone)], ['Note', str(rec.notes) || 'None']]
+    return [{ title: 'Your request', step: 1, rows: what }, { title: 'Your details', step: 2, rows: who }]
+  }
+  /** The plain-text request for an email body or a copy. rec.quote, when present, adds the estimate line. */
+  function requestText(rec) {
+    var lines = ['Reservation request' + (rec && rec.ref ? ' ' + rec.ref : ''), '']
+    requestRows(rec).forEach(function (grp) { grp.rows.forEach(function (r) { lines.push(r[0] + ': ' + r[1]) }) })
+    var q = rec && rec.quote
+    if (q && typeof q.total === 'number' && isFinite(q.total)) {
+      lines.push('Estimate: ' + (q.estimate ? 'From ' : '') + formatPrice(q.total) + (q.totalNote ? ' (' + q.totalNote + ')' : '') +
+        ' (Jamaican dollars, JMD; not a quote or a charge)')
+    }
+    lines.push('', 'Saved only in my browser on the Azure Haven website; this email is the request.')
+    return lines.join('\n')
+  }
+  /** The mailto: target (address plus subject and body) for a saved or just-saved request. */
+  function requestMailto(rec, email) {
+    var subject = (rec && rec.ref ? 'Request ' + rec.ref + ': ' : 'Reservation request: ') + ((rec && rec.itemName) || '')
+    return 'mailto:' + email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(requestText(rec))
+  }
+
   /** What is in storage, without changing it: null when storage cannot be read, else whether the whole value is
       unreadable and how many saved items are not. */
   function readState() {
@@ -469,6 +536,10 @@
     list: list,
     get: get,
     withdraw: withdraw,
+    remove: remove,
+    requestRows: requestRows,
+    requestText: requestText,
+    requestMailto: requestMailto,
     readState: readState,
     removeUnreadable: removeUnreadable,
     storageAvailable: storageAvailable,

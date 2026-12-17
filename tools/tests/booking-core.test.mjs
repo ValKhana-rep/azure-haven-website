@@ -307,7 +307,8 @@ describe('quote', () => {
   test('couples\' massage for two is priced once', () => {
     const q = B.quote(data, { kind: 'treatment', itemId: 'twilight-couples-massage', date: '2026-12-20', time: '17:00', guests: 2 })
     assert.equal(q.total, 340)
-    assert.ok(q.notes.some((n) => /per couple or per person/i.test(n)), 'carries the data\'s own uncertainty note')
+    assert.equal(q.totalNote, 'price per couple or per person to be confirmed', 'the unknown unit is said to guests, not the internal note')
+    assert.doesNotMatch(JSON.stringify(q), /Original|internalPriceNote|does not say/, 'no internal wording reaches a guest')
   })
   test('couples\' massage follows the data if the data says per guest', () => {
     const d2 = structuredClone(data)
@@ -332,16 +333,26 @@ describe('quote', () => {
       if (item.priceUnit !== null) continue // the data has since confirmed a unit
       const q = B.quote(data, { kind, itemId: id, date: '2026-12-20', guests: 4, ...extra })
       assert.equal(q.total, item.price, id)
-      assert.ok(q.notes.some((n) => /does not say/i.test(n)), id)
+      assert.match(q.totalNote, /price per person or per group to be confirmed/, id)
+      assert.doesNotMatch(q.totalNote, /does not say/i, id)
     }
     const cascade = B.quote(data, { kind: 'table', itemId: 'the-cascade', date: '2026-12-20', time: '19:00', guests: 4 })
     assert.equal(cascade.estimate, true)
     assert.match(cascade.lines[0].label, /estimate/i)
   })
-  test('experience without a published unit is priced once and says so', () => {
+  test('experience without a published unit is priced once, labelled to be confirmed, never multiplied', () => {
     const q = B.quote(data, { kind: 'experience', itemId: 'blue-hole-and-falls', date: '2026-12-20', guests: 3 })
     assert.equal(q.total, 165)
-    assert.ok(q.notes.some((n) => /does not say/i.test(n)))
+    assert.equal(q.totalNote, 'price per person or per group to be confirmed')
+  })
+  test('yard cooking class has start times, so it gets no "no published hours" note', () => {
+    const q = B.quote(data, { kind: 'experience', itemId: 'yard-cooking-class', date: '2026-12-20', guests: 2 })
+    assert.ok(!q.notes.some((n) => /hours/i.test(n)), JSON.stringify(q.notes))
+    assert.ok(!q.notes.some((n) => /preferred time/i.test(n)), 'experiences have no time field')
+    assert.deepEqual(B.getItem(data, 'yard-cooking-class').startTimes, ['8:00 am', '11:00 am', '1:00 pm'])
+  })
+  test('the data every page inlines carries no internal wording about prices', () => {
+    assert.doesNotMatch(JSON.stringify(data), /Original|does not say|not stated in the original|internalPriceNote/)
   })
   test('items without a "From" label are not called estimates', () => {
     const q = B.quote(data, { kind: 'stay', itemId: 'sea-grape-suite', arrive: '2026-12-20', depart: '2026-12-22', guests: 2 })
@@ -551,6 +562,62 @@ describe('contact rules and plain messages (BOOKING-SPEC section 8)', () => {
   })
   test('estimate wording never claims a confirmed rate', () => {
     const q = B.quote(data, { kind: 'table', itemId: 'the-cascade', date: '2026-12-20', time: '19:00', guests: 2 })
-    for (const n of q.notes) assert.doesNotMatch(n, /confirm|the original/i)
+    for (const n of q.notes) assert.doesNotMatch(n, /the original|does not say|the haven has not/i)
+  })
+  test('notes are guest wording: no "the Haven does not say" or "not published" phrasing', () => {
+    const all = []
+    for (const id of ['twelve-days-of-haven', 'festive-family-escape', 'sorrel-and-sea-moss', 'the-cascade', 'firefly-beach-kitchen', 'blue-hole-and-falls', 'twilight-couples-massage']) {
+      const kind = B.getItem(data, id).kind
+      const q = B.quote(data, { kind, itemId: id, arrive: '2026-12-20', depart: '2026-12-23', date: '2026-12-20', time: '19:00', guests: 2, transfer: true })
+      all.push(...q.notes, q.totalNote)
+    }
+    for (const n of all) assert.doesNotMatch(n, /does not say|not published|has not said|The Haven has|Original/i, n)
+  })
+})
+
+describe('remove (delete from this browser)', () => {
+  const rec = (ref, extra = {}) => ({
+    ref, kind: 'stay', itemId: 'sea-grape-suite', itemName: 'Sea Grape Suite', arrive: '2026-12-20', depart: '2026-12-22',
+    guests: 2, name: 'Ada', email: 'ada@example.com', phone: '+1 876 555 0100', status: 'requested', createdAt: '2026-12-10T10:00:00.000Z', ...extra,
+  })
+  let mem
+  beforeEach(() => { mem = new MemoryStorage(); setStorage(mem) })
+  afterEach(() => { setStorage(new MemoryStorage()) })
+
+  test('deletes one request, personal details and all, and leaves the others', () => {
+    mem.setItem(B.STORAGE_KEY, JSON.stringify([rec('AH-AAAAAA'), rec('AH-BBBBBB', { name: 'Bo', email: 'bo@example.com' })]))
+    assert.equal(B.remove('ah-aaaaaa'), true, 'reference matching ignores case')
+    const left = JSON.parse(mem.getItem(B.STORAGE_KEY))
+    assert.deepEqual(left.map((r) => r.ref), ['AH-BBBBBB'])
+    assert.doesNotMatch(mem.getItem(B.STORAGE_KEY), /Ada|ada@example/, 'nothing of the deleted record is left in storage')
+  })
+  test('returns false for an unknown reference and changes nothing', () => {
+    mem.setItem(B.STORAGE_KEY, JSON.stringify([rec('AH-AAAAAA')]))
+    const before = mem.getItem(B.STORAGE_KEY)
+    assert.equal(B.remove('AH-ZZZZZZ'), false)
+    assert.equal(mem.getItem(B.STORAGE_KEY), before)
+  })
+  test('keeps unreadable items exactly as they are', () => {
+    mem.setItem(B.STORAGE_KEY, JSON.stringify([{ broken: true }, rec('AH-AAAAAA'), 'junk']))
+    assert.equal(B.remove('AH-AAAAAA'), true)
+    assert.deepEqual(JSON.parse(mem.getItem(B.STORAGE_KEY)), [{ broken: true }, 'junk'])
+  })
+  test('withdraw keeps the record; remove is the only call that deletes it', () => {
+    mem.setItem(B.STORAGE_KEY, JSON.stringify([rec('AH-AAAAAA')]))
+    B.withdraw('AH-AAAAAA')
+    assert.equal(JSON.parse(mem.getItem(B.STORAGE_KEY)).length, 1)
+  })
+  test('throws a coded error when storage is blocked', () => {
+    blockStorage()
+    assert.throws(() => B.remove('AH-AAAAAA'), (e) => e.code === 'storage-unavailable')
+  })
+  test('requestText carries the reference, the item and the dates, and no undefined', () => {
+    const text = B.requestText({ ...rec('AH-AAAAAA'), transfer: true, quote: B.quote(data, { kind: 'stay', itemId: 'sea-grape-suite', arrive: '2026-12-20', depart: '2026-12-22', guests: 2 }) })
+    assert.match(text, /^Reservation request AH-AAAAAA/)
+    assert.match(text, /Sea Grape Suite/)
+    assert.match(text, /Sunday 20 December 2026 to Tuesday 22 December 2026, 2 nights/)
+    assert.match(text, /Estimate: J\$1,360/)
+    assert.doesNotMatch(text, /undefined|null/)
+    assert.match(B.requestMailto({ ...rec('AH-AAAAAA') }, 'stay@azurehaven.example'), /^mailto:stay@azurehaven\.example\?subject=Request%20AH-AAAAAA%3A%20Sea%20Grape%20Suite&body=/)
   })
 })
