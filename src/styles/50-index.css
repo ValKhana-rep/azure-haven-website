@@ -9,9 +9,9 @@
   .page--index .hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); }
   /* one action, two quiet ways on: the secondaries read as links, not three equal pills */
   .page--index .hero__link { min-block-size: 24px; display: inline-flex; align-items: center; }
-  /* magenta is the one action, focus and the hour dot: at rest these underline in ink; hover keeps the accent */
+  /* magenta is the one action, focus and the hour dot: these underline in ink, at rest and on hover */
   .page--index .hero__link { text-decoration-color: var(--ink); }
-  .page--index .hero__link:hover { text-decoration-color: var(--accent); }
+  .page--index .hero__link:hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
   .page--index .hero__facts {
     list-style: none; padding: 0;
     padding-block-start: var(--s4);

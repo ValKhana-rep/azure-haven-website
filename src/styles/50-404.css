@@ -59,7 +59,7 @@
     font-weight: 500;
     text-decoration-color: transparent;
   }
-  .not-found__links a:hover { text-decoration-color: var(--accent); }
+  .not-found__links a:hover { text-decoration-color: var(--fg); }
   .not-found__desk { font-size: var(--step--1); color: var(--fg-2); max-inline-size: 30em; }
 
   @media (width >= 60rem) {

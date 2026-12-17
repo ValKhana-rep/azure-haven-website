@@ -86,7 +86,7 @@
     text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
     transition: text-decoration-color var(--quick) ease, color var(--quick) ease;
   }
-  :where(a):hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  :where(a):hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
   /* phone numbers wrap at spaces (and anywhere, if the column is narrower than one number) instead of running off a zoomed phone */
   :where(a[href^="tel:"]) { overflow-wrap: anywhere; }
   /* an email address has no spaces; let it break only when it would otherwise run off a narrow or zoomed screen */

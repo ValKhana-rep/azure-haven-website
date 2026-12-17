@@ -48,7 +48,7 @@
       text-decoration-color: var(--rule-strong);
       transition: text-decoration-color var(--quick) var(--ease-out);
     }
-    & .contact-intro__route-link:hover { text-decoration-color: var(--accent); }
+    & .contact-intro__route-link:hover { text-decoration-color: var(--fg); text-decoration-thickness: 2px; }
     & .contact-intro__route { color: var(--fg-2); max-inline-size: 34em; }
     & .contact-intro__aside { display: grid; place-items: center; }
     & .contact-intro__compass { --ink: var(--night-ink-2); inline-size: min(100%, 15rem); max-block-size: 18rem; opacity: 0.9; }
