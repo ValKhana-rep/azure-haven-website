@@ -66,7 +66,7 @@ export default {
 <section class="dining-glance" id="glance" aria-labelledby="glance-title">
   <div class="dining-glance__head">
     <h2 id="glance-title">Three kitchens, one day</h2>
-    <p class="price-note">${data.priceNotice} Each rating belongs to its own kitchen.</p>
+    <p class="price-note">${data.priceNotice} Each rating is for its own kitchen.</p>
   </div>
   <table class="compare dining-glance__table" aria-labelledby="glance-title">
     <thead>
@@ -77,7 +77,7 @@ export default {
       <tr>
         <th scope="row"><a href="#${anchor(o)}">${o.name}</a></th>
         <td data-label="Serves">${o.meal}</td>
-        <td data-label="Hours">${o.hours ?? 'None published'}</td>
+        <td data-label="Hours">${o.hours ?? 'Ask the front desk'}</td>
         <td data-label="Prices">${from(o)}</td>
         <td data-label="Rating">${rating(o)}</td>
       </tr>`)}
@@ -91,7 +91,7 @@ ${outlets.map((o) => html`
     ${img(IMAGES[o.id].name, { alt: IMAGES[o.id].alt, sizes: IMAGES[o.id].sizes, cls: 'outlet__img' })}
   </figure>
   <div class="outlet__body">
-    <p class="outlet__when">${o.meal}, <span class="outlet__hours">${o.hours ?? 'no hours published'}</span></p>
+    <p class="outlet__when">${o.meal}, <span class="outlet__hours">${o.hours ?? 'ask the front desk for hours'}</span></p>
     <h2 class="outlet__title" id="${o.id}-title">${o.name}</h2>
     <p class="outlet__description">${o.description}</p>
     <dl class="facts outlet__facts">

@@ -41,8 +41,8 @@ const field = (name, label, control, { help = '', show = '', cls = '' } = {}) =>
         <div class="field field--${name}${cls ? ` ${cls}` : ''}" data-reserve-field="${name}"${show ? html` data-show-for="${show}"` : ''}>
           <label class="field__label" for="reserve-${name}" data-reserve-label="${name}">${label}</label>
           ${help}
-          <p class="field__error" id="reserve-error-${name}" data-testid="error-${name}" hidden></p>
           ${control}
+          <p class="field__error" id="reserve-error-${name}" data-testid="error-${name}" hidden></p>
         </div>`
 
 export default {
@@ -76,7 +76,7 @@ export default {
       <div class="reserve-offline__contact"><dt>Email</dt><dd><a href="${mailto}">${c.email}</a></dd></div>
     </dl>
     <p class="reserve-offline__tell">Tell us what you would like, your dates (or the day and time), how many guests, your name and a phone number.</p>
-    <p class="reserve-offline__policy">${p.cancellation} <a href="${href('policies', 'cancellation')}">Read the full policy</a></p>
+    <p class="reserve-offline__policy">${p.cancellation} ${p.cancellationScopeNote} <a href="${href('policies', 'cancellation')}">Read the full policy</a></p>
     <h3 class="reserve-offline__subtitle">What you can request</h3>
     ${KINDS.map((k) => html`
     <div class="reserve-offline__group">
@@ -108,15 +108,14 @@ export default {
       <section class="reserve-step reserve-step--choose" data-reserve-step="0" aria-labelledby="reserve-step-0">
         <h2 class="reserve-step__title" id="reserve-step-0" tabindex="-1">What would you like to request?</h2>
         <fieldset class="reserve-kinds" aria-describedby="reserve-error-kind">
-          <legend class="reserve-kinds__legend">I would like</legend>
-          <p class="field__error" id="reserve-error-kind" data-testid="error-kind" hidden></p>
+          <legend class="reserve-kinds__legend visually-hidden">Kind of request</legend>
           ${KINDS.map((k) => html`
           <div class="choice choice--kind">
             <input class="choice__input" type="radio" name="kind" id="reserve-kind-${k.kind}" value="${k.kind}" data-testid="kind-${k.kind}">
             <label class="choice__label" for="reserve-kind-${k.kind}">${k.label}</label>
           </div>`)}
+          <p class="field__error" id="reserve-error-kind" data-testid="error-kind" hidden></p>
         </fieldset>
-        <p class="field__error" id="reserve-error-itemId" data-testid="error-itemId" hidden></p>
         ${KINDS.map((k) => html`
         <fieldset class="reserve-items reserve-items--${k.kind}" data-reserve-items="${k.kind}" aria-describedby="reserve-error-itemId" hidden>
           <legend class="reserve-items__legend">${k.legend}</legend>
@@ -129,10 +128,11 @@ export default {
             <span class="choice__detail" id="reserve-item-${item.id}-detail">${itemDetail(k.kind, item)}</span>
           </div>`)}
         </fieldset>`)}
+        <p class="field__error" id="reserve-error-itemId" data-testid="error-itemId" hidden></p>
       </section>
 
       <section class="reserve-step reserve-step--request" data-reserve-step="1" aria-labelledby="reserve-step-1" hidden>
-        <h2 class="reserve-step__title" id="reserve-step-1" tabindex="-1">Step 1 of 3: Your request: <span data-reserve-item-name></span></h2>
+        <h2 class="reserve-step__title" id="reserve-step-1" tabindex="-1">Step 1 of 3: Your request for <span data-reserve-item-name></span></h2>
         <p class="reserve-step__price"><span data-reserve-item-price></span> <button class="button button--text reserve-step__change" type="button" data-reserve-change>Change<span class="visually-hidden"> what you are requesting</span></button></p>
 
         <div class="reserve-step__facts">
@@ -140,9 +140,9 @@ export default {
           <p data-show-for="package" data-reserve-season></p>
           <p data-show-for="package">${p.packagesInclude}</p>
           ${bathHouse ? html`<p data-show-for="treatment">The Bath House is open ${bathHouse.display}.</p>` : ''}
-          ${(data.treatments || []).filter((t) => t.id === 'sunrise-sound-bath').map((t) => html`<p data-show-for-item="${t.id}">Offered from the Bath House's opening time${bathHouse ? `, ${bathHouse.display.split('–')[0].trim()}` : ''}.</p>`)}
-          ${(data.outlets || []).map((o) => html`<p data-show-for-item="${o.id}">${o.hours ? `${o.name} is open ${o.hours}.` : `No opening hours are published for ${o.name}. Give the time you would like; the time is not confirmed until the front desk agrees it.`}</p>`)}
-          ${(data.experiences || []).map((e) => html`<p data-show-for-item="${e.id}">${e.description}${FIXED_TIMING.has(e.id) ? '' : ' No start time is published; ask the front desk.'}</p>`)}
+          ${(data.treatments || []).filter((t) => t.id === 'sunrise-sound-bath').map((t) => html`<p data-show-for-item="${t.id}">Offered from the Bath House’s opening time${bathHouse ? `, ${bathHouse.display.split('–')[0].trim()}` : ''}.</p>`)}
+          ${(data.outlets || []).map((o) => html`<p data-show-for-item="${o.id}">${o.hours ? `${o.name} is open ${o.hours}.` : `Ask the front desk for the opening hours at ${o.name}. Give the time you would like; the front desk confirms it.`}</p>`)}
+          ${(data.experiences || []).map((e) => html`<p data-show-for-item="${e.id}">${e.description}${FIXED_TIMING.has(e.id) ? '' : ' Ask the front desk for start times.'}</p>`)}
         </div>
 
         ${field('arrive', 'Arrival date', html`<input class="field__input" type="date" id="reserve-arrive" name="arrive" data-testid="arrive" aria-describedby="reserve-error-arrive reserve-arrive-readback">
@@ -156,19 +156,19 @@ export default {
 
         <fieldset class="field field--staying" data-reserve-field="staying" data-show-for="treatment" data-testid="staying" aria-describedby="reserve-error-staying reserve-staying-help">
           <legend class="field__label">Are you staying at the Haven?</legend>
-          <p class="field__error" id="reserve-error-staying" data-testid="error-staying" hidden></p>
-          <div class="choice"><input class="choice__input" type="radio" name="staying" id="reserve-staying" value="yes" data-testid="staying-yes"><label class="choice__label" for="reserve-staying">Yes, I'm staying</label></div>
-          <div class="choice"><input class="choice__input" type="radio" name="staying" id="reserve-staying-no" value="no" data-testid="staying-no"><label class="choice__label" for="reserve-staying-no">No, I'm a day guest</label></div>
+          <div class="choice"><input class="choice__input" type="radio" name="staying" id="reserve-staying" value="yes" data-testid="staying-yes"><label class="choice__label" for="reserve-staying">Yes, I’m staying</label></div>
+          <div class="choice"><input class="choice__input" type="radio" name="staying" id="reserve-staying-no" value="no" data-testid="staying-no"><label class="choice__label" for="reserve-staying-no">No, I’m a day guest</label></div>
           <p class="field__help" id="reserve-staying-help">We ask because the Bath House welcomes day guests by appointment, and in holiday season (12 December to 6 January) day guests book at least a day ahead.</p>
+          <p class="field__error" id="reserve-error-staying" data-testid="error-staying" hidden></p>
         </fieldset>
 
         <div class="field field--time" data-reserve-field="time" data-show-for="treatment table">
           <label class="field__label" for="reserve-time" data-reserve-time-label>Start time</label>
-          <p class="field__error" id="reserve-error-time" data-testid="error-time" hidden></p>
           <select class="field__input" id="reserve-time" name="time" data-testid="time" aria-describedby="reserve-error-time reserve-time-after" data-reserve-time-select></select>
           <input class="field__input" type="time" id="reserve-time-free" name="timeFree" aria-describedby="reserve-error-time" data-reserve-time-free hidden>
           <p class="field__readback" id="reserve-time-after" data-reserve-time-after></p>
           <p class="field__help" data-reserve-no-times hidden>No start times are left today in Jamaica. Choose another date.</p>
+          <p class="field__error" id="reserve-error-time" data-testid="error-time" hidden></p>
         </div>
 
         ${field('guests', 'Guests', html`<select class="field__input" id="reserve-guests" name="guests" data-testid="guests" aria-describedby="reserve-error-guests reserve-guests-help"></select>
@@ -177,10 +177,10 @@ export default {
         })}
 
         <div class="field field--transfer field--check" data-reserve-field="transfer" data-show-for="stay package">
-          <p class="field__error" id="reserve-error-transfer" data-testid="error-transfer" hidden></p>
           <input class="field__check" type="checkbox" id="reserve-transfer" name="transfer" value="yes" data-testid="transfer" aria-describedby="reserve-transfer-help reserve-error-transfer">
           <label class="field__label" for="reserve-transfer">Request an airport transfer from Montego Bay (MBJ)</label>
-          <p class="field__help" id="reserve-transfer-help">The Haven meets guests at Montego Bay (MBJ) and drives to the Haven in about thirty-five minutes. No transfer price is published, so none is shown; ask the front desk for it. Put your flight number and arrival time in the note on the next step.</p>
+          <p class="field__help" id="reserve-transfer-help">The Haven meets guests at Montego Bay (MBJ) and drives to the Haven in about thirty-five minutes. We do not have a transfer price to show here. Ask the front desk for it. Put your flight number and arrival time in the note on the next step.</p>
+          <p class="field__error" id="reserve-error-transfer" data-testid="error-transfer" hidden></p>
         </div>
       </section>
 
@@ -188,8 +188,8 @@ export default {
         <h2 class="reserve-step__title" id="reserve-step-2" tabindex="-1">Step 2 of 3: Your details</h2>
         <div class="reserve-honesty" role="note" data-delivery-local>
           <p>${hub
-            ? html`<strong>Saved here, not yet sent.</strong> This request is saved in this browser on this device. It is not sent to the Haven until you raise it in <a href="${HUB_LINK}">My tickets</a>, where you sign in with your Haven guest login. You can remove it at any time in <a href="${href('my-stays')}">My stays</a>.`
-            : html`<strong>Before you type anything: this site has no booking system.</strong> When you save, your request stays in this browser on this device. It is not sent to the Haven, and nobody there can see it until you email or phone. Anyone who uses this browser could read it. You can remove it at any time in <a href="${href('my-stays')}">My stays</a>.`}</p>
+            ? html`<strong>Saved here, not yet sent.</strong> This request is saved in this browser on this device. It is not sent to the Haven until you raise it in <a href="${HUB_LINK}">My tickets</a>, where you sign in with your Haven guest login. In <a href="${href('my-stays')}">My stays</a> you can withdraw it, or delete it from this browser, at any time.`
+            : html`<strong>Before you type anything: this site has no booking system.</strong> When you save, your request stays in this browser on this device. It is not sent to the Haven, and nobody there can see it until you email or phone. Anyone who uses this browser could read it. In <a href="${href('my-stays')}">My stays</a> you can withdraw it, or delete it from this browser, at any time.`}</p>
         </div>
         ${field('name', 'Name', html`<input class="field__input" type="text" id="reserve-name" name="name" autocomplete="name" required data-testid="name" aria-describedby="reserve-error-name">`)}
         ${field('email', 'Email', html`<input class="field__input" type="email" id="reserve-email" name="email" autocomplete="email" spellcheck="false" required data-testid="email" aria-describedby="reserve-error-email">`)}
@@ -197,7 +197,7 @@ export default {
           help: html`<p class="field__help" id="reserve-phone-help">If you can, start with the country code.</p>`,
         })}
         ${field('notes', 'Note for the desk (optional)', html`<textarea class="field__input field__input--area" id="reserve-notes" name="notes" rows="4" data-testid="notes" aria-describedby="reserve-error-notes reserve-notes-help"></textarea>`, {
-          help: html`<p class="field__help" id="reserve-notes-help">Optional. Flight number and arrival time for a transfer, or anything the desk should know. Please do not write payment or health details.</p>`,
+          help: html`<p class="field__help" id="reserve-notes-help">Flight number and arrival time for a transfer, or anything the desk should know. Please do not write payment or health details.</p>`,
         })}
       </section>
 
@@ -206,27 +206,26 @@ export default {
         <div class="reserve-review" data-reserve-review></div>
         <div class="reserve-policy">
           <h3 class="reserve-policy__title">Cancellation</h3>
-          <p data-show-for="stay package">${p.cancellation}</p>
-          <p data-show-for="package">The Haven does not say whether packages follow the same rule; ask the front desk.</p>
-          <p data-show-for="treatment table experience">The Haven has not published cancellation terms for this; ask the front desk.</p>
+          <p data-show-for="stay">${p.cancellation}</p>
+          <p data-show-for="package treatment table experience">${p.cancellationScopeNote}</p>
         </div>
         <div class="field field--ack field--check" data-reserve-field="ack">
-          <p class="field__error" id="reserve-error-ack" data-testid="error-ack" hidden></p>
           <input class="field__check" type="checkbox" id="reserve-ack" name="ack" value="yes" required data-testid="ack" aria-describedby="reserve-error-ack">
           <label class="field__label" for="reserve-ack">${hub ? 'I understand this request is saved only in this browser and is not sent to the Haven until I raise it in My tickets.' : 'I understand this request is saved only in this browser and has not been sent to the Haven.'}</label>
+          <p class="field__error" id="reserve-error-ack" data-testid="error-ack" hidden></p>
         </div>
       </section>
 
       <aside class="reserve-estimate" aria-labelledby="reserve-estimate-title" data-reserve-estimate hidden>
         <h2 class="reserve-estimate__title" id="reserve-estimate-title">Estimate</h2>
         <dl class="reserve-estimate__lines" data-reserve-estimate-lines></dl>
-        <p class="reserve-estimate__total"><span class="reserve-estimate__total-label">Estimated total</span> <strong class="reserve-estimate__figure" data-testid="total" data-reserve-total></strong></p>
+        <p class="reserve-estimate__total"><span class="reserve-estimate__total-label">Estimated total</span> <strong class="reserve-estimate__figure" data-testid="total" data-reserve-total></strong> <span class="reserve-estimate__total-note" data-reserve-total-note></span></p>
         <ul class="reserve-estimate__notes" data-reserve-estimate-notes></ul>
         <ul class="reserve-estimate__excludes">
-          <li>Taxes and service charges: not stated by the Haven, so none are included.</li>
-          <li data-show-for="stay package">Extra-guest charges: not stated.</li>
-          <li data-show-for="stay package" data-reserve-exclude="transfer">Airport transfer: no price is published.</li>
-          <li data-show-for="stay package">Early arrival or late departure: not priced.</li>
+          <li>Taxes and service charges are not included. Ask the front desk about them.</li>
+          <li data-show-for="stay package">Extra-guest charges are not included. Ask the front desk.</li>
+          <li data-show-for="stay package" data-reserve-exclude="transfer">The airport transfer is not priced here. Ask the front desk.</li>
+          <li data-show-for="stay package">Early arrival and late departure are not priced. Ask the front desk.</li>
         </ul>
         <p class="reserve-estimate__disclaimer">This is not a quote or a charge. Nothing is charged.</p>
       </aside>
@@ -250,7 +249,7 @@ export default {
           ? html`<p><strong>Saved here, not yet sent.</strong> This request is saved only in this browser on this device. It is not sent to the Haven until you raise it in <a href="${HUB_LINK}">My tickets</a>.</p>
         <p>To reach the front desk by email or phone instead: <a href="${c.emailHref}">${c.email}</a>, <a href="${c.phoneHref}">${c.phone}</a>.</p>`
           : html`<p><strong>Nothing has been sent. This request is saved only in this browser on this device.</strong></p>
-        <p>Clearing this browser's site data removes it. To reach the Haven, email or phone: <a href="${c.emailHref}">${c.email}</a>, <a href="${c.phoneHref}">${c.phone}</a> (front desk ${frontDesk}).</p>`}
+        <p>Clearing this browser’s site data removes it. To reach the Haven, email or phone: <a href="${c.emailHref}">${c.email}</a>, <a href="${c.phoneHref}">${c.phone}</a> (front desk ${frontDesk}).</p>`}
       </div>
       <p class="reserve-saved__actions">
         ${hub ? html`<a class="button button--primary" href="${HUB_LINK}">${HUB_SEND}</a>
@@ -264,6 +263,7 @@ export default {
       </p>
       <div class="reserve-saved__summary" data-reserve-saved-summary></div>
       <p class="reserve-saved__policy" data-reserve-saved-policy>${p.cancellation}</p>
+      <p class="reserve-saved__policy" data-reserve-saved-scope>${p.cancellationScopeNote}</p>
       <p class="reserve-saved__links">
         <a href="${href('my-stays')}" data-reserve-my-stays>View in My stays</a>
         <a href="${href('reserve')}">Make another request</a>

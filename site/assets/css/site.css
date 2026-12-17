@@ -60,6 +60,14 @@
     --ink: var(--sea-blue); --ink-2: var(--sea-blue-2); --line: var(--contour);
     --night-2: var(--night-ink-2); --night-mag: var(--night-magenta); --max: var(--page-max);
 
+    /* ---- map art (site/assets/img/jamaica-west.svg, jamaica-map.svg): palette only. An SVG shown as <img>
+       cannot see these, so each file also carries these same colours as its fallback. ---- */
+    --map-sea: var(--shoal);       /* water */
+    --map-land: var(--land);       /* land buff, chart art only */
+    --map-line: var(--sea-blue);   /* coastline and road */
+    --map-accent: var(--magenta);  /* the Haven's mark, the only magenta on a map */
+    --map-text: var(--sea-blue);   /* place names and the travel time */
+
     /* ---- tier 2: roles (re-mapped by the night tone below) ---- */
     --bg: var(--paper);
     --fg: var(--sea-blue);
@@ -302,7 +310,7 @@
 
   /* ================================================================ buttons */
   .button,
-  :where(dialog form button, .stay-record__print, .stay-record__withdraw, .my-stays__cta, .reserve-nav button:not(.button)) {
+  :where(dialog form button, .stay-record__print, .stay-record__withdraw, .stay-record__delete, .my-stays__cta, .reserve-nav button:not(.button)) {
     --btn-bg: transparent;
     --btn-fg: var(--fg);
     --btn-border: currentColor;
@@ -334,8 +342,8 @@
   }
   .button--primary:hover, :where(.my-stays__cta):hover { --btn-bg: var(--accent-hover); --btn-border: var(--accent-hover); }
   .button--secondary:hover, :where(dialog form button, .stay-record__print):hover { --btn-bg: var(--tint); }
-  :where(.stay-record__withdraw, dialog form button[value="withdraw"]) { --btn-fg: var(--error); }
-  :where(.stay-record__withdraw, dialog form button[value="withdraw"]):hover { --btn-bg: color-mix(in srgb, var(--error) 8%, var(--bg)); }
+  :where(.stay-record__withdraw, .stay-record__delete, dialog form button[value="withdraw"], dialog form button[value="delete"]) { --btn-fg: var(--error); }
+  :where(.stay-record__withdraw, .stay-record__delete, dialog form button[value="withdraw"], dialog form button[value="delete"]):hover { --btn-bg: color-mix(in srgb, var(--error) 8%, var(--bg)); }
   .button--text {
     min-block-size: 1.5rem;
     padding: 0.125rem 0;
@@ -1841,6 +1849,11 @@
 .daychart[data-tone="dusk"], .daychart[data-tone="night"] {
   --day-ink: var(--night-ink); --day-ink-2: var(--night-2); --day-accent: var(--night-mag); --day-rule: var(--night-2);
 }
+/* The Night row sits on the navy night band (00-tokens.css re-maps its background), but the chart's ink
+   comes from the parent, which is still in the dawn tone. Re-map the row's own ink so it reads with JS off too. */
+.daychart__hour[data-tone="night"] {
+  --day-ink: var(--night-ink); --day-ink-2: var(--night-2); --day-accent: var(--night-mag); --day-rule: var(--night-2);
+}
 
 /* ---------- JS off (and before day.js runs): the whole day as an ordered timetable ---------- */
 .daychart__list { list-style: none; margin: 0 auto; padding: 0 var(--day-field); max-width: none; }
@@ -3190,6 +3203,7 @@
     }
 
     & .my-stays__unavailable:not([hidden]) { margin-block-start: var(--s5); }
+    & .my-stays__damaged:not([hidden]) { margin-block: var(--s5) var(--s7); }
     & .my-stays__status:not(:empty) { margin-block-start: var(--s5); }
   }
 }

@@ -127,7 +127,7 @@ export default {
           <dd>${frontDesk.display}</dd>
         </div>
       </dl>
-      <p class="haven-getting-here__ask">No step-by-step directions are published. Call <a href="${contact.phoneHref}">${contact.phone}</a> or <a href="${href('contact')}">ask the front desk</a>.</p>
+      <p class="haven-getting-here__ask">For step-by-step directions, call <a href="${contact.phoneHref}">${contact.phone}</a> or <a href="${href('contact')}">ask the front desk</a>.</p>
     </div>
     <div class="haven-getting-here__map">
       ${routeMap({ caption: `Negril, at the western tip of Jamaica, and Montego Bay (MBJ) on the north-west coast: about ${driveWords} apart by road.` })}

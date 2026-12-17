@@ -25,7 +25,7 @@ const siteData = {
     location: "Negril, Jamaica",
     title: "Azure Haven — Coastal Wellness Retreat, Jamaica",
     description:
-      "A boutique coastal hotel and wellness retreat in Negril, Jamaica. Holiday packages, oceanfront suites, the Bath House spa and dining on the water's edge.",
+      "A boutique coastal hotel and wellness retreat in Negril, Jamaica. Holiday packages, oceanfront suites, the Bath House spa and dining on the water’s edge.",
     footerBlurb:
       "Thirty-one suites on a half-mile of quiet Jamaican coast. A salt-water spa, a kitchen that cooks what the island gives, and very little else asked of you.",
     copyright: "© 2026 Azure Haven. All rights reserved.",
@@ -159,7 +159,7 @@ const siteData = {
       priceUnit: "for two",
       badge: "Save 15%",
       description:
-        "Three nights for two with a twilight couples' massage and a Jamaican cocoa, sorrel and Blue Mountain coffee tasting led by our culinary host.",
+        "Three nights for two with a twilight couples’ massage and a Jamaican cocoa, sorrel and Blue Mountain coffee tasting led by our culinary host.",
       // Brief gives no photo for this package. photo-10 (couples' room) chosen from the 13 allowed.
       photo: "photo-10",
     },
@@ -232,7 +232,7 @@ const siteData = {
       price: 140,
       priceLabel: null,
       priceUnit: null, // Unit not verified.
-      description: "Sea moss, aloe and cool linen — the island's oldest remedy.",
+      description: "Sea moss, aloe and cool linen — the island’s oldest remedy.",
       photo: "photo-07",
     },
     {
@@ -257,13 +257,14 @@ const siteData = {
     },
     {
       id: "twilight-couples-massage",
-      name: "Twilight Couples' Massage",
+      name: "Twilight Couples’ Massage",
       durationMinutes: 90,
       price: 340,
       priceLabel: null,
       // Null: the original does not say whether $340 is per couple or per person (WI-10).
       priceUnit: null,
-      priceNote: "Original does not say whether this price is per couple or per person.",
+      // Unit unknown (per couple or per person). Guests are told it is to be confirmed (booking-core quote); no internal note
+      // is kept in the data, because the whole data is inlined into every page.
       description: "Two therapists, louvered shadows and the sound of the sea.",
       photo: "photo-07",
     },
@@ -334,7 +335,7 @@ const siteData = {
     // "Five-star dining" dropped: no rating body is named (WI-11a).
     heading: "Grown on the island",
     body:
-      "A plant-forward, alcohol-free kitchen. Fruit picked that morning, ground provisions from Negril's small farms and fish landed at first light — served where the sea meets the sand.",
+      "A plant-forward, alcohol-free kitchen. Fruit picked that morning, ground provisions from Negril’s small farms and fish landed at first light — served where the sea meets the sand.",
   },
 
   experiences: [
@@ -367,6 +368,8 @@ const siteData = {
       price: 110,
       priceLabel: null,
       priceUnit: null, // As above.
+      // Start times, read from the description ("market at eight, cook at eleven, eat at one"). Each is a
+      // start time, not a stage of one five-hour class: the class takes four hours (see duration).
       description: "Market at eight, cook at eleven, eat at one — with Chef Orville.",
       photo: "verandah",
     },
@@ -544,7 +547,7 @@ const siteData = {
       sortMinutes: 1080,
       title: "The Cascade opens",
       line: "Seven courses, served from 6:00 pm to 10:30 pm.",
-      link: { label: "See The Cascade", href: "#dining" },
+      link: { label: "See The Cascade", href: "#outlet-the-cascade" },
       photo: "cascade-plate",
     },
     {
@@ -575,6 +578,8 @@ const siteData = {
       "Free cancellation up to seven days before arrival. Inside seven days, the first night is retained.",
     // Scope unknown. The original does not say whether this applies to packages, treatments, dining or experiences.
     cancellationScope: null,
+    // The one sentence every page uses about packages, treatments, tables and experiences. Shared, so the wording cannot drift.
+    cancellationScopeNote: "This cancellation policy applies to stays. Ask the front desk about packages, treatments, tables and experiences.",
     packagesPeriod: "Packages run from 12 December to 6 January.",
     packagesRates: "Rates are for two unless the package says otherwise.",
     packagesInclude: "Every package includes breakfast on the terrace.",

@@ -7,20 +7,10 @@ import { scene } from '../lib/scenes.mjs'
 // Hole & Falls a generated falls-pool scene (same file), and the cooking class the verandah photo. No photograph shows
 // a boat or a wave that the copy does not describe. The catamaran spot stays in the sail course as the boat at the start of the line.
 // Sunrise Catamaran: the dawn scene plus the catamaran drawing on an out-and-back course (no clock times are published).
-// Yard Cooking Class: a clock line read out of its description ("Market at eight, cook at eleven, eat at one").
+// Yard Cooking Class: one class (market at eight, cook at eleven, eat at one); the lede carries its schedule.
 // Blue Hole & Falls: a half day in two parts.
-const CLOCK = { eight: 8, eleven: 11, twelve: 12, one: 13, two: 14 }
-const label = (h) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`
-const classStages = (text) =>
-  [...String(text).matchAll(/\b(market|cook|eat) at (\w+)/gi)]
-    .map((m) => ({ verb: m[1].toLowerCase(), h: CLOCK[m[2].toLowerCase()] }))
-    .filter((s) => s.h)
-const VERB = { market: 'Market', cook: 'Cook', eat: 'Eat' }
-const VERB_NOTE = {
-  market: 'To market with Chef Orville.',
-  cook: 'At the stove.',
-  eat: 'Sit down to what you made.',
-}
+const VERB_NOTE = { market: 'To market with Chef Orville.' }
+
 
 const ORDER = ['sunrise-catamaran', 'yard-cooking-class', 'blue-hole-and-falls']
 
@@ -51,9 +41,6 @@ const catamaran = (e) => html`<article class="experience experience--${e.id}" id
 </article>`
 
 const cookingClass = (e) => {
-  const stages = classStages(e.description)
-  const first = stages[0]?.h ?? 0
-  const span = (stages.at(-1)?.h ?? first) - first || 1
   return html`<article class="experience experience--${e.id}" id="${e.id}" aria-labelledby="${e.id}-h">
   <div class="experience__body">
     <div class="experience__intro">
@@ -63,9 +50,6 @@ const cookingClass = (e) => {
     <figure class="experience__photo">
       ${img('verandah', { alt: 'A verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, and a bowl of sea moss and ginger.', sizes: '(min-width: 82.5rem) 33rem, (min-width: 56rem) 38vw, 100vw', cls: 'experience__img' })}
     </figure>
-    <ol class="experience__shape experience__shape--day" aria-label="The shape of the class">
-      ${stages.map((s) => html`<li class="experience__stage" style="--at: ${((s.h - first) / span).toFixed(3)}"><time class="experience__at" datetime="${String(s.h).padStart(2, '0')}:00">${label(s.h)}</time> <strong class="experience__verb">${VERB[s.verb]}</strong> <span class="experience__note">${VERB_NOTE[s.verb]}</span></li>`)}
-    </ol>
     <div class="experience__close">
       ${facts(e)}
       ${action(e)}
@@ -101,11 +85,10 @@ export default {
       .filter((e) => RENDER[e.id])
       .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id))
     const transfer = data.faq?.items?.find((q) => q.id === 'airport-transfers')
-    const cancel = data.policies?.cancellation
     return html`<header class="page-head experiences-head">
   <h1 class="page-head__title">${data.experiencesIntro.heading}</h1>
-  <p class="page-head__lede">Three outings, each with its own shape in time: a sail that is back for breakfast, a class that runs from market to table, and a guided morning at the falls.</p>
-  <p class="page-head__note price-note">${data.priceNotice} Each is requested like a stay, with a reservation request.</p>
+  <p class="page-head__lede">Three experiences: a sunrise catamaran, a yard cooking class with Chef Orville, and a guided morning at Blue Hole and the falls.</p>
+  <p class="page-head__note price-note">${data.priceNotice} Request any of them with a reservation request.</p>
   <p class="page-head__hour"><span class="page-head__hour-name">First light</span> The catamaran</p>
 </header>
 <section class="experiences" aria-label="The three experiences">
@@ -115,8 +98,8 @@ export default {
   <h2 id="exp-practical-h">Before you request</h2>
   <dl class="facts experiences-practical__list">
     ${transfer ? html`<div><dt>Getting here</dt><dd>${transfer.answer.replace(/^Yes\.\s*/, '')}</dd></div>` : ''}
-    <div><dt>Cancelling</dt><dd>${cancel} This is the published policy for stays and packages. It does not say whether it covers experiences, so ask the front desk.</dd></div>
-    <div><dt>Departure times</dt><dd>Not published. Say when you would like to go on your request, or ask the front desk.</dd></div>
+    <div><dt>Cancelling</dt><dd>${data.policies.cancellationScopeNote}</dd></div>
+    <div><dt>Departure times</dt><dd>We do not publish departure times. Tell us when you would like to go in your request, or ask the front desk.</dd></div>
   </dl>
 </section>`
   },

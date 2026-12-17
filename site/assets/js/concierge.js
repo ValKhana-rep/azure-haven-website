@@ -216,6 +216,23 @@
 
   var NOTE_CURRENCY = 'Prices are in Jamaican dollars (JMD).'
 
+  /** "8:00 am" -> "8 am". */
+  function shortTime(t) { return String(t).replace(/:00\s*/, ' ') }
+  /** ["8 am", "11 am", "1 pm"] -> "8 am, 11 am or 1 pm". */
+  function orList(items) {
+    if (items.length < 2) return items.join('')
+    return items.slice(0, -1).join(', ') + ' or ' + items[items.length - 1]
+  }
+  /** The unit of an item's price, or, when the data does not state it, what the guest is told (never a multiplied total). */
+  function unitWords(item) {
+    return item.priceUnit ? ' ' + item.priceUnit : ' (price per person or per group to be confirmed)'
+  }
+  /** Cooking-class style items: start times, read as start times, with the duration. */
+  function startsLine(item) {
+    if (!item.startTimes || !item.startTimes.length) return ''
+    return 'Starts ' + orList(item.startTimes.map(shortTime)) + ' · takes ' + String(item.duration).toLowerCase() + '.'
+  }
+
   // Builds the list of published answers from the site data. Every fact comes from `data`.
   function buildEntries(data) {
     data = data || {}
@@ -257,7 +274,7 @@
       var hl = hours.map(function (h) { return h.place + ': ' + h.display + '.' })
       var unpub = (data.outlets || []).filter(function (o) { return !o.hours })
       if (unpub.length) {
-        hl.push('No hours are published for ' + list(unpub.map(function (o) { return o.name + ' (' + o.meal.toLowerCase() + ')' })) + '.')
+        hl.push('Ask the front desk for the hours at ' + list(unpub.map(function (o) { return o.name })) + '.')
       }
       if (data.policies && data.policies.checkIn) hl.push('Check-in is from ' + data.policies.checkIn + ' and check-out by ' + data.policies.checkOut + '.')
       add({
@@ -328,7 +345,7 @@
     if (packages.length) {
       var pi = data.packagesIntro || {}
       add({
-        id: 'offers', kind: 'overview', title: 'Holiday packages', question: "What's included in the holiday packages?",
+        id: 'offers', kind: 'overview', title: 'Holiday packages', question: "What’s included in the holiday packages?",
         lines: [pi.body || '', list(packages.map(function (p) { return p.name + ' (' + p.nights + ' nights)' })) + '.', 'Every package states its nights beside its name. ' + NOTE_CURRENCY],
         keys: 'holiday packages offers deals season december january christmas festive included includes breakfast terrace nights dates period special discount save',
         links: [{ label: 'See the holiday offers', href: 'offers.html' }, { label: 'Request a reservation', href: 'reserve.html' }],
@@ -375,7 +392,7 @@
       add({
         id: 'dining', kind: 'overview', title: 'Dining', question: 'Where can I eat and drink?',
         lines: [(data.dining && data.dining.body) || '', outlets.map(function (o) {
-          return o.name + ' (' + o.meal.toLowerCase() + (o.hours ? ', ' + o.hours : '') + ', ' + String(o.priceLabel || '').toLowerCase() + ' ' + money(o.price) + (o.priceUnit ? ' ' + o.priceUnit : '') + ')'
+          return o.name + ' (' + o.meal.toLowerCase() + (o.hours ? ', ' + o.hours : '') + ', ' + String(o.priceLabel || '').toLowerCase() + ' ' + money(o.price) + unitWords(o) + ')'
         }).join('; ') + '. ' + NOTE_CURRENCY],
         keys: 'dining restaurant eat food meal lunch dinner breakfast drinks menu alcohol free vegetarian vegan plant kitchen outlets',
         links: [{ label: 'See the dining', href: 'dining.html' }], related: outlets.map(function (o) { return o.id })
@@ -384,8 +401,8 @@
         add({
           desc: o.description,
           id: o.id, kind: 'outlet', title: o.name, question: 'Tell me about ' + o.name + '.',
-          lines: [o.description, o.meal + (o.hours ? ': ' + o.hours : '') + '. ' + (o.hours ? '' : 'No hours are published. ') + 'Rated ' + o.rating.toFixed(1) + ' from ' + o.reviews + ' reviews. ' + String(o.priceLabel || '').trim() + ' ' + money(o.price) + (o.priceUnit ? ' ' + o.priceUnit : '') + '. ' + NOTE_CURRENCY],
-          keys: o.name + ' dining ' + o.meal + ' food rating review',
+          lines: [o.description, o.meal + (o.hours ? ': ' + o.hours : '') + '. ' + (o.hours ? '' : 'Ask the front desk for its hours. ') + 'Rated ' + o.rating.toFixed(1) + ' from ' + o.reviews + ' reviews. ' + String(o.priceLabel || '').trim() + ' ' + money(o.price) + unitWords(o) + '. ' + NOTE_CURRENCY],
+          keys: o.name + ' dining table book reservation dinner lunch ' + o.meal + ' food rating review',
           links: [{ label: 'See the dining', href: 'dining.html' }, reserveLink(o.id, 'Request ' + o.name)], related: ['dining', 'hours']
         })
       })
@@ -404,7 +421,7 @@
         add({
           desc: e.description,
           id: e.id, kind: 'experience', title: e.name, question: 'Tell me about ' + e.name + '.',
-          lines: [e.description, String(e.duration) + ', ' + money(e.price) + '. ' + NOTE_CURRENCY],
+          lines: [e.description, startsLine(e) || String(e.duration) + '.', money(e.price) + unitWords(e) + '. ' + NOTE_CURRENCY],
           keys: e.name + ' experience activity tour duration',
           links: [{ label: 'See the experiences', href: 'experiences.html' }, reserveLink(e.id, 'Request ' + e.name)], related: ['experiences']
         })
@@ -421,7 +438,7 @@
     })
     add({
       id: 'currency', kind: 'currency', title: 'Currency', question: 'What currency are the prices in?',
-      lines: [NOTE_CURRENCY + ' Every price on the site is shown as published, for example ' + money(stays.length ? stays[0].price : 420) + '.'],
+      lines: [NOTE_CURRENCY + ' The prices on the site are the listed prices, for example ' + money(stays.length ? stays[0].price : 420) + '.'],
       keys: 'currency dollars jmd usd prices money us dollars',
       links: [{ label: 'See the suites and villas', href: 'stay.html' }], related: ['stay']
     })
@@ -434,7 +451,7 @@
     }
     add({
       id: 'identity', kind: 'identity', title: 'About Wren', question: 'Are you a person?',
-      lines: ["I'm Wren. I search the answers this site has published, so I'm not a person and I'm not an AI. I cannot take a reservation or see availability."],
+      lines: ["I’m Wren. I search the answers on this site, so I’m not a person and I’m not an AI. I cannot take a reservation or see availability."],
       keys: 'person human robot bot ai real who are you chatbot automated',
       links: [{ label: 'Contact the front desk', href: 'contact.html' }], related: ['contact']
     })
@@ -509,6 +526,48 @@
     // Topics the site publishes nothing about. If the data ever gains one, it is in the vocabulary and this guard steps aside.
     var UNPUBLISHED = { pet: 1, park: 1, parking: 1, wheelchair: 1, accessible: 1, accessibility: 1, gym: 1, visa: 1, passport: 1, insurance: 1, smoking: 1, smoke: 1, laundry: 1, tax: 1, taxes: 1, deposit: 1, payment: 1, pay: 1, card: 1, visa2: 1, disabled: 1, disability: 1, allergy: 1, allergies: 1, gluten: 1, halal: 1, kosher: 1, casino: 1, nightclub: 1, conditioning: 1, aircon: 1, ac: 1 }
 
+    // Topics with no published answer, and what to tell the guest about each.
+    var UNKNOWN_TOPICS = [
+      [/\b(smoke|smoking|smoker|smokers|vape|vaping|cigarettes?|cigars?)\b/, 'smoking is allowed'],
+      [/\b(pets?|dogs?|cats?|puppy|puppies|kittens?)\b/, 'pets are welcome'],
+    ]
+    var DAY_WORDS = { monday: 1, tuesday: 1, wednesday: 1, thursday: 1, friday: 1, saturday: 1, sunday: 1 }
+    var NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }
+    // "4 people", "4 guests", "4 of us" and "a room for 4" (but not "a stay for 3 nights").
+    var PARTY_PEOPLE = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(people|persons?|guests?|adults?|of us|pax|travell?ers)\b/
+    var PARTY_FOR = /\b(room|rooms|suite|suites|villa|villas|house|stay|stays|accommodation|sleep|sleeps)\b.*\bfor\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b(?!\s*(nights?|days?|minutes?|am|pm))/
+    // A question about price ("cheapest place for one person") is answered by the price search, not the stays list.
+    var PRICE_RE = /\b(cheap\w*|price\w*|cost\w*|how much|afford\w*|budget|expensive|rates?)\b/
+    var PACKAGE_RE = /\b(packages?|offers?|deals?|holidays?|festive|christmas|new\s*year|nye|solstice|twelve days|family escape|special|discount|save)\b/
+    function partySize(lower) {
+      var people = PARTY_PEOPLE.exec(lower)
+      var forAny = people ? null : PARTY_FOR.exec(lower)
+      var v = people ? people[1] : forAny ? forAny[2] : null
+      if (!v) return null
+      var n = /^\d+$/.test(v) ? parseInt(v, 10) : NUMBER_WORDS[v]
+      return n >= 1 ? n : null
+    }
+    /** The stays that sleep n or more, from the data. Packages are not added. */
+    function partyAnswer(n, q) {
+      var stays = (data && data.stays) || []
+      var fits = stays.filter(function (s) { return s.guests >= n }).sort(function (a, b) { return a.guests - b.guests })
+      var words = n === 1 ? 'guest' : 'guests'
+      if (!fits.length) {
+        var most = Math.max.apply(null, stays.map(function (s) { return s.guests }))
+        return {
+          id: 'party-' + n, kind: 'overview', title: 'Stays for ' + n + ' ' + words, question: 'Which stays sleep ' + n + '?',
+          lines: ['No single stay sleeps ' + n + '. The largest sleeps ' + most + '. For a larger group, ask the front desk.'],
+          keys: '', links: [{ label: 'Contact the front desk', href: 'contact.html' }], related: [],
+        }
+      }
+      return {
+        id: 'party-' + n, kind: 'overview', title: 'Stays for ' + n + ' ' + words, question: 'Which stays sleep ' + n + '?',
+        lines: [list(fits.map(function (s) { return s.name + ' sleeps ' + s.guests + ', ' + money(s.price) + ' ' + (s.priceUnit || 'per night') })) + '.', NOTE_CURRENCY],
+        keys: '', links: [{ label: 'See the suites and villas', href: 'stay.html' }, { label: 'Request a reservation', href: 'reserve.html' }],
+        related: fits.map(function (s) { return s.id }),
+      }
+    }
+
     var SMALLTALK = /^(hi|hello|hey|hiya|good (morning|afternoon|evening)|yo|greetings|howdy|wah gwaan|wagwan|irie)\b[\s!.,?]*(wren)?[\s!.?]*$/i
     var THANKS = /^(thanks?|thank you|thx|cheers|nice one|ta|appreciate it|great thanks|perfect|brilliant|cool)\b[^a-z]*(wren)?[\s!.]*$/i
 
@@ -518,6 +577,15 @@
       if (q.length > 500) return { type: 'toolong' }
       if (SMALLTALK.test(q)) return { type: 'hello' }
       if (THANKS.test(q)) return { type: 'thanks' }
+      var lower0 = q.toLowerCase()
+      // Topics the site says nothing about are checked on the raw words before any stemmed matching: "smoke" must not
+      // find "pimento-smoked snapper" (smoked is a different word, and the regex is whole-word).
+      for (var u = 0; u < UNKNOWN_TOPICS.length; u++) {
+        if (UNKNOWN_TOPICS[u][0].test(lower0)) return { type: 'none', tokens: [], topic: UNKNOWN_TOPICS[u][1] }
+      }
+      // "Room for 4 people" asks for the stays that fit. Packages come only when the guest asks about them.
+      var party = partySize(lower0)
+      if (party && !PACKAGE_RE.test(lower0) && !PRICE_RE.test(lower0)) return { type: 'answer', entry: partyAnswer(party, q), score: 99, cov: 1, alts: [], tokens: [] }
       // Questions the site publishes no answer to, checked on the raw words so a near-spelling (weather -> whether) or an
       // unrelated mention (reef-safe sunscreen) cannot produce a confident but wrong answer.
       var lower = q.toLowerCase()
@@ -526,8 +594,12 @@
       var toks = analyze(q)
       if (!toks.length) return { type: 'none', tokens: [] }
       if (toks.some(function (x) { return !x.known && UNPUBLISHED[x.t] })) return { type: 'none', tokens: toks }
+      // Day names and bare numbers ("Sunday", "9") do not count against coverage: the answers here do not name days.
       var total = 0
-      toks.forEach(function (x) { total += x.known ? idf(x.t) : IDF_UNKNOWN })
+      toks.forEach(function (x) {
+        if (!x.known && (DAY_WORDS[x.t] || /^\d+$/.test(x.t))) return
+        total += x.known ? idf(x.t) : IDF_UNKNOWN
+      })
       var asksHours = toks.some(function (x) { return x.t === 'open' }) && !toks.some(function (x) { return x.t === 'dayguest' || x.t === 'checkin' })
       var scored = entries.map(function (e) {
         var score = 0
@@ -555,9 +627,11 @@
       return out.slice(0, 3)
     }
 
-    function noAnswer() {
+    function noAnswer(topic) {
       var c = (data && data.contact) || {}
-      var lines = ['I could not find that in the published answers. The front desk can help, and it is open 24 hours.']
+      var lines = [topic
+        ? 'The site does not say whether ' + topic + '. Ask the front desk, which is open 24 hours.'
+        : 'I could not find that on this site. The front desk can help, and it is open 24 hours.']
       var links = []
       if (c.phone) { lines.push('Phone ' + c.phone + '.'); if (c.phoneHref) links.push({ label: 'Call ' + c.phone, href: c.phoneHref }) }
       if (c.email) { lines.push('Email ' + c.email + '.'); if (c.emailHref) links.push({ label: 'Email ' + c.email, href: c.emailHref }) }
@@ -566,7 +640,7 @@
     }
 
     var suggested = [
-      "What's included in the holiday packages?",
+      "What’s included in the holiday packages?",
       'How do I get here from the airport?',
       'Is the spa open to day guests?',
       'What is the cancellation policy?',
@@ -602,7 +676,7 @@
 
     var launcher = el('button', {
       type: 'button', class: 'wren__launcher', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'wren-panel',
-      'aria-label': "Ask Wren, a search of this site's published answers", 'data-testid': 'wren-launcher'
+      'aria-label': "Ask Wren, a search of this site’s answers", 'data-testid': 'wren-launcher'
     })
     // The name is a span so phones can hide it visually (the dot stays); aria-label keeps the full name.
     launcher.appendChild(el('span', { class: 'wren__launcher-label' }, 'Ask Wren'))
@@ -612,7 +686,7 @@
     head.appendChild(el('h2', { class: 'wren__title', id: 'wren-title' }, 'Wren'))
     var closeBtn = el('button', { type: 'button', class: 'wren__close', 'aria-label': 'Close Wren', 'data-testid': 'wren-close' }, 'Close')
     head.appendChild(closeBtn)
-    head.appendChild(el('p', { class: 'wren__sub', id: 'wren-sub' }, 'Searches the answers published on this site. Not a person, not an AI.'))
+    head.appendChild(el('p', { class: 'wren__sub', id: 'wren-sub' }, 'Searches the answers on this site. Not a person, not an AI.'))
     dlg.appendChild(head)
 
     var log = el('div', { class: 'wren__log', role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions', 'aria-label': 'Conversation with Wren', tabindex: '0', 'data-testid': 'wren-log' })
@@ -706,12 +780,12 @@
           m.setAttribute('data-answer', e.id)
           b.appendChild(el('h3', { class: 'wren__answer-title' }, e.title))
           paragraphs(b, e.lines)
-          b.appendChild(el('p', { class: 'wren__source' }, 'From the published answer: "' + e.question + '"'))
+          b.appendChild(el('p', { class: 'wren__source' }, 'From this site: "' + e.question + '"'))
           linkList(b, e.links)
           followUps(b, engine.related(e, result.alts))
         })
       } else {
-        var na = engine.noAnswer()
+        var na = engine.noAnswer(result.topic)
         addMessage('Wren', function (b, m) {
           m.setAttribute('data-answer', 'none')
           paragraphs(b, na.lines)
@@ -770,7 +844,7 @@
       if (!greeted) {
         greeted = true
         addMessage('Wren', function (b) {
-          paragraphs(b, ["Good day. I'm Wren. I search the answers this site has published, so I'm not a person and I'm not an AI. Ask about rooms, the Bath House, dining, transfers or the holiday packages."])
+          paragraphs(b, ["Good day. I’m Wren. I search the answers on this site, so I’m not a person and I’m not an AI. Ask about rooms, the Bath House, dining, transfers or the holiday packages."])
         })
       }
       input.focus()

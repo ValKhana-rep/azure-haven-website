@@ -5,7 +5,7 @@
 
   /* ================================================================ buttons */
   .button,
-  :where(dialog form button, .stay-record__print, .stay-record__withdraw, .my-stays__cta, .reserve-nav button:not(.button)) {
+  :where(dialog form button, .stay-record__print, .stay-record__withdraw, .stay-record__delete, .my-stays__cta, .reserve-nav button:not(.button)) {
     --btn-bg: transparent;
     --btn-fg: var(--fg);
     --btn-border: currentColor;
@@ -37,8 +37,8 @@
   }
   .button--primary:hover, :where(.my-stays__cta):hover { --btn-bg: var(--accent-hover); --btn-border: var(--accent-hover); }
   .button--secondary:hover, :where(dialog form button, .stay-record__print):hover { --btn-bg: var(--tint); }
-  :where(.stay-record__withdraw, dialog form button[value="withdraw"]) { --btn-fg: var(--error); }
-  :where(.stay-record__withdraw, dialog form button[value="withdraw"]):hover { --btn-bg: color-mix(in srgb, var(--error) 8%, var(--bg)); }
+  :where(.stay-record__withdraw, .stay-record__delete, dialog form button[value="withdraw"], dialog form button[value="delete"]) { --btn-fg: var(--error); }
+  :where(.stay-record__withdraw, .stay-record__delete, dialog form button[value="withdraw"], dialog form button[value="delete"]):hover { --btn-bg: color-mix(in srgb, var(--error) 8%, var(--bg)); }
   .button--text {
     min-block-size: 1.5rem;
     padding: 0.125rem 0;

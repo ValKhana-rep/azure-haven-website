@@ -110,6 +110,7 @@
       announce: $('[data-reserve-announce]', root),
       estimate: $('[data-reserve-estimate]', root),
       total: $('[data-reserve-total]', root),
+      totalNote: $('[data-reserve-total-note]', root),
       saved: $('[data-reserve-saved]', root),
       timeSelect: $('[data-reserve-time-select]', form),
       timeFree: $('[data-reserve-time-free]', form),
@@ -263,7 +264,7 @@
       $('[data-reserve-label="guests"]', form).textContent = item.kind === 'stay' || item.kind === 'package' ? 'Guests' : 'People'
       var help = ''
       if (item.kind === 'stay') help = item.name + ' is listed for up to ' + guestsText(item.guests) + '.'
-      else if (item.kind === 'package' && !lim.fixed) help = 'Listed as a family villa, for up to ' + guestsText(lim.max) + '. The Haven does not say how the price changes with the number of guests.'
+      else if (item.kind === 'package' && !lim.fixed) help = 'Listed as a family villa, for up to ' + guestsText(lim.max) + '. Ask the front desk how the price changes with the number of guests.'
       else if (item.kind === 'table') help = 'For a group larger than ' + GROUP_MAX + ', write to ' + contact.email + ' or phone the front desk on ' + contact.phone + '.'
       $('[data-reserve-guests-help]', form).textContent = help
 
@@ -432,6 +433,7 @@
       keys.forEach(function (key) {
         setFieldError(key, errs[key])
         var li = document.createElement('li')
+        li.setAttribute('data-summary-key', key)
         var a = document.createElement('a')
         var target = fieldTarget(key)
         a.href = '#' + (target ? target.id : 'reserve-step-' + step)
@@ -457,11 +459,21 @@
       var showing = slot && !slot.hidden
       if (!errs[key]) { if (showing) setFieldError(key, '') }
       else if (showNew || showing) setFieldError(key, errs[key])
-      if (!ui.summary.hidden) {
-        // drop summary items that are fixed
-        var left = Object.keys(errorsFor(step))
-        if (!left.length) { ui.summary.hidden = true; ui.summaryList.textContent = '' }
-      }
+      refreshSummary()
+    }
+    /** Keeps the error summary true while it is showing: a corrected field's entry is removed, a changed message is
+        updated, and the count is restated. Focus does not move, so someone typing keeps their place. */
+    function refreshSummary() {
+      if (ui.summary.hidden) return
+      $$('[data-summary-key]', ui.summaryList).forEach(function (li) {
+        var key = li.getAttribute('data-summary-key')
+        var now = errorsFor(stepOf(key))[key]
+        if (!now) li.parentNode.removeChild(li)
+        else if (li.firstChild.textContent !== now) li.firstChild.textContent = now
+      })
+      var left = ui.summaryList.children.length
+      if (!left) { ui.summary.hidden = true; return }
+      ui.summaryTitle.textContent = left === 1 ? 'There is a problem' : 'There are ' + left + ' problems'
     }
 
     /* ---------- running estimate ---------- */
@@ -483,10 +495,12 @@
         })
         var shown = (q.estimate ? 'From ' : '') + money(q.total)
         ui.total.textContent = shown
-        sentence = 'Estimate ' + shown + (item.kind === 'stay' ? ' for ' + nightsText(booking.nights(req.arrive, req.depart)) : '') + '.'
+        ui.totalNote.textContent = q.totalNote ? q.totalNote : ''
+        sentence = 'Estimate ' + estimateWords(q) + (item.kind === 'stay' ? ' for ' + nightsText(booking.nights(req.arrive, req.depart)) : '') + '.'
       } else {
         sentence = item && (item.kind === 'stay' || item.kind === 'package') ? 'Choose your dates to see an estimate.' : 'Choose the details to see an estimate.'
         ui.total.textContent = sentence
+        ui.totalNote.textContent = ''
       }
       ;((q && q.notes) || []).forEach(function (n) {
         if (/Jamaican dollars/.test(n)) return // stated once on the page already
@@ -503,23 +517,8 @@
     }
 
     /* ---------- review and confirmation summaries ---------- */
-    function summaryRows(rec) {
-      var g = Number(rec.guests)
-      var what = [['What', (own(KIND_LABEL, rec.kind) || 'Request') + ': ' + String(rec.itemName || '')]]
-      if (rec.kind === 'stay' || rec.kind === 'package') {
-        var n = booking.nights(rec.arrive, rec.depart)
-        what.push(['Dates', longDate(rec.arrive) + ' to ' + longDate(rec.depart) + (n ? ', ' + nightsText(n) : '')])
-      } else {
-        what.push(['Date', longDate(rec.date)])
-        if (rec.time) what.push(['Time', clock(toMin(rec.time)) + (rec.endTime ? ' to ' + clock(toMin(rec.endTime)) : '') + (rec.timeStatus === 'to-be-confirmed' ? ' (preferred; to be confirmed)' : '')])
-      }
-      what.push([rec.kind === 'stay' || rec.kind === 'package' ? 'Guests' : 'People', g ? guestsText(g) : ''])
-      if (rec.kind === 'treatment') what.push(['Staying at the Haven', rec.staying === 'yes' ? 'Yes' : 'No, day guest'])
-      if (rec.kind === 'stay' || rec.kind === 'package') what.push(['Airport transfer', rec.transfer ? 'Requested from Montego Bay (MBJ), price to be confirmed' : 'Not requested'])
-      var str = function (v) { return typeof v === 'string' ? v : '' }
-      var who = [['Name', str(rec.name)], ['Email', str(rec.email)], ['Phone', str(rec.phone)], ['Note', str(rec.notes) || 'None']]
-      return [{ title: 'Your request', step: 1, rows: what }, { title: 'Your details', step: 2, rows: who }]
-    }
+    /* The review, the saved screen and the email text all come from booking-core, so they say the same thing. */
+    function summaryRows(rec) { return booking.requestRows(rec) }
     function renderSummary(container, rec, editable) {
       container.textContent = ''
       summaryRows(rec).forEach(function (group) {
@@ -567,12 +566,10 @@
       rec.delivery = 'local'
       return rec
     }
-    function detailsText(rec) {
-      var lines = ['Reservation request' + (rec.ref ? ' ' + rec.ref : ''), '']
-      summaryRows(rec).forEach(function (g) { g.rows.forEach(function (r) { lines.push(r[0] + ': ' + r[1]) }) })
-      if (rec.quote && typeof rec.quote.total === 'number') lines.push('Estimate: ' + (rec.quote.estimate ? 'From ' : '') + money(rec.quote.total) + ' (Jamaican dollars, JMD; not a quote or a charge)')
-      lines.push('', 'Saved only in my browser on the Azure Haven website; this email is the request.')
-      return lines.join('\n')
+    function detailsText(rec) { return booking.requestText(rec) }
+    /** "From J$145 — price per person or per group to be confirmed" */
+    function estimateWords(q) {
+      return (q.estimate ? 'From ' : '') + money(q.total) + (q.totalNote ? ' — ' + q.totalNote : '')
     }
 
     /* ---------- steps and routing ---------- */
@@ -610,8 +607,10 @@
       form.hidden = false
       ui.progress.hidden = false
       ui.steps.forEach(function (s) { s.hidden = s.getAttribute('data-reserve-step') !== String(n) })
+      // The first screen (choosing what to request) is part of step 1 of 3, so step 1 is marked there too.
+      var marked = String(n === 0 ? 1 : n)
       ui.markers.forEach(function (mk) {
-        if (mk.getAttribute('data-reserve-marker') === String(n)) mk.setAttribute('aria-current', 'step')
+        if (mk.getAttribute('data-reserve-marker') === marked) mk.setAttribute('aria-current', 'step')
         else mk.removeAttribute('aria-current')
       })
       ui.back.hidden = n === 0
@@ -625,7 +624,7 @@
       // Step 1 names the item with "for", not a second colon: "Step 1 of 3: Your request for Sea Grape Suite".
       var itemName = n === 1 ? ($('[data-reserve-item-name]', form).textContent || '').trim() : ''
       var title = itemName ? STEP_TITLES[1] + ' for ' + itemName : STEP_TITLES[n]
-      document.title = title + ' | ' + brand
+      document.title = title + ' — ' + brand
       if (focus) {
         ui.announce.textContent = title
         lastAnnounced = title
@@ -700,20 +699,19 @@
       $('[data-reserve-ref-block]', ui.saved).hidden = !hasRef
       $('[data-reserve-reference]', ui.saved).textContent = rec.ref || ''
       $('[data-reserve-my-stays]', ui.saved).hidden = !hasRef
-      var subject = hasRef ? 'Request ' + rec.ref + ': ' + rec.itemName : 'Reservation request: ' + rec.itemName
-      $('[data-reserve-mailto]', ui.saved).href = (contact.emailHref || 'mailto:' + contact.email) +
-        '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(detailsText(rec))
+      $('[data-reserve-mailto]', ui.saved).href = booking.requestMailto(rec, contact.email)
       renderSummary($('[data-reserve-saved-summary]', ui.saved), rec, false)
       var est = rec.quote && typeof rec.quote.total === 'number'
       if (est) {
         var p = document.createElement('p')
         p.className = 'reserve-saved__estimate'
-        p.textContent = 'Estimate: ' + (rec.quote.estimate ? 'From ' : '') + money(rec.quote.total) + '. This is not a quote or a charge. Nothing is charged.'
+        p.textContent = 'Estimate: ' + estimateWords(rec.quote) + '. This is not a quote or a charge. Nothing is charged.'
         $('[data-reserve-saved-summary]', ui.saved).appendChild(p)
       }
-      $('[data-reserve-saved-policy]', ui.saved).hidden = !(rec.kind === 'stay' || rec.kind === 'package')
+      $('[data-reserve-saved-policy]', ui.saved).hidden = rec.kind !== 'stay'
+      $('[data-reserve-saved-scope]', ui.saved).hidden = rec.kind === 'stay'
       ui.saved._rec = rec
-      document.title = title + ' | ' + brand
+      document.title = title + ' — ' + brand
       if (focus) $('[data-reserve-saved-title]', ui.saved).focus()
     }
 

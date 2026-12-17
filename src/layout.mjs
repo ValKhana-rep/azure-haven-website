@@ -82,7 +82,7 @@ function footer(page, data) {
             ${link('spa', 'The Bath House')}
             ${link('dining', 'Dining')}
             ${link('experiences', 'Experiences')}
-            ${link('contact', 'Contact and directions')}
+            ${link('contact', 'Contact')}
           </ul>
         </nav>
         <div class="site-footer__group site-footer__find">
@@ -143,7 +143,7 @@ export function layout(page, body, data, { icons = '', css = true, publicData = 
     ${[css ? '<link rel="stylesheet" href="assets/css/site.css">' : '', ...scripts.map((s) => `<script src="assets/js/${esc(s)}" defer></script>`)].filter(Boolean).join('\n    ')}
   </head>
   <body class="page page--${esc(page.slug)}" data-page="${esc(page.slug)}">
-    <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="display:none">${icons}</svg>
+    ${icons ? `<svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="display:none">${icons}</svg>` : ''}
     <a class="skip-link" href="#main">Skip to main content</a>
     ${header(page, data)}
     <main id="main" class="site-main" tabindex="-1">

@@ -60,7 +60,7 @@ export default {
   slug: 'offers',
   title: 'Holiday offers',
   description:
-    'Four holiday packages from 12 December to 6 January, each with breakfast on the terrace: New Year on the Terrace, Twelve Days of Haven, the Solstice Wellness Package and the Festive Family Escape.',
+    'Four holiday packages of 2 to 5 nights, from 12 December to 6 January. Every one includes breakfast on the terrace.',
   body: (data) => {
     const pkgs = data.packages || []
     const intro = data.packagesIntro
