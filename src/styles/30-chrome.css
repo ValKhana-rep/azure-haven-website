@@ -119,31 +119,54 @@
     /* the panel is hidden unless it is explicitly open. If chrome.js never confirms the menu, the layout.mjs fallback
        removes data-js and the plain nav comes back; until then a hidden panel never covers the page. */
     html[data-js] .site-nav__list { display: none; }
-    /* Hangs from the header's bottom edge whatever its height (text size, wrapping): the header is positioned (sticky)
-       and its inner row is a layout container, so inset-block-start: 100% is the header's bottom. The panel fills the
-       rest of the viewport, so the Menu button, inside the header, is never under it. */
+    /* Hangs from the header's real bottom edge (--header-bottom, set by chrome.js from a ResizeObserver; the static
+       --header-h is only the fallback) and runs to the bottom of the viewport. It is fixed, not absolute: the header
+       row is a container (see .site-header__inner), which would make it the containing block; the open-menu rule
+       below drops that containment while the menu is open. */
     html[data-js] .site-nav__list[data-state="open"] {
       display: flex;
-      position: absolute;
-      inset-block-start: 100%;
+      position: fixed;
+      inset-block-start: var(--header-bottom, var(--header-h));
       inset-inline: 0;
-      block-size: calc(100dvh - 100%);
+      /* explicit: with auto height the flex box did not fill the space under the header, so the height is set from
+         the viewport and the header bottom */
+      box-sizing: border-box;
+      block-size: calc(100vh - var(--header-bottom, var(--header-h)));
+      block-size: calc(100dvh - var(--header-bottom, var(--header-h)));
       z-index: var(--z-menu);
       flex-direction: column;
       flex-wrap: nowrap;
       gap: 0;
-      padding: var(--s5) var(--gutter) var(--s9);
+      /* the bottom air is a spacer, not padding: with border-box the padding sum cannot exceed the panel height, and
+         at large text --s9 alone (192px) did */
+      padding: var(--s5) var(--gutter) var(--s4);
       overflow-y: auto;
       overscroll-behavior: contain;
       background: var(--paper) var(--art-contours) center bottom / 100% auto no-repeat;
       border-block-start: var(--hair) solid var(--rule);
     }
+    html[data-js] .site-nav__list[data-state="open"]::after { content: ""; flex: none; block-size: var(--s5); }
+    /* Menu open: the header is only its Menu button. A wordmark and a Reserve button beside it wrap the row at large
+       text (the header was 208px tall at 200% on a 256px screen, leaving the panel 48px), so they leave the header
+       while the menu is open; Reserve comes back as the last item of the panel. The Menu button sits at the end of
+       the row, where it is on the closed header. */
+    html[data-menu-open] .site-header__inner { min-block-size: 0; container-type: normal; }
+    html[data-menu-open] .site-header__brand,
+    html[data-menu-open] .site-header__reserve { display: none; }
+    html[data-menu-open] .site-nav { margin-inline-start: auto; }
+    html[data-js][data-menu-open] .site-nav__item--reserve { display: block; margin-block-start: var(--s6); border-block-end: 0; }
+    html[data-js][data-menu-open] .site-nav__item--reserve .button { inline-size: 100%; }
     html[data-js] .site-nav__item { border-block-end: var(--hair) solid var(--rule); }
     html[data-js] .site-nav__link {
       display: block;
       padding-block: var(--s3);
       font: 300 clamp(1.75rem, 1.4rem + 2vw, 2.25rem) / 1.2 var(--serif);
       background: none;
+    }
+    /* a short screen (under 20rem tall, as the media query counts rem) with large text: a two-line item plus its
+       padding must still fit in the panel under the header, so the padding tightens */
+    @media (max-height: 20rem) {
+      html[data-js] .site-nav__link { padding-block: var(--s2); }
     }
     /* the current page is ink with a small ink dot: magenta is reserved for the action, focus and the hour dot */
     html[data-js] .site-nav__link[aria-current="page"] { color: var(--fg); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; }

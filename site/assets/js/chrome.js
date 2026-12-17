@@ -19,6 +19,7 @@
  * State attributes set on <html>: data-js (always), data-menu-open (while the menu is open),
  * data-scroll-locked (while the page is locked), and --ah-scrollbar (px width of the scrollbar gutter) plus
  * --reserve-bar-h (px height of the visible Reserve bar, 0 otherwise) so the skin can pad the footer.
+ * --header-bottom (px bottom edge of the header, kept current by a ResizeObserver) is where the open menu panel starts.
  */
 (function () {
   'use strict';
@@ -158,6 +159,14 @@
     var open = false;
     var inerted = [];
 
+    // The open panel starts at the header's real bottom edge. At large text the header wraps and is taller than
+    // the --header-h token, so measure it. Set on resize, and again on open (the header shrinks as the menu opens).
+    function syncHeaderBottom() {
+      root.style.setProperty('--header-bottom', Math.ceil(header.getBoundingClientRect().bottom) + 'px');
+    }
+    if (window.ResizeObserver) new ResizeObserver(syncHeaderBottom).observe(header);
+    else window.addEventListener('resize', syncHeaderBottom);
+
     function inertBackground() {
       // Everything on the page except the header (toggle + panel). Walk up from the header so any
       // wrappers are handled, and remember what we changed so nothing already inert is released.
@@ -199,6 +208,7 @@
       inertBackground();
       lockScroll();
       root.setAttribute('data-menu-open', '');
+      syncHeaderBottom();
       var first = focusables(panel)[0];
       if (first) first.focus();
       if (menuApi.onChange) menuApi.onChange(true);
