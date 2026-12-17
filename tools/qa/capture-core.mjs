@@ -1,5 +1,6 @@
 // Pure helpers for the capture harness (tools/qa/capture.mjs). No browser, no file system writes: everything here
 // takes plain data and returns plain data, so tools/tests/capture-core.test.mjs can check it without Chromium.
+import path from 'node:path'
 
 export const VIEWPORTS = {
   1440: { width: 1440, height: 900 },
@@ -39,6 +40,40 @@ export function parseArgs(argv) {
     } else return { ...res, error: `unknown flag --${key}` }
   }
   return res
+}
+
+// ---------- output folder ----------
+/** The only place --out may point: a folder strictly inside <repo>/design/shots/. */
+export const OUT_BASE_SEGMENTS = ['design', 'shots']
+/** Marker file in the output root. The harness writes it, and clears only folders that carry it. */
+export const OUT_MARKER = '.capture-harness'
+
+/**
+ * Resolves --out. Relative paths resolve against the repo root (not the current folder), and the result must sit
+ * strictly inside <root>/design/shots/: the folder itself is refused, and so is anything outside it, including
+ * `site`, `../x` and absolute paths elsewhere. With no --out the default is design/shots/audit.
+ * Returns { ok: true, dir } or { ok: false, error }.
+ */
+export function resolveOutDir(root, requested) {
+  const base = path.resolve(root, ...OUT_BASE_SEGMENTS)
+  const dir = requested ? path.resolve(root, requested) : path.join(base, 'audit')
+  const rel = path.relative(base, dir)
+  const inside = rel !== '' && !path.isAbsolute(rel) && rel.split(path.sep)[0] !== '..'
+  if (!inside) return { ok: false, error: `--out must be a folder inside design/shots/ (got "${requested}")` }
+  return { ok: true, dir }
+}
+
+/** Whether a folder may be written into: missing, empty, or already marked as a harness output folder. */
+export function canUseOutFolder({ exists, fileNames = [] }) {
+  if (!exists) return true
+  if (fileNames.includes(OUT_MARKER)) return true
+  return fileNames.length === 0
+}
+
+/** True when `child` is a folder strictly inside `parent` (both absolute, already resolved). */
+export function isInsideFolder(parent, child) {
+  const rel = path.relative(parent, child)
+  return rel !== '' && !path.isAbsolute(rel) && rel.split(path.sep)[0] !== '..'
 }
 
 /** Page slugs from a folder listing: every *.html file, sorted, without the extension. */
@@ -281,20 +316,57 @@ export function classifyBodyLanding({ tabbableCount = 0, reached = 0, lastPos = 
   return { endedBy: 'focus-lost', issue: { type: 'focus-lost-to-body', detail: where } }
 }
 
+// ---------- focus covered by fixed or sticky chrome ----------
 /**
- * Reads one walk. stops: [{ index, body, issue, restored, hidden, offscreen, name, tag, role, indicator:{visible} }] in
- * order, where a body stop carries the issue classifyBodyLanding gave it; endedBy: 'limit' | 'end-of-page' |
- * 'focus-lost'. Issues:
+ * Points to test whether a focused box is covered: its centre and its four corners, each inset by `inset` px so the
+ * border is not sampled. rect is { x, y, width, height } in viewport coordinates. Only points inside the viewport are
+ * returned, because hit testing outside it finds nothing; a box that is partly off screen is judged on its visible part.
+ */
+export function coverSamplePoints(rect, viewport, inset = 2) {
+  const { x, y, width, height } = rect || {}
+  if (!(width > 0 && height > 0)) return []
+  const ix = Math.min(inset, width / 2)
+  const iy = Math.min(inset, height / 2)
+  const pts = [
+    [x + width / 2, y + height / 2],
+    [x + ix, y + iy], [x + width - ix, y + iy],
+    [x + ix, y + height - iy], [x + width - ix, y + height - iy],
+  ]
+  return pts
+    .map(([px, py]) => ({ x: px, y: py }))
+    .filter((p) => p.x >= 0 && p.y >= 0 && p.x < viewport.width && p.y < viewport.height)
+}
+
+/**
+ * Reads the hit test at each sampled point. hits: one of 'focus' (the topmost element is the focused element or one of
+ * its descendants), 'chrome' (the topmost element is inside fixed or sticky chrome), 'other' or 'none'.
+ * status: 'obscured' when every sampled point is chrome-covered, 'partial' when some are, 'clear' when none are,
+ * 'unsampled' when no point was inside the viewport.
+ */
+export function coverageSummary(hits) {
+  const total = hits.length
+  const covered = hits.filter((h) => h === 'chrome').length
+  const status = total === 0 ? 'unsampled' : covered === total ? 'obscured' : covered > 0 ? 'partial' : 'clear'
+  return { status, covered, total }
+}
+
+/**
+ * Reads one walk. stops: [{ index, body, issue, restored, hidden, offscreen, name, tag, role, indicator:{visible},
+ * coverage }] in order, where a body stop carries the issue classifyBodyLanding gave it; endedBy: 'limit' |
+ * 'end-of-page' | 'focus-lost'. Issues:
  *   focus-not-entered    the first Tab landed on BODY although the page has tabbable elements
  *   focus-lost-to-body   focus went to BODY before the last tabbable element (or the element that had it was removed)
  *   focus-not-restored   a blur handler moved focus away from the element the walk had just reached
  *   hidden-focus         focus landed on an element that is not rendered, has no size, or cannot show any indicator
  *   offscreen-focus      focus landed on an element outside the viewport after the browser should have scrolled it in
+ *   focus-obscured       every sampled point of the focused box is covered by fixed or sticky chrome (WCAG 2.4.11)
  *   no-visible-focus     no outline or box-shadow appeared when the element took focus
- * A walk that reaches BODY after the last tabbable element is the genuine end (endedBy 'end-of-page'), not an issue.
+ * Partial coverage is not an issue: it is listed in notes. A walk that reaches BODY after the last tabbable element is the
+ * genuine end (endedBy 'end-of-page'), not an issue.
  */
 export function summarizeFocusStops(stops, endedBy) {
   const issues = []
+  const notes = []
   const noIndicator = []
   let count = 0
   for (const s of stops) {
@@ -307,6 +379,13 @@ export function summarizeFocusStops(stops, endedBy) {
     if (s.restored === false) issues.push({ type: 'focus-not-restored', stop: s.index, element, detail: 'a blur handler moved focus away; the walk put it back on this element' })
     if (s.hidden) issues.push({ type: 'hidden-focus', stop: s.index, element, detail: 'focus is on an element that is not rendered, is invisible, or cannot show an indicator' })
     if (s.offscreen) issues.push({ type: 'offscreen-focus', stop: s.index, element, detail: 'focus is on an element outside the viewport' })
+    const cov = s.coverage
+    const by = cov && cov.by && cov.by.length ? ` (${cov.by.join(', ')})` : ''
+    if (cov && cov.status === 'obscured') {
+      issues.push({ type: 'focus-obscured', stop: s.index, element, detail: `all ${cov.total} sampled points of the focused box are covered by fixed or sticky chrome${by}` })
+    } else if (cov && cov.status === 'partial') {
+      notes.push({ stop: s.index, element, detail: `${cov.covered} of ${cov.total} sampled points are covered by fixed or sticky chrome${by}` })
+    }
     if (!s.indicator || !s.indicator.visible) {
       noIndicator.push(s.index)
       issues.push({ type: 'no-visible-focus', stop: s.index, element, detail: 'no outline or box-shadow change when focused' })
@@ -314,7 +393,7 @@ export function summarizeFocusStops(stops, endedBy) {
   }
   const byType = {}
   for (const i of issues) byType[i.type] = (byType[i.type] || 0) + 1
-  return { stops: count, endedBy, noIndicator, issues, byType }
+  return { stops: count, endedBy, noIndicator, issues, notes, byType }
 }
 
 /** Chooses how the 200% text is applied. Pages with <meta name="text-scale"> ask for the OS method, and only when Chromium offers it. */

@@ -3,7 +3,7 @@
 //
 //   node tools/qa/capture.mjs                          every site/*.html, into design/shots/audit/
 //   node tools/qa/capture.mjs --pages=index,offers     only these pages (names without .html)
-//   node tools/qa/capture.mjs --out=<dir>              another output folder
+//   node tools/qa/capture.mjs --out=<dir>              another output folder, inside design/shots/ only (else exit 2)
 //   node tools/qa/capture.mjs --skip=keyboard,states   leave out groups: reduced, nojs, zoom, keyboard, states
 //
 // Per page (folder <out>/<page>/):
@@ -11,8 +11,8 @@
 //   reduced-<w>.png                prefers-reduced-motion at 390 and 1440 (animations disabled for these shots only)
 //   nojs-390.png                   JavaScript off at 390
 //   zoom200-360.png                200% text at 360: the root font-size is set to 200%; the method is in summary.json
-//   focus-walk-<w>.json            keyboard walk at 390 and 1440 (60 Tab presses), every stop
-//   kbd-<w>-<NN>.png               a keyboard stop every 10th, and every stop with no visible focus indicator
+//   focus-walk-<w>.json            keyboard walk at 390 and 1440 (60 Tab presses), every stop, with its coverage by fixed/sticky chrome
+//   kbd-<w>-<NN>.png               a keyboard stop every 10th, and every stop with no visible focus indicator or with chrome over it
 //   menu-390-open.png              the phone menu open at 390
 //   wren-<w>-open.png              Ask Wren dialog open at 390 and 1440
 //   reserve-<w>-step-<n>.png       each reservation step, reached by filling valid data (reserve only, 390 and 1440)
@@ -29,9 +29,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromiumLaunchOptions } from './chromium.mjs'
 import { runFlow, choose } from './booking-driver.mjs'
 import {
-  VIEWPORTS, WIDTHS, KEYBOARD_WIDTHS, REDUCED_WIDTHS, KEYBOARD_STOPS, SKIPPABLE,
+  VIEWPORTS, WIDTHS, KEYBOARD_WIDTHS, REDUCED_WIDTHS, KEYBOARD_STOPS, SKIPPABLE, OUT_MARKER,
   parseArgs, discoverPages, selectPages, aggregateWeight, imageReport, largestImage,
   focusIndicatorDiff, summarizeFocusStops, textScalePlan, contactSheetHtml, classifyBodyLanding, indicatorPossible,
+  OUT_BASE_SEGMENTS, resolveOutDir, canUseOutFolder, isInsideFolder, coverSamplePoints, coverageSummary,
 } from './capture-core.mjs'
 
 process.env.DISABLE_TELEMETRY = '1'
@@ -239,6 +240,7 @@ function focusProbe() {
     role: roleOf(real),
     name: nameOf(real).slice(0, 120),
     box: { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) },
+    rect: { x: r.x, y: r.y, width: r.width, height: r.height },
     hidden,
     offscreen,
     vis,
@@ -247,12 +249,47 @@ function focusProbe() {
   }
 }
 
+/**
+ * Runs in the page after a Tab, on the points the harness chose from the focused box. For each point, the topmost element
+ * is 'focus' when it is the focused element (window.__qaPrev) or one of its descendants, 'chrome' when it or an ancestor
+ * is position fixed or sticky, else 'other'; 'none' when nothing is there. chrome names the first chrome element hit.
+ */
+function hitTestProbe(points) {
+  const real = window.__qaPrev
+  const chromeOf = (e) => {
+    for (let n = e; n && n.nodeType === 1; n = n.parentElement) {
+      const p = getComputedStyle(n).position
+      if (p === 'fixed' || p === 'sticky') return n
+    }
+    return null
+  }
+  const describe = (n) => {
+    const cls = typeof n.className === 'string' ? n.className.trim().split(/\s+/)[0] : ''
+    return n.tagName.toLowerCase() + (n.id ? `#${n.id}` : '') + (cls ? `.${cls}` : '')
+  }
+  const hits = []
+  const by = []
+  for (const p of points) {
+    const top = document.elementsFromPoint(p.x, p.y)[0]
+    if (!top) { hits.push('none'); continue }
+    if (real && (top === real || real.contains(top))) { hits.push('focus'); continue }
+    const c = chromeOf(top)
+    if (!c) { hits.push('other'); continue }
+    hits.push('chrome')
+    const label = describe(c)
+    if (!by.includes(label)) by.push(label)
+  }
+  return { hits, by }
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Groups
 // ---------------------------------------------------------------------------------------------------------------------
 
 async function capturePage(browser, slug, OUT, opts) {
   const dir = path.join(OUT, slug)
+  // Clears only a folder of this run's output root (the root carries the harness marker), never anything outside it.
+  if (!isInsideFolder(OUT, dir)) throw new Error(`refusing to write page folder outside the output root: ${dir}`)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   const url = pathToFileURL(path.join(SITE, `${slug}.html`)).href
@@ -387,6 +424,7 @@ async function capturePage(browser, slug, OUT, opts) {
               noVisibleFocus: walk.noIndicator.length,
               byType: walk.byType,
               issues: walk.issues,
+              notes: walk.notes,
             }
           } finally {
             await ctx.close()
@@ -507,7 +545,10 @@ async function keyboardWalk(page, width, shot) {
       if (landing.issue) await shot(`kbd-${width}-${pad(i)}-body.png`)
       break
     }
-    const { styles, ...rest } = probe
+    const { styles, rect, ...rest } = probe
+    // Covered by fixed or sticky chrome? The walk has already waited for the browser's focus scroll to settle, so the
+    // box is measured where the user would see it. Hit testing runs straight after the probe, before any other step.
+    const coverage = probe.hidden || probe.offscreen ? null : await coverageOf(page, rect, VIEWPORTS[width])
     // The probe blurs and re-focuses the element. A blur handler may run its own timers after the probe returns, so
     // give those a moment and check focus is still on the element before the next Tab press.
     await page.waitForTimeout(50)
@@ -521,12 +562,21 @@ async function keyboardWalk(page, width, shot) {
     // An element can show no indicator at all when checkVisibility fails, an ancestor is at opacity 0, or it is hidden.
     const canShow = indicatorPossible(probe.vis)
     const indicator = canShow ? indicatorFromStyles(styles) : { visible: false, via: null, changed: [] }
-    stops.push({ index: i, ...rest, restored, hidden: probe.hidden || !canShow, canShow, indicator })
+    stops.push({ index: i, ...rest, restored, hidden: probe.hidden || !canShow, canShow, indicator, coverage })
     reached++
     lastPos = probe.pos
-    if (i % 10 === 0 || !indicator.visible || !restored) await shot(`kbd-${width}-${pad(i)}.png`)
+    const flagged = coverage && (coverage.status === 'obscured' || coverage.status === 'partial')
+    if (i % 10 === 0 || !indicator.visible || !restored || flagged) await shot(`kbd-${width}-${pad(i)}.png`)
   }
   return { ...summarizeFocusStops(stops, endedBy), records: stops }
+}
+
+/** Hit-tests the sampled points of the focused box and returns the coverage summary (see capture-core coverageSummary). */
+async function coverageOf(page, rect, viewport) {
+  const points = coverSamplePoints(rect, viewport)
+  if (!points.length) return { ...coverageSummary([]), by: [] }
+  const { hits, by } = await page.evaluate(hitTestProbe, points)
+  return { ...coverageSummary(hits), by }
 }
 
 /** Waits until the browser has finished scrolling the focused element into view (smooth scrolling takes a few frames). */
@@ -586,6 +636,7 @@ function pageNotes(rec) {
   for (const [w, fw] of Object.entries(rec.focusWalks)) {
     const issue = fw.issues.length ? `${fw.issues.length} focus issue(s) (${Object.entries(fw.byType).map(([k, v]) => `${v} ${k}`).join(', ')})` : 'no focus issues'
     notes.push(`keyboard ${w}: ${fw.stops} stops, ${issue}, walk ended by ${fw.endedBy}`)
+    for (const n of fw.notes) notes.push(`keyboard ${w}, stop ${n.stop} ${n.element}: partly covered by fixed or sticky chrome (${n.detail})`)
   }
   if (rec.pageWeight) notes.push(`weight at 390: ${(rec.pageWeight.totalBytes / 1024).toFixed(1)} KB in ${rec.pageWeight.requests} requests`)
   if (rec.textScale) notes.push(`200% text: ${rec.textScale.method}, ${rec.textScale.scaled ? 'text grew' : 'text did NOT grow'}, overflow ${rec.textScale.horizontalOverflowPx}px`)
@@ -595,7 +646,7 @@ function pageNotes(rec) {
 
 function pageSummary(rec) {
   const focus = Object.fromEntries(Object.entries(rec.focusWalks).map(([w, fw]) => [w, {
-    stops: fw.stops, endedBy: fw.endedBy, noVisibleFocus: fw.noVisibleFocus, byType: fw.byType, issues: fw.issues,
+    stops: fw.stops, endedBy: fw.endedBy, noVisibleFocus: fw.noVisibleFocus, byType: fw.byType, issues: fw.issues, notes: fw.notes,
   }]))
   return {
     page: rec.page,
@@ -631,8 +682,28 @@ async function main() {
   if (unknown.length) { console.error(`capture: no such page: ${unknown.join(', ')}. Pages: ${all.join(', ')}`); return 2 }
   if (!selected.length) { console.error(`capture: no pages in ${relToRoot(SITE)}`); return 2 }
 
-  const OUT = opts.out ? path.resolve(opts.out) : path.join(ROOT, 'design', 'shots', 'audit')
+  // The output folder is checked before anything is written: it must sit inside design/shots/, and it must be new,
+  // empty, or a folder this harness made before (marked). Its real location must not leave design/shots/ through a link.
+  const resolved = resolveOutDir(ROOT, opts.out)
+  if (!resolved.ok) { console.error(`capture: ${resolved.error}`); return 2 }
+  const OUT = resolved.dir
+  // design/shots/ itself is ours to create; the real (link-resolved) location of OUT must stay inside its real location.
+  fs.mkdirSync(path.join(ROOT, ...OUT_BASE_SEGMENTS), { recursive: true })
+  const realBase = fs.realpathSync(path.join(ROOT, ...OUT_BASE_SEGMENTS))
+  let probeAt = OUT
+  while (!fs.existsSync(probeAt)) probeAt = path.dirname(probeAt)
+  const realOut = fs.realpathSync(probeAt)
+  if (realOut !== realBase && !isInsideFolder(realBase, realOut)) {
+    console.error(`capture: ${relToRoot(OUT)} leads outside design/shots/ (through a link?); refusing`)
+    return 2
+  }
+  const existing = fs.existsSync(OUT) ? fs.readdirSync(OUT) : []
+  if (!canUseOutFolder({ exists: fs.existsSync(OUT), fileNames: existing })) {
+    console.error(`capture: ${relToRoot(OUT)} is not empty and was not made by this harness (no ${OUT_MARKER} file); choose another folder inside design/shots/`)
+    return 2
+  }
   fs.mkdirSync(OUT, { recursive: true })
+  fs.writeFileSync(path.join(OUT, OUT_MARKER), 'Written by tools/qa/capture.mjs. Only folders with this marker are cleared.\n')
   const started = Date.now()
   console.log(`capture: ${selected.length} page(s) -> ${relToRoot(OUT) || '.'}${opts.skip.size ? ` (skipping ${[...opts.skip].join(', ')})` : ''}`)
 
