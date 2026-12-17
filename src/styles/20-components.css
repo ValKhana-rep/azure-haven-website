@@ -54,8 +54,9 @@
   .button:focus-visible { outline-offset: 3px; border-radius: var(--radius-pill); }
   .button[aria-disabled="true"], :where(.button, dialog form button):disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
-  /* groups of actions */
-  :where([class$="__actions"], [class$="__action"], [class$="__cta"]) {
+  /* groups of actions. Never on a table cell: a flex td drops out of the row's table layout, its box ends short
+     of the other cells and the row rule steps at the button column (the index stays table at tablet widths). */
+  :where([class$="__actions"], [class$="__action"], [class$="__cta"]):where(:not(td, th)) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -656,19 +657,30 @@
     padding: 0.625rem 0.875rem;
     border: var(--hair) solid var(--field-border);
     border-radius: var(--radius-field);
-    background: var(--field-bg);
+    background-color: var(--field-bg);
     color: var(--fg);
     font: 400 var(--step-0) / 1.4 var(--sans);
     transition: border-color var(--quick) ease, box-shadow var(--quick) ease;
   }
   :is(textarea.field__input, .field > textarea), .field__input--area { min-block-size: 9rem; }
-  :is(select.field__input, .field > select) {
+  /* selects carry an ink chevron so they never read as a text box. It is two hairline diagonals in var(--fg), so
+     it follows the night tone, sized in rem so it grows with 200% text. The field rule above and the :disabled rule
+     below set only background-color: a background shorthand there out-ranked this rule and wiped the chevron.
+     :not([multiple]) lifts this rule to the field rule's weight, so its end padding (room for the chevron) wins too.
+     In forced colors the gradients go and the system arrow comes back. */
+  :is(select.field__input, .field > select):not([multiple]) {
+    --chevron: 0.4375rem;
     appearance: none;
-    padding-inline-end: 2.75rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23003F5C' stroke-width='1.5'/%3E%3C/svg%3E");
+    padding-inline-end: calc(2rem + var(--chevron) * 2);
+    background-image:
+      linear-gradient(to bottom left, transparent calc(50% - 0.06rem), var(--fg) calc(50% - 0.06rem) calc(50% + 0.06rem), transparent calc(50% + 0.06rem)),
+      linear-gradient(to bottom right, transparent calc(50% - 0.06rem), var(--fg) calc(50% - 0.06rem) calc(50% + 0.06rem), transparent calc(50% + 0.06rem));
     background-repeat: no-repeat;
-    background-position: right 1rem center;
-    background-size: 0.75rem;
+    background-size: var(--chevron) var(--chevron);
+    background-position: right calc(1rem + var(--chevron)) center, right 1rem center;
+  }
+  @media (forced-colors: active) {
+    :is(select.field__input, .field > select):not([multiple]) { appearance: auto; background-image: none; padding-inline-end: 0.875rem; }
   }
   :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):hover:not(:disabled) { border-color: var(--fg); }
   :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):focus-visible {
@@ -682,7 +694,7 @@
   }
   :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):disabled, :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea))[readonly] {
     border-style: dashed;
-    background: var(--tint);
+    background-color: var(--tint);
     color: var(--fg-2);
     cursor: not-allowed;
   }
