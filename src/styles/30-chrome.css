@@ -390,10 +390,10 @@
   .wren {
     --bg: var(--paper);
     position: fixed;
-    inset: calc(var(--header-h) + var(--s2)) var(--inset) auto auto;
+    inset: calc(var(--header-bottom, var(--header-h)) + var(--s2)) var(--inset) auto auto;
     z-index: calc(var(--z-wren) + 1);
     inline-size: min(26rem, 100vw - 2rem);
-    max-block-size: calc(100dvh - var(--header-h) - var(--reserve-bar-h, 0px) - var(--s5));
+    max-block-size: calc(100dvh - var(--header-bottom, var(--header-h)) - var(--reserve-bar-h, 0px) - var(--s5));
     margin: 0;
     padding: 0;
     flex-direction: column;
@@ -492,7 +492,7 @@
   .wren__note { padding: 0 var(--s5) var(--s4); color: var(--fg-2); font-size: var(--step--2); }
   @media (width < 40rem) {
     .wren {
-      inset: calc(var(--header-h) + var(--s2)) var(--s2) auto var(--s2);
+      inset: calc(var(--header-bottom, var(--header-h)) + var(--s2)) var(--s2) auto var(--s2);
       inline-size: auto;
     }
     .wren__chip, .wren__link { min-block-size: 2.75rem; }

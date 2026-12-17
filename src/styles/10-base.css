@@ -5,11 +5,15 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    scroll-padding-block-start: calc(var(--header-h) + var(--s4));
+    /* Anchors and focus land below the header's real bottom edge (--header-bottom, from chrome.js), not the static
+       --header-h token: at 200% text the header wraps and is taller than the token (WCAG 2.4.11). */
+    scroll-padding-block-start: calc(var(--header-bottom, var(--header-h)) + var(--s4));
     background: var(--paper);
     color-scheme: light;
     hanging-punctuation: first last;
   }
+  /* JS off: the header is static and in the flow, so nothing covers the top of the viewport and no header room is needed. */
+  html:not([data-js]) { scroll-padding-block-start: var(--s4); }
   @media (prefers-reduced-motion: no-preference) {
     html:focus-within { scroll-behavior: smooth; }
   }
