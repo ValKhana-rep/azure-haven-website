@@ -827,8 +827,12 @@
     clip-path: inset(50%) !important;
     white-space: nowrap !important;
   }
+  /* fixed, not absolute: an absolute link sat at the top of the document, so a guest who had scrolled and then pressed
+     Tab got focus on a link above the viewport. Fixed, it shows in the viewport at any scroll, over the fixed header
+     (z-index 100 is above the header, menu, Reserve bar and Wren). The target, main, lands under the header through
+     the scroll padding in 10-base.css. No transition: it answers a key press. */
   .skip-link {
-    position: absolute;
+    position: fixed;
     inset-inline-start: var(--s4);
     inset-block-start: var(--s3);
     z-index: 100;
