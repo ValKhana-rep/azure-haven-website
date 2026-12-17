@@ -30,7 +30,7 @@ const cases = [
   ['What is the cancellation policy?', 'cancellation-policy'],
   ['can I get a refund if I cancel', 'cancellation-policy'],
   ['I cancelled my stay, what happens to the first night', 'cancellation-policy'],
-  ['I cancelled my trip, what happens to the first night', 'cancellation-scope'], // a trip may be the boat trip
+  ['I cancelled my trip, what happens to the first night', 'cancellation-policy'],
   ['Can I host a wedding?', 'events-and-weddings'],
   ['do you do corporate retreats and conferences', 'events-and-weddings'],
   ['Is there wifi?', 'wifi-and-work'],
@@ -116,7 +116,6 @@ const cases = [
   ['is there air conditioning', 'none'],
   ['honeymoon', 'none'],
   ['do I need a visa', 'none'],
-  ['I need to change my booking and add a pet', 'none'],
   // Wren's own guard topics: smoking and pets are not on the site, so the answer is "ask the front desk", never a menu item.
   ['Can I smoke?', 'none'],
   ['Is smoking allowed?', 'none'],
@@ -207,17 +206,17 @@ const cases = [
   ['What happens if I cancel within a week?', 'cancellation-policy'],
   ['Can I cancel my room?', 'cancellation-policy'],
   ['Can I get a refund on the Sea Grape Suite?', 'cancellation-policy'],
-  // the rule covers stays only: anything else gets the scope note and the front desk
-  ['Can I cancel a package?', 'cancellation-scope'],
-  ['Can I cancel my holiday package?', 'cancellation-scope'],
-  ['Are the packages refundable?', 'cancellation-scope'],
-  ['Can I cancel Twelve Days of Haven?', 'cancellation-scope'],
-  ['Can I cancel a treatment?', 'cancellation-scope'],
-  ['What if I need to cancel my massage?', 'cancellation-scope'],
-  ['Can I cancel the Bamboo Deep Tissue?', 'cancellation-scope'],
-  ['cancel a dinner table', 'cancellation-scope'],
-  ['Can I get a refund for the sunrise catamaran?', 'cancellation-scope'],
-  // a stay named beside something else is still about the something else
+  // packages, treatments, tables, experiences and events: the same answer, which says that the rule is for stays
+  ['Can I cancel a package?', 'cancellation-policy'],
+  ['Can I cancel my holiday package?', 'cancellation-policy'],
+  ['Are the packages refundable?', 'cancellation-policy'],
+  ['Can I cancel Twelve Days of Haven?', 'cancellation-policy'],
+  ['Can I cancel a treatment?', 'cancellation-policy'],
+  ['What if I need to cancel my massage?', 'cancellation-policy'],
+  ['Can I cancel the Bamboo Deep Tissue?', 'cancellation-policy'],
+  ['cancel a dinner table', 'cancellation-policy'],
+  ['Can I get a refund for the sunrise catamaran?', 'cancellation-policy'],
+  // a stay named beside something else
   ...['Can I cancel the Family Escape stay package?', 'Can I cancel a spa treatment booked with my room?', 'Can I cancel my room package?',
     'Can I cancel my wedding at Blue Mahoe House?', 'Can I cancel my room and my massage?', 'What is the refund policy for rooms and packages?',
     'Can I cancel dinner at The Cascade during my stay?', 'Can I cancel the catamaran trip but keep my suite?', 'If I cancel my villa, is the cooking class refunded?',
@@ -225,8 +224,8 @@ const cases = [
     'Can I cancel the Family Escape?', 'Can I cancel my table at Sorrel?', 'Can I cancel Firefly?', 'Can I cancel my booking for the Blue Hole?',
     "Can I cancel my New Year's Eve booking?", 'Can I get my money back for the massage?', 'can I cancle my masage', 'Is the spa non-refundable?',
     'Can I cancel an activity?', 'Can I cancel my restaurant booking?', 'Can I cancel my airport transfer?',
-  ].map((q) => [q, 'cancellation-scope']),
-  // plain stay questions keep the rule
+  ].map((q) => [q, 'cancellation-policy']),
+  // plain stay questions
   ['Can I cancel my stay?', 'cancellation-policy'],
   ['Can I cancel Mango Walk Villa?', 'cancellation-policy'],
   ['Do you offer refunds on rooms?', 'cancellation-policy'],
@@ -234,14 +233,20 @@ const cases = [
     'Is my reservation refundable?', 'Can I cancel two nights of my stay?', 'Can I cancel 5 days before arrival?', 'What if my plans change?', 'Can I cancel it?',
     'How late can I cancel my booking?', 'Can I get my money back for my villa?', 'can I cancle my resevation',
   ].map((q) => [q, 'cancellation-policy']),
-  // an allow-list: any word that is not plain or about a stay gets the scope note, events, seasons and unknown nouns alike
+  // events, seasons, dates and unknown nouns
   ...['Can I cancel my reception at Blue Mahoe House?', 'What is the cancellation policy for New Year\'s Eve?', 'cancel my party', 'cancel the Christmas dinner',
     'refund for the catamaran', 'cancellation for The Solstice Wellness Package', 'Can I cancel my room over New Year?', 'In the event of a storm, can I cancel my suite?',
     'Can I cancel Twelve Days?', 'cancel 12 days of haven', 'What is the cancellation policy for December?', 'Can I cancel my yoga retreat?', 'refund for my birthday cake',
     'Can a day guest cancel?', 'cancel my cooking', 'cancilation of my weding', 'change of plans for our wedding', 'cancel booking for 26 December', 'Can I cancel an offer?',
     'What does the cancellation policy cover?', 'Can I cancel my Bath House booking?', 'cancel something else',
-  ].map((q) => [q, 'cancellation-scope']),
-  ['Is the deposit refundable?', 'none'],
+  ].map((q) => [q, 'cancellation-policy']),
+  // questions that earlier versions routed to the wrong one of two answers, changes, and words that lead elsewhere on their own
+  ...['Can I get a refund for my day booking if I am not staying?', 'Can I change my reception at Blue Mahoe House?', 'What is the cancellation policy for my room next weekend?',
+    'Is the deposit refundable?', 'I need to change my booking and add a pet', 'Can I change my dates?', 'I need to make changes to my reservation', 'Can I reschedule my massage?',
+    'Can we postpone our wedding?', 'Our plans have changed', 'Can I move my booking to Friday?', 'Can I modify my reservation?', 'Is it nonrefundable?', 'We want to call it off', 'refnd please',
+    'Can I switch my dates?', 'Can we swap dates?', 'Can I shorten my stay?', 'Can I get my deposit back?', 'Is there a change fee?', 'Can I make a change?', 'Do you allow changes?',
+    'How do I withdraw my request?', 'What if I do not show up?', 'What happens if I no longer want my booking?', 'void my reservation',
+  ].map((q) => [q, 'cancellation-policy']),
   // contact, booking, location, children
   ['What is the phone number for the front desk?', 'contact'],
   ['How do I contact you?', 'contact'],
@@ -278,23 +283,34 @@ check('no bare "$" price, no "USD 420" and no old currency anywhere', !/(?<!\bUS
 check('the currency answer says US dollars', /^Prices are in US dollars \(USD\)\./.test(wren.byId.currency.lines[0]))
 check('every price is written US$', (all.match(/US\$[\d,]+/g) || []).length > 20)
 check('no "concierge" and no "12 spa rituals"', !/concierge/i.test(all) && !/12 (spa )?rituals/i.test(all))
-check('cancellation stated in full', /seven days before arrival/.test(wren.byId['cancellation-policy'].lines.join(' ')) && /first night is retained/.test(wren.byId['cancellation-policy'].lines.join(' ')))
-check('every cancellation answer carries the scope note', ['What is the cancellation policy?', 'Can I cancel my room?', 'Can I cancel a package?', 'Can I cancel a treatment?'].every((q) => wren.search(q).entry.lines.includes(data.policies.cancellationScopeNote)))
-check('anything but a plain stay never gets the stay rule, and gets the scope note first, then the front desk', cases.filter((c) => c[1] === 'cancellation-scope').every(([q]) => {
-  const e = wren.search(q).entry
-  const t = e.lines.join(' ')
-  return !/seven days|first night|free cancellation/i.test(t) && e.lines[0] === data.policies.cancellationScopeNote && t.includes(data.contact.phone) && t.includes(data.contact.email) && e.links.some((l) => l.href === 'contact.html')
-}))
-check('no other route leads to the stay rule: the matcher, its related answers and the chips on package, treatment, table and experience answers', (() => {
-  const rule = 'cancellation-policy'
-  const things = [...['packages', 'treatments', 'outlets', 'experiences'].flatMap((k) => data[k].map((i) => i.name)), 'a wedding', 'a party', 'Christmas', "New Year's Eve", 'the gala']
-  const asks = ['What is the policy for X?', 'What are the rules for X?', 'Is X free within seven days?', 'Is the first night of X retained?', 'Can I cancel X?', 'Refund X', 'X cancellation policy', 'Can I cancel X and my room?']
-  return things.every((t) => asks.every((a) => {
-    const r = wren.search(a.replace('X', t))
-    return r.type !== 'answer' || (r.entry.id !== rule && !wren.related(r.entry, r.alts).some((e) => e.id === rule) && !/seven days before|first night is/i.test(r.entry.lines.join(' ')))
-  })) && wren.entries.filter((e) => ['package', 'treatment', 'outlet', 'experience'].includes(e.kind)).every((e) => !e.related.includes(rule))
+// One cancellation answer, from every path: the words of the question never choose between two answers.
+const cancelText = wren.byId['cancellation-policy'].lines.join(' ')
+const cancelCases = cases.filter((c) => c[1] === 'cancellation-policy')
+const complete = (t) => t.includes('For stays: free cancellation up to seven days before arrival; inside seven days, the first night is retained.') &&
+  t.includes(data.policies.cancellationScopeNote) && /\bevents\b/.test(t) && /open 24 hours/.test(t) && t.includes(data.contact.phone) && t.includes(data.contact.email)
+check('the cancellation answer: the rule scoped to stays in its own sentence, the scope note, and the front desk contacts', complete(cancelText))
+check('the rule is built from the data', (() => {
+  const other = AH.concierge.createEngine({ ...data, policies: { ...data.policies, cancellation: 'Free cancellation up to nine days before arrival. Inside nine days, two nights are retained.' } })
+  return other.search('Can I cancel?').entry.lines[0].startsWith('For stays: free cancellation up to nine days before arrival; inside nine days, two nights are retained. ')
 })())
-check('each cancellation chip opens the answer it names', ['cancellation-policy', 'cancellation-scope'].every((id) => wren.search(wren.byId[id].question).entry === wren.byId[id]))
+check('every cancellation question gets that one text', cancelCases.length > 90 && cancelCases.every(([q]) => wren.search(q).entry.lines.join(' ') === cancelText))
+check('there is one cancellation entry, with front desk links', !wren.byId['cancellation-scope'] && wren.entries.filter((e) => /cancel/i.test(e.question)).length === 1 &&
+  [data.contact.phoneHref, data.contact.emailHref, 'contact.html', 'policies.html'].every((h) => wren.byId['cancellation-policy'].links.some((l) => l.href === h)))
+check('anything the site sells or a guest might plan: the same answer for every way of asking', (() => {
+  const things = [...['stays', 'packages', 'treatments', 'outlets', 'experiences'].flatMap((k) => data[k].map((i) => i.name)), 'a wedding', 'my party', 'Christmas', "New Year's Eve", 'the gala', 'my dog', 'the deposit', 'a room for 4 people']
+  const asks = ['Can I cancel X?', 'Refund X', 'X cancellation policy', 'Can I cancel X and my room?', 'Can I change my booking for X?', 'Can I reschedule X?', 'Can I get my money back for X next weekend?']
+  return things.every((t) => asks.every((a) => wren.search(a.replace('X', () => t)).entry === wren.byId['cancellation-policy']))
+})())
+check('no answer and no chip beside one shows the rule without "For stays" and the front desk', (() => {
+  const shown = []
+  const see = (r) => { if (r.type === 'answer') shown.push(r.entry, ...wren.related(r.entry, r.alts)) }
+  for (const [q] of cases) see(wren.search(q))
+  for (const e of wren.entries) { shown.push(e); see(wren.search(e.question)); wren.related(e, []).forEach((x) => see(wren.search(x.question))) }
+  for (const q of ['What is free within seven days?', 'Is the first night of my package retained?', 'What are the rules for a wedding?', 'What is your policy?']) see(wren.search(q))
+  return shown.every((e) => { const t = e.lines.join(' '); return !/free cancellation|seven days|first night is/i.test(t) || t === cancelText })
+})())
+check('clicking the cancellation chip opens the same answer', wren.search('What is the cancellation policy?').entry === wren.byId['cancellation-policy'])
+check('changing money or towels, or asking if prices change, is not a cancellation', ['Can I change money?', 'Where can I change my US dollars?', 'How often do you change the towels?', 'Do prices change at Christmas?', 'Where can I exchange currency?', 'Where is the changing room?'].every((q) => { const r = wren.search(q); return r.type !== 'answer' || r.entry.id !== 'cancellation-policy' }))
 check('breakfast: what the site says, then the front desk', (() => {
   const t = wren.search('When is breakfast?').entry.lines.join(' ')
   return t.includes(data.policies.packagesInclude) && /Breakfast times are not listed on this site\. Ask the front desk\./.test(t)
