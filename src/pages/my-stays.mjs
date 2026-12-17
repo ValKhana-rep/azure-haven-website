@@ -7,23 +7,30 @@ export default {
   scripts: ['booking-core.js', 'my-stays.js'],
   body: (data) => html`
 <section class="my-stays" id="my-stays" aria-labelledby="my-stays-title" data-state="loading">
-  <header class="my-stays__head">
+  <header class="my-stays__head" data-hides-reserve-bar>
     <h1 id="my-stays-title">My stays</h1>
-    <p class="my-stays__lede">Requests you make on this site are kept in this browser only. There is no account, and nothing has been sent to the hotel. To have the front desk act on a request, call ${data.contact.phone} or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>.</p>
+    <p class="my-stays__lede">Requests you make on this site are kept in this browser only. There is no account, and nothing has been sent to the hotel. To have the front desk act on a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>.</p>
     <p class="my-stays__currency">${data.policies.currency.notice}</p>
   </header>
 
   <noscript>
-    <p class="my-stays__notice">This page needs JavaScript to read the requests saved in this browser. Without it, you can still <a href="${href('reserve')}">make a request</a>, or call ${data.contact.phone}.</p>
+    <p class="my-stays__notice">This page needs JavaScript to read the requests saved in this browser. Without it, you can still <a href="${href('reserve')}">make a request</a>, or call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a>.</p>
+    <ul class="my-stays__routes">
+      <li><a href="${href('offers')}">Holiday packages</a></li>
+      <li><a href="${href('stay')}">Suites and villas</a></li>
+      <li><a href="${href('spa')}">Spa treatments</a></li>
+      <li><a href="${href('dining')}">Dining</a></li>
+      <li><a href="${href('experiences')}">Experiences</a></li>
+    </ul>
   </noscript>
 
   <div class="my-stays__unavailable" data-role="unavailable" hidden>
     <h2 class="my-stays__subhead" id="my-stays-unavailable-title">This browser cannot save requests</h2>
     <p>Storage is switched off here, which happens in some private windows and with some privacy settings. Requests cannot be kept or listed on this page.</p>
-    <p>Call ${data.contact.phone} or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>, or <a href="${href('contact')}">find the front desk's details</a>.</p>
+    <p>Call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a>, or <a href="${href('contact')}">find the front desk's details</a>.</p>
   </div>
 
-  <div class="my-stays__empty" data-role="empty" hidden>
+  <div class="my-stays__empty" data-role="empty" data-hides-reserve-bar hidden>
     <h2 class="my-stays__subhead" id="my-stays-empty-title">No requests saved in this browser</h2>
     <p>When you request a stay, package, treatment, table or experience, it is listed here. Start with whichever is closest to what you have in mind.</p>
     <ul class="my-stays__routes">
