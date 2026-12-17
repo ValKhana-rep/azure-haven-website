@@ -1,0 +1,471 @@
+/* 50-reserve.css: the reservation request flow (owner: reserve page designer). Scoped to [data-page="reserve"].
+   A task page on plain paper. One step on screen at a time; the estimate is a hotel folio framed like a
+   chart's title block (double neatline), beside the form and in view on wide screens, compact and placed
+   just above Continue on phones. The one bold move: the saved reference, set large inside that same frame.
+   No hex, no new sizes, no new breakpoints: tokens only. Step changes are instant (no motion). */
+@layer pages {
+  [data-page="reserve"] {
+
+    /* ------------------------------------------------------------ intro */
+    /* the form arrives with the script: hold the footer below the first screen so nothing jumps */
+    & .reserve { min-block-size: calc(100dvh - var(--header-bottom, var(--header-h))); }
+    /* a long address may break at 200% text rather than push the page sideways */
+    & .reserve a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
+    /* Continue is a submit, and a submit marks every empty required field :user-invalid, including the
+       fields on the steps not shown yet. So step 2 opened with Name, Email and Phone already red. Only the
+       script's aria-invalid (set per step, always with a message) may colour a field as an error here. */
+    & :is(.field__input, .field > :is(input, select, textarea)):user-invalid:not([aria-invalid="true"]) {
+      border-color: var(--field-border);
+      box-shadow: none;
+    }
+    /* hover and focus on those untouched fields look like any field: the reset above must not hide them */
+    & :is(.field__input, .field > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)):user-invalid:not([aria-invalid="true"]):is(:hover:not(:disabled), :focus-visible) {
+      border-color: var(--fg);
+    }
+    & .reserve__intro { margin-block-end: var(--s5); }
+    /* the title scales with the page's own width (cqi of the .reserve container) on a rem floor, so it grows with root text
+       (WCAG 1.4.4), stays at least 1.5 times larger at 200%, and stays above the step titles. "reservation" carries soft
+       hyphens in the markup: at extreme zoom on a phone it breaks with a visible hyphen, never mid-word without one. */
+    & .reserve__title { overflow-wrap: break-word; font-size: calc(2.25rem + 2cqi); }
+    & .reserve__currency { color: var(--fg-2); }
+
+    /* the chart's note on datum: small, permanent, a short rule in front */
+    & .reserve__honesty-line {
+      display: flex;
+      gap: var(--s3);
+      align-items: baseline;
+      max-inline-size: none;
+      font-size: var(--step--1);
+      color: var(--fg-2);
+    }
+    & .reserve__honesty-line::before {
+      content: "";
+      flex: none;
+      inline-size: 1.5rem;
+      block-size: var(--hair);
+      translate: 0 -0.3em;
+      background: var(--rule-strong);
+    }
+
+    /* ------------------------------------------------------------ layout */
+    & .reserve__flow:not([hidden]) {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    & .reserve__flow > .reserve__storage-banner:not([hidden]) { margin-block-start: var(--s4); }
+
+    /* reading order is DOM order at every width: the estimate sits inside the form after the steps and before
+       the save action, so no CSS order is needed. Phones stack them; wide screens place the estimate beside them. */
+
+    /* wide: the flow is two columns, but only where the form column keeps a comfortable line. The switch is a container
+       query on the flow, in the flow's own text units: a media query's rem is the browser default and ignores a 200%
+       root, so at 1024 wide it would open the columns and squeeze the form. The form needs 32ch, plus a 4em gap and a
+       19em estimate column (23em). The form takes both columns as a subgrid, so the estimate sits in the right column
+       beside the steps while the save action still follows it in the DOM. */
+    /* the container is the page wrapper, its parent: a container query cannot style the element it is set on, and the
+       flow itself is the grid. The flow is the wrapper's full width, so the thresholds are the flow's width. */
+    & .reserve { container: reserve-flow / inline-size; }
+    @container reserve-flow (min-width: calc(32ch + 23em)) {
+      & .reserve__flow:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(19em, 4fr);
+        column-gap: 4em;
+        align-items: start;
+      }
+      & .reserve__flow > * { grid-column: 1; }
+      & .reserve__flow > .reserve-form:not([hidden]) {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: subgrid;
+        align-items: start;
+      }
+      & .reserve-form > :not(.reserve-estimate) { grid-column: 1; max-inline-size: 44rem; }
+      & .reserve-estimate {
+        grid-column: 2;
+        grid-row: 1 / span 6;
+        position: sticky;
+        /* sticks below the fixed header's real bottom edge (--header-bottom), which grows at 200% text */
+        inset-block-start: calc(var(--header-bottom, var(--header-h)) + var(--s5));
+      }
+      /* nothing in the right column (the chooser, the confirmation): the left column takes the page */
+      & .reserve__flow:has(.reserve-estimate[hidden]) > * { grid-column: 1 / -1; }
+      & .reserve-form:has(> .reserve-estimate[hidden]) > * { grid-column: 1 / -1; }
+      & .reserve-form:has(> .reserve-estimate[hidden]) > :is(.reserve-step, .reserve-nav) { max-inline-size: none; }
+      & .reserve-direct { max-inline-size: 44rem; }
+    }
+
+    & .reserve-errors:not([hidden]), & .reserve-notice:not([hidden]) { margin-block-end: var(--s6); max-inline-size: 44rem; }
+    & .reserve-errors:not([hidden]) { border-inline-start-width: 4px; }
+
+    /* ------------------------------------------------------------ progress: three soundings on a route */
+    & .reserve-progress {
+      gap: 0;
+      margin-block: var(--s6) var(--s7);
+      max-inline-size: 34rem;
+    }
+    & .reserve-progress > li {
+      position: relative;
+      display: grid;
+      justify-items: start;
+      gap: var(--s2);
+      padding: 0;
+      border: 0;
+      font-size: var(--step--1);
+      color: var(--fg-2);
+      min-inline-size: 0;
+    }
+    & .reserve-progress > li::before {
+      content: counter(ah-step);
+      display: grid;
+      place-items: center;
+      inline-size: 2rem;
+      block-size: 2rem;
+      border: 1.5px solid var(--rule);
+      border-radius: 50%;
+      background: var(--bg);
+      font: 400 var(--step--1) / 1 var(--serif);
+      font-variant-numeric: lining-nums;
+      color: var(--fg-2);
+    }
+    /* the leg to the next point */
+    & .reserve-progress > li:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      inset-block-start: calc(1rem - 0.5px);
+      inset-inline: calc(2rem + var(--s2)) var(--s2);
+      block-size: var(--hair);
+      background: var(--rule);
+    }
+    & .reserve-progress > li[aria-current] { color: var(--fg); font-weight: 600; border: 0; }
+    & .reserve-progress > li[aria-current]::before { border-color: var(--fg); background: var(--fg); color: var(--bg); font-weight: 400; }
+    /* passed: a firm outline and a drawn leg */
+    & .reserve-progress > li:has(~ li[aria-current]) { color: var(--fg); }
+    & .reserve-progress > li:has(~ li[aria-current])::before { border-color: var(--fg); color: var(--fg); }
+    & .reserve-progress > li:has(~ li[aria-current])::after { background: var(--fg); block-size: 1.5px; }
+    /* narrow (a phone, or any width at 200% text): the three steps stack, one label per line, so no label has to
+       break across lines. The leg runs down from one marker to the next. */
+    @container reserve-flow (width < 30rem) {
+      & .reserve-progress { display: flex; flex-direction: column; gap: 0; max-inline-size: none; }
+      & .reserve-progress > li { display: flex; align-items: center; gap: var(--s3); padding-block-end: var(--s4); }
+      & .reserve-progress > li:last-child { padding-block-end: 0; }
+      & .reserve-progress > li::before { flex: none; }
+      & .reserve-progress > li:not(:last-child)::after {
+        inset-block-start: 2rem;
+        inset-block-end: 0;
+        inset-inline: calc(1rem - 0.5px) auto;
+        inline-size: var(--hair);
+        block-size: auto;
+      }
+      & .reserve-progress > li:has(~ li[aria-current])::after { inline-size: 1.5px; block-size: auto; }
+      /* the acknowledgement note: the label keeps its room, so "understand" fits inside the bordered box.
+         The extra class wins over the bordered note's own padding further down, which would otherwise leave 11 lines at 200% text. */
+      & .field--ack.field--check { padding-inline: var(--s3); grid-template-columns: minmax(0, 1fr); row-gap: var(--s2); }
+      & .field--ack > :not(.field__check, .field__error) { grid-column: 1; }
+    }
+
+    /* ------------------------------------------------------------ steps */
+    & .reserve-step > * + * { margin-block-start: var(--s5); }
+    & .reserve-step__title { max-inline-size: 22ch; text-wrap: balance; }
+    & .reserve-step__title [data-reserve-item-name] { display: block; }
+    & .reserve-step--choose .reserve-step__title { max-inline-size: none; }
+
+    /* the listed price, then Change */
+    & .reserve-step__price {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--s2) var(--s5);
+      margin-block-start: var(--s3);
+      font: 400 var(--step-1) / 1.3 var(--serif);
+    }
+    & .reserve-step__change { font-family: var(--sans); font-size: var(--step--1); }
+
+    /* what the Haven says about this item: a quiet note hung from a rule */
+    & .reserve-step__facts:has(> :not([hidden])) {
+      max-inline-size: 38rem;
+      padding-inline-start: var(--s4);
+      border-inline-start: 2px solid var(--rule);
+      color: var(--fg-2);
+    }
+    & .reserve-step__facts > p { font-size: var(--step--1); }
+    & .reserve-step__facts > p + p { margin-block-start: var(--s2); }
+    & .reserve-step__checkout:not(:empty) { font-size: var(--step--1); color: var(--fg-2); }
+
+    /* fields: dates side by side where there is room */
+    & .reserve-step--request { container-type: inline-size; }
+    /* one column that can narrow: a date input's own minimum width must not push the label past the form at 200% text.
+       Checkbox rows keep the two-column grid from 20-components.css (box, then label): a single column there would
+       drop the box into a 0px track and lay it over its label. */
+    & .field { max-inline-size: 30rem; }
+    & .field:not(.field--check) { grid-template-columns: minmax(0, 1fr); }
+    & .field--transfer, & .field--staying, & .field--ack, & .field--notes { max-inline-size: 38rem; }
+    & .field__readback { font-family: var(--serif); font-style: italic; font-size: var(--step-0); color: var(--fg); }
+    & .field__help { max-inline-size: 36em; }
+    & .field--staying .choice { max-inline-size: 30rem; }
+    & .field--staying .choice__label { font-size: var(--step-0); }
+
+    /* ------------------------------------------------------------ chooser */
+    & .reserve-kinds, & .reserve-items { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+    & .reserve-step--choose > .reserve-kinds { margin-block-start: var(--s6); }
+    & .reserve-step--choose > .reserve-items:not([hidden]) { margin-block-start: var(--s7); }
+    & .reserve-kinds__legend, & .reserve-items__legend { font: 400 var(--step-2) / 1.2 var(--serif); margin-block-end: var(--s4); }
+    /* the choice rows give their width to the name: at 200% text a 280px column leaves "Driftwood" (174px at 38px) room */
+    & .reserve-step--choose .choice { max-inline-size: none; padding-block: var(--s4); padding-inline: var(--s2); column-gap: var(--s2); }
+    /* the kind and item names keep the step size at every width: a vw cap would stop them growing with text (WCAG 1.4.4) */
+    & .reserve-items .choice__label, & .reserve-kinds .choice__label { font-size: var(--step-1); }
+    & .reserve-items .choice__detail { margin-block-start: var(--s1); }
+    @container reserve-flow (min-width: calc(32ch + 23em)) {
+      /* one ruled strip of five kinds across the page, then the chosen kind's list in two columns:
+         an index, not a row of tiles */
+      /* five across at normal text size; at 200% text the strip folds to two or three rather than spill */
+      & .reserve-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); padding-inline-start: 1px; }
+      & .reserve-kinds > .field__error { grid-column: 1 / -1; margin-block-end: var(--s3); }
+      & .reserve-kinds .choice { margin: 0 0 -1px -1px; padding-block: var(--s4) var(--s5); align-items: start; }
+      & .reserve-kinds .choice__input { align-self: start; margin-block-start: 0.35rem; }
+      & .reserve-items:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-start: var(--s7); }
+      & .reserve-items .choice { margin: 0 0 -1px; align-content: start; }
+      & .reserve-items .choice:nth-of-type(even) { margin-inline-start: -1px; }
+      }
+
+    /* ------------------------------------------------------------ actions */
+    & .reserve-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s3);
+      margin-block-start: var(--s7);
+      padding-block-start: var(--s5);
+      border-block-start: var(--hair) solid var(--rule);
+      translate: none;
+      max-inline-size: 44rem;
+      white-space: normal;
+    }
+    & .reserve-nav > :is(.reserve-nav__next, .reserve-nav__submit) { margin-inline-start: auto; min-inline-size: 11rem; }
+    @media (width < 40rem) {
+      & .reserve-nav { margin-block-start: var(--s5); }
+      & .reserve-nav > button:not([hidden]) { flex: 1 1 auto; min-inline-size: 0; }
+      & .reserve-nav > .reserve-nav__back { flex: 0 1 auto; }
+    }
+
+    /* ------------------------------------------------------------ estimate: the folio */
+    & .reserve-estimate {
+      padding: var(--s5) var(--s5) var(--s4);
+      border: var(--neatline);
+      background: var(--bg);
+    }
+    & .reserve-estimate__title { font: 400 var(--step-2) / 1.2 var(--serif); max-inline-size: none; }
+    & .reserve-estimate__lines:not(:empty) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--s2) var(--s4);
+      margin-block-start: var(--s4);
+      padding-block-start: var(--s3);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .reserve-estimate__lines dt { font-size: var(--step--1); color: var(--fg-2); }
+    & .reserve-estimate__lines dd {
+      margin: 0;
+      align-self: end;
+      font: 400 var(--step-0) / 1.4 var(--serif);
+      font-variant-numeric: lining-nums tabular-nums;
+      text-align: end;
+    }
+    & .reserve-estimate__total {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--s1) var(--s4);
+      max-inline-size: none;
+      margin-block-start: var(--s3);
+      padding-block-start: var(--s3);
+      border-block-start: 1.5px solid var(--rule-strong);
+    }
+    & .reserve-estimate__total-label { font: 500 var(--step--1) / 1.3 var(--sans); }
+    & .reserve-estimate__figure {
+      font: 400 var(--step-3) / 1.1 var(--serif);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    /* before the dates are in, the figure slot holds a sentence: set it as one */
+    & .reserve-estimate:has(.reserve-estimate__lines:empty) .reserve-estimate__total-label { display: none; }
+    & .reserve-estimate:has(.reserve-estimate__lines:empty) .reserve-estimate__figure {
+      font: 400 var(--step-0) / 1.5 var(--sans);
+      color: var(--fg-2);
+    }
+    & :is(.reserve-estimate__notes, .reserve-estimate__excludes) {
+      list-style: none;
+      padding: 0;
+      font-size: var(--step--2);
+      line-height: 1.45;
+      color: var(--fg-2);
+    }
+    & .reserve-estimate__notes:not(:empty) { margin-block-start: var(--s4); color: var(--fg); }
+    & .reserve-estimate__excludes {
+      margin-block-start: var(--s4);
+      padding-block-start: var(--s3);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & :is(.reserve-estimate__notes, .reserve-estimate__excludes) > li + li { margin-block-start: var(--s2); }
+    & .reserve-estimate__disclaimer { margin-block-start: var(--s3); font-size: var(--step--2); font-weight: 600; }
+    @container reserve-flow (width < calc(32ch + 23em)) {
+      /* compact: the heading on its own line, the breakdown under it, the total on its own row below, the exclusions as one short paragraph */
+      & .reserve-estimate:not([hidden]) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: var(--s4);
+        margin-block-start: var(--s7);
+        padding: var(--s4);
+        max-inline-size: 44rem;
+      }
+      /* the heading keeps its whole word; the figure sits in the total row, which always takes a row of its own */
+      & .reserve-estimate > :not(.reserve-estimate__title, .reserve-estimate__total) { flex: 1 1 100%; }
+      & .reserve-estimate__title { flex: 0 1 auto; min-inline-size: min-content; font-size: var(--step-1); }
+      /* the total keeps its label and its rule: it is the last line of the breakdown, on its own row below it */
+      & .reserve-estimate__total { flex: 1 1 100%; }
+      & .reserve-estimate__figure { font-size: var(--step-2); }
+      & .reserve-estimate:has(.reserve-estimate__lines:empty) .reserve-estimate__total { margin-block-start: var(--s2); padding-block-start: 0; border-block-start: 0; }
+      /* the breakdown stacks each name over its amount: a name needs the full width, not the leftover of an auto column */
+      & .reserve-estimate__lines:not(:empty) { margin-block-start: var(--s3); grid-template-columns: minmax(0, 1fr); }
+      & .reserve-estimate__lines dd { text-align: start; }
+      & .reserve-estimate__excludes > li { display: inline; }
+      & .reserve-estimate__excludes > li + li { margin: 0; }
+      & .reserve-estimate__excludes > li + li::before { content: " "; }
+      & .reserve-estimate__notes:not(:empty) { margin-block-start: var(--s3); }
+      & .reserve-estimate__excludes { margin-block-start: var(--s3); }
+    }
+
+    /* ------------------------------------------------------------ review */
+    & .reserve-review { margin-block-start: var(--s6); max-inline-size: 44rem; }
+    & .reserve-summary__group {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      column-gap: var(--s4);
+      padding-block: var(--s4) var(--s5);
+      border-block-start: 1.5px solid var(--rule-strong);
+    }
+    & .reserve-summary__group + .reserve-summary__group { margin-block-start: var(--s4); }
+    & .reserve-summary__title { grid-column: 1; grid-row: 1; margin: 0; font: 400 var(--step-2) / 1.2 var(--serif); }
+    & .reserve-summary__edit { grid-column: 2; grid-row: 1; margin: 0; min-inline-size: 2.75rem; min-block-size: 2.75rem; }
+    /* a summary is a container of its own: a narrow one (a phone, or a folio beside the form at large text) sets each
+       value under its label, so "Stay" and the date range never wrap down a narrow label column */
+    & .reserve-summary__list { grid-column: 1 / -1; margin-block-start: var(--s3); container: reserve-summary / inline-size; }
+    & .reserve-summary__row {
+      display: grid;
+      grid-template-columns: minmax(7rem, 2fr) minmax(0, 5fr);
+      gap: var(--s1) var(--s4);
+      padding-block: var(--s2);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .reserve-summary__row dt { font-size: var(--step--1); color: var(--fg-2); padding-block-start: 0.15em; }
+    & .reserve-summary__row dd { margin: 0; font: 400 var(--step-0) / 1.45 var(--serif); overflow-wrap: anywhere; }
+    @container reserve-summary (width < 30em) {
+      & .reserve-summary__row { grid-template-columns: minmax(0, 1fr); }
+    }
+    & .reserve-policy { margin-block-start: var(--s6); max-inline-size: 38rem; }
+    & .reserve-policy__title { font: 400 var(--step-2) / 1.2 var(--serif); }
+    & .reserve-policy > p:not([hidden]) { margin-block-start: var(--s2); }
+    /* the tick box is the second place the page slows the guest down: a bordered note */
+    & .field--ack {
+      margin-block-start: var(--s6);
+      padding: var(--s4) var(--s5);
+      border: var(--hair) solid var(--rule-strong);
+      border-inline-start-width: 4px;
+      background: var(--tint);
+    }
+    & .field--ack:has(.field__error:not([hidden], :empty)) { border-color: var(--error); }
+
+    /* ------------------------------------------------------------ step 2 note */
+    & .reserve-step--details .reserve-honesty { max-inline-size: 38rem; margin-block-end: var(--s6); }
+
+    /* ------------------------------------------------------------ confirmation */
+    & .reserve-saved:not([hidden]) {
+      display: grid;
+      gap: var(--s5);
+      margin-block-start: var(--s6);
+    }
+    & .reserve-saved > * { margin: 0; }
+    & .reserve-saved__title { font: 300 var(--step-4) / 1.1 var(--serif); max-inline-size: none; }
+    /* the reference: the chart's title block, the page's one bold moment */
+    & .reserve-saved__ref:not([hidden]) {
+      container: reserve-ref / inline-size;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: var(--s2) var(--s5);
+      padding: var(--s5) var(--s6);
+      border: var(--neatline);
+      max-inline-size: 40rem;
+    }
+    & .reserve-saved__ref-label { grid-column: 1; font: 500 var(--step--1) / 1.3 var(--sans); color: var(--fg-2); }
+    /* the code is sized by its own box (cqi of the reference block) on a rem floor, so it grows with root text. It never
+       wraps mid-code (nowrap); the block is sized so the code fits at 200%. Below 40rem the button stacks under it. */
+    & .reserve-saved__ref-value {
+      grid-column: 1;
+      font-family: var(--serif);
+      font-weight: 400;
+      line-height: 1;
+      font-size: calc(0.85rem + 2.3cqi);
+      font-variant-numeric: lining-nums tabular-nums;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    & .reserve-saved__ref-value strong { font-weight: 400; }
+    & .reserve-saved__ref > .button { grid-column: 2; grid-row: 1 / span 2; }
+    /* the stack follows the flow's own width, not the browser's rem: a media query keeps two columns at 200% text and the
+       button sits over the code */
+    @container reserve-flow (width < 40rem) {
+      & .reserve-saved__ref:not([hidden]) { grid-template-columns: minmax(0, 1fr); padding: var(--s4) var(--s3); }
+      & .reserve-saved__ref > .button { grid-column: 1; grid-row: auto; justify-self: start; }
+    }
+    & .reserve-saved > .reserve-honesty { max-inline-size: 40rem; }
+    & .reserve-saved__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s3);
+      translate: none;
+      white-space: normal;
+      max-inline-size: none;
+    }
+    & .reserve-saved__summary { max-inline-size: 40rem; }
+    & .reserve-saved__summary .reserve-summary__group { margin-block-start: var(--s4); }
+    & .reserve-saved__estimate {
+      padding-block-start: var(--s3);
+      border-block-start: 1.5px solid var(--rule-strong);
+      font: 400 var(--step-1) / 1.4 var(--serif);
+      max-inline-size: none;
+    }
+    & .reserve-saved__policy { font-size: var(--step--1); color: var(--fg-2); max-inline-size: 40rem; }
+    & .reserve-saved__links { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s6); }
+    & .reserve-saved__links a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+    & .reserve-saved__copy-fallback:not([hidden]) { display: grid; gap: var(--s2); max-inline-size: 40rem; }
+    /* the folio beside the reference needs room for its own rows: 72em leaves the summary about 31em */
+    @container reserve-flow (min-width: 72em) {
+      /* wide: the reference and the way to send it on the left, the folio of what was asked on the right */
+      & .reserve-saved:not([hidden]) {
+        grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+        column-gap: 4em;
+        align-items: start;
+      }
+      & .reserve-saved > * { grid-column: 1; }
+      & .reserve-saved > .reserve-saved__summary { grid-column: 2; grid-row: 1 / span 6; }
+    }
+
+    /* ------------------------------------------------------------ JS off, and the way out */
+    & .reserve-offline { max-inline-size: 46rem; }
+    & .reserve-offline__items { padding-inline-start: 1.1em; }
+    & .reserve-offline__items > li + li { margin-block-start: var(--s2); }
+    & .reserve-direct:not([hidden]) {
+      margin-block-start: var(--s8);
+      padding: var(--s5) 0 0;
+      border: 0;
+      border-block-start: var(--hair) solid var(--rule);
+      background: none;
+      max-inline-size: 44rem;
+    }
+    & .reserve-direct__title { font-size: var(--step-1); }
+    /* the transfer was asked for: the folio's own note says so, so the general line steps aside */
+    & .reserve:has(#reserve-transfer:checked) [data-reserve-exclude="transfer"] { display: none; }
+  }
+}

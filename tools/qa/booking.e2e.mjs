@@ -142,6 +142,34 @@ async function targetsOk(p, where) {
     .filter((r) => r.w < 24 || r.h < 24))
   expect(!small.length, `${where}: buttons under 24x24px: ${JSON.stringify(small)}`)
 }
+// A checkbox row (transfer on step 1, the acknowledgement on the review step): the box and its label must not overlap,
+// and the space between them must be one modest size. Side by side that is the horizontal gap; stacked it is the vertical one.
+// Regression: .field--transfer and .field--ack lost their two-column grid, so the box sat over its label (a 0px track).
+async function checkRowOk(p, where) {
+  const m = await p.evaluate(() => {
+    const row = [...document.querySelectorAll('[data-reserve-field="transfer"], [data-reserve-field="ack"]')]
+      .find((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
+    if (!row) return null
+    const box = row.querySelector('.field__check').getBoundingClientRect()
+    const r = document.createRange()
+    r.selectNodeContents(row.querySelector('.field__label'))
+    const t = [...r.getClientRects()]
+    const text = {
+      left: Math.min(...t.map((x) => x.left)), top: Math.min(...t.map((x) => x.top)),
+      right: Math.max(...t.map((x) => x.right)), bottom: Math.max(...t.map((x) => x.bottom)),
+    }
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const overlap = Math.max(0, Math.min(box.right, text.right) - Math.max(box.left, text.left))
+      * Math.max(0, Math.min(box.bottom, text.bottom) - Math.max(box.top, text.top))
+    const sideBySide = text.left >= box.right
+    const gap = (sideBySide ? text.left - box.right : text.top - box.bottom) / rem
+    return { field: row.dataset.reserveField, overlap: Math.round(overlap), sideBySide, gap }
+  })
+  if (!m) return
+  const check = `${where}: ${m.field} box and label`
+  expect(m.overlap === 0, `${check} overlap by ${m.overlap} px²`)
+  expect(m.gap >= 0 && m.gap <= 1.25, `${check}: gap ${m.gap.toFixed(2)}rem (${m.sideBySide ? 'side by side' : 'stacked'}), expected 0 to 1.25rem`)
+}
 function hasDate(text, iso) {
   const [y, m, d] = iso.split('-').map(Number)
   const mon = new Date(Date.UTC(y, m - 1, d)).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })
@@ -381,6 +409,20 @@ test('phone width 360px: every step fits, targets at least 24px, flow completes'
   await targetsOk(p, 'my-stays')
   expect(!p.errors.length, `my-stays page errors: ${p.errors.join(' | ')}`)
   if (heldOverflow) throw heldOverflow
+})
+
+test('checkbox rows (transfer, review acknowledgement): box and label never overlap, one gap size, 360 to 1440px at 100% and 200% text', async () => {
+  for (const w of [360, 390, 768, 1024, 1440]) for (const zoom of [1, 2]) {
+    const p = await open({ viewport: { width: w, height: 900 }, mobile: w < 500 })
+    await reserve(p, 'driftwood-studio')
+    if (zoom !== 1) await p.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+    const where = `${w}px at ${zoom * 100}% text`
+    const r = await runFlow(p, { ...CASES.stay.req, arrive: '2027-03-01', depart: '2027-03-04', guests: 1 }, {
+      ack: false, max: 4,
+      onStep: async (pp, i) => checkRowOk(pp, `${where}, step ${i + 1}`),
+    })
+    expect(!r.ref, `${where}: saved without the acknowledgement ticked`)
+  }
 })
 
 test('review: saving without ticking the acknowledgement is refused', async () => {

@@ -58,7 +58,7 @@ export default {
     return html`
 <div class="reserve" data-reserve data-delivery="local">
   <header class="reserve__intro">
-    <h1 class="reserve__title">Request a reservation</h1>
+    <h1 class="reserve__title">Request a reser&shy;va&shy;tion</h1>
     <p class="reserve__lede">Request a stay, a holiday package, a treatment, a table or an experience. Three short steps; for your details we ask only a name, an email and a phone number.</p>
     <p class="reserve__currency">Prices are in Jamaican dollars (JMD).</p>
   </header>
@@ -210,26 +210,26 @@ export default {
         </div>
       </section>
 
+      <aside class="reserve-estimate" aria-labelledby="reserve-estimate-title" data-reserve-estimate hidden>
+        <h2 class="reserve-estimate__title" id="reserve-estimate-title">Estimate</h2>
+        <dl class="reserve-estimate__lines" data-reserve-estimate-lines></dl>
+        <p class="reserve-estimate__total"><span class="reserve-estimate__total-label">Estimated total</span> <strong class="reserve-estimate__figure" data-testid="total" data-reserve-total></strong></p>
+        <ul class="reserve-estimate__notes" data-reserve-estimate-notes></ul>
+        <ul class="reserve-estimate__excludes">
+          <li>Taxes and service charges: not stated by the Haven, so none are included.</li>
+          <li data-show-for="stay package">Extra-guest charges: not stated.</li>
+          <li data-show-for="stay package" data-reserve-exclude="transfer">Airport transfer: no price is published.</li>
+          <li data-show-for="stay package">Early arrival or late departure: not priced.</li>
+        </ul>
+        <p class="reserve-estimate__disclaimer">This is not a quote or a charge. Nothing is charged.</p>
+      </aside>
+
       <div class="reserve-nav" data-reserve-nav>
         <button class="button button--secondary reserve-nav__back" type="button" data-testid="back" data-reserve-back hidden>Back</button>
         <button class="button button--primary reserve-nav__next" type="submit" data-testid="next" data-reserve-next>Continue</button>
         <button class="button button--primary reserve-nav__submit" type="submit" data-testid="submit" data-reserve-submit hidden>Save my request</button>
       </div>
     </form>
-
-    <aside class="reserve-estimate" aria-labelledby="reserve-estimate-title" data-reserve-estimate hidden>
-      <h2 class="reserve-estimate__title" id="reserve-estimate-title">Estimate</h2>
-      <dl class="reserve-estimate__lines" data-reserve-estimate-lines></dl>
-      <p class="reserve-estimate__total">Estimate: <strong data-testid="total" data-reserve-total></strong></p>
-      <ul class="reserve-estimate__notes" data-reserve-estimate-notes></ul>
-      <ul class="reserve-estimate__excludes">
-        <li>Taxes and service charges: not stated by the Haven, so none are included.</li>
-        <li data-show-for="stay package">Extra-guest charges: not stated.</li>
-        <li data-show-for="stay package">Airport transfer: no price is published.</li>
-        <li data-show-for="stay package">Early arrival or late departure: not priced.</li>
-      </ul>
-      <p class="reserve-estimate__disclaimer">This is not a quote or a charge. Nothing is charged.</p>
-    </aside>
 
     <section class="reserve-saved" data-reserve-saved aria-labelledby="reserve-saved-title" hidden>
       <h2 class="reserve-saved__title" id="reserve-saved-title" tabindex="-1" data-reserve-saved-title>Request saved</h2>

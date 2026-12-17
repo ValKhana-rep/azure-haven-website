@@ -331,7 +331,7 @@ async function runFocusWalk(page, ctx, { stateOpen }) {
 }
 
 // ---------- opened states ----------
-const MENU_SEL = ['[data-menu-toggle]', '[data-nav-toggle]', '.site-header__menu', '.site-header__toggle', '.nav-toggle', '.menu-toggle', 'header button[aria-controls][aria-expanded="false"]', 'button[aria-controls][aria-expanded="false"][class*="menu" i]', 'button[aria-controls][aria-expanded="false"][class*="nav" i]']
+const MENU_SEL = ['[data-menu-toggle]', '[data-nav-toggle]', '.site-header__menu', '.site-header__toggle', '.nav-toggle', '.menu-toggle', 'header button[aria-controls][aria-expanded="false"]:not(.wren__launcher)', 'button[aria-controls][aria-expanded="false"][class*="menu" i]', 'button[aria-controls][aria-expanded="false"][class*="nav" i]']
 const CONCIERGE_SEL = ['[data-concierge-open]', '[data-concierge-toggle]', '[data-concierge]', '.concierge__toggle', '.concierge__launcher', '.concierge__open', 'button[aria-controls*="concierge" i]', 'button[aria-label*="concierge" i]', 'button[aria-label*="Wren" i]']
 
 async function firstVisible(page, sels) {
