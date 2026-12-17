@@ -622,7 +622,9 @@
       applyItem()
       estimate()
       if (n === 3) renderSummary($('[data-reserve-review]', form), record(), true)
-      var title = n === 1 ? STEP_TITLES[1] + ': ' + ($('[data-reserve-item-name]', form).textContent || '') : STEP_TITLES[n]
+      // Step 1 names the item with "for", not a second colon: "Step 1 of 3: Your request for Sea Grape Suite".
+      var itemName = n === 1 ? ($('[data-reserve-item-name]', form).textContent || '').trim() : ''
+      var title = itemName ? STEP_TITLES[1] + ' for ' + itemName : STEP_TITLES[n]
       document.title = title + ' | ' + brand
       if (focus) {
         ui.announce.textContent = title
