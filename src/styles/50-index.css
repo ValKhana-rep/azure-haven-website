@@ -50,7 +50,11 @@
     background: var(--day-sky-hi);
   }
   .page--index .daychart__plate[hidden] { display: none; }
-  .page--index :is(.daychart__sky, .daychart__sea) { grid-column: 1 / -1; grid-row: 2; }
+  /* The horizon is at 62.5% of the art (viewBox y 250 of 400). Sky and sea take the same var(--art-h) product, so they meet
+     on the horizon at every size; percentages here resolved against different boxes and left a 16px strip of sky. */
+  .page--index .daychart__sky { grid-column: 1 / -1; grid-row: 2; inset: 0 0 auto 0; block-size: calc(var(--art-h) * 0.625); }
+  /* margin: the shared "div after div" rhythm (10-base.css) would add --s4 above the sea and push it 16px under the horizon */
+  .page--index .daychart__sea { grid-column: 1 / -1; grid-row: 2; margin-block-start: 0; inset: calc(var(--art-h) * 0.625) 0 0 0; }
   /* the chart light (the magenta flare) is 0px wide without this: the global svg max-width:100% resolves against its 0px box */
   .page--index .daychart__light svg { max-inline-size: none; }
   .page--index :is(.daychart__art, .daychart__marks) { grid-column: 2; grid-row: 2; left: 0; right: 0; }
