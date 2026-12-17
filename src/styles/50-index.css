@@ -57,6 +57,9 @@
   .page--index .daychart__sea { grid-column: 1 / -1; grid-row: 2; margin-block-start: 0; inset: calc(var(--art-h) * 0.625) 0 0 0; }
   /* the chart light (the magenta flare) is 0px wide without this: the global svg max-width:100% resolves against its 0px box */
   .page--index .daychart__light svg { max-inline-size: none; }
+  /* enhanced: an hour with no title keeps its time first and its line below. The no-JS row-1 placement of the line would
+     put it above the time, because an explicit row wins over the time's automatic row. */
+  .page--index .daychart[data-enhanced] .daychart__hour:not(:has(.daychart__title)) .daychart__line { grid-row: auto; }
   .page--index :is(.daychart__art, .daychart__marks) { grid-column: 2; grid-row: 2; left: 0; right: 0; }
   .page--index .daychart__art { width: 100%; }
   /* the wrapper sits in the strip only (a spanning item would not size the strip); its now line is drawn down
