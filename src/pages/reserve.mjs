@@ -65,7 +65,7 @@ export default {
   <header class="reserve__intro">
     <h1 class="reserve__title">Request a <span class="reserve__title-word">reser&shy;va&shy;tion</span></h1>
     <p class="reserve__lede">Request a stay, a holiday package, a treatment, a table or an experience. Three short steps; for your details we ask only a name, an email and a phone number.${hub ? ' It is a request, not a confirmed booking. You save it here, then raise it in My tickets with your Haven guest login.' : ''}</p>
-    <p class="reserve__currency">Prices are in Jamaican dollars (JMD).</p>
+    <p class="reserve__currency">Prices are in US dollars (USD).</p>
   </header>
 
   <section class="reserve-offline" data-reserve-nojs aria-labelledby="reserve-offline-title">

@@ -29,8 +29,8 @@ export const keepTimes = (doc) =>
     .map((part, i) => (i % 3 === 0 ? part.replace(/(\d) (am|pm)\b/g, '$1&nbsp;$2') : i % 3 === 1 ? part : ''))
     .join('')
 
-/** J$1,240 (Jamaican dollars, decided by the owner). */
-export const price = (n) => `J$${Number(n).toLocaleString('en-US')}`
+/** US$1,240 (US dollars, decided by the owner). */
+export const price = (n) => `US$${Number(n).toLocaleString('en-US')}`
 export const href = (page, hash) => `${page}.html${hash ? `#${hash}` : ''}`
 export const reserveHref = (itemId, kind) => {
   const query = [itemId ? `item=${encodeURIComponent(itemId)}` : '', kind ? `kind=${encodeURIComponent(kind)}` : ''].filter(Boolean)

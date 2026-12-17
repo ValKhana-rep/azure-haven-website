@@ -73,7 +73,9 @@
     [/\bwhat to (wear|pack|bring)\b/g, ' pack '],
     [/\bnothing to do\b/g, ' activity '],
     [/\bu\.?s\.? dollars?\b/g, ' usd '],
+    [/\bjamaican (dollars?|money|currency)\b/g, ' jmd '],
     [/\bj\$/g, ' jmd '],
+    [/(\bu\.?s\.?\s?)?\$/g, ' usd '],
     [/\bsun[\s-]?screen\b/g, ' sunscreen '],
     [/\b(pets?|dogs?|cats?|puppy|puppies|kitten)\b/g, ' pet ']
   ]
@@ -198,7 +200,7 @@
   /* ---------------------------------------------------------------- the published answers */
 
   function money(n) {
-    return 'J$' + Number(n).toLocaleString('en-US')
+    return 'US$' + Number(n).toLocaleString('en-US')
   }
 
   function plain(s) {
@@ -214,7 +216,7 @@
     return items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1]
   }
 
-  var NOTE_CURRENCY = 'Prices are in Jamaican dollars (JMD).'
+  var NOTE_CURRENCY = 'Prices are in US dollars (USD).'
 
   /** "8:00 am" -> "8 am". */
   function shortTime(t) { return String(t).replace(/:00\s*/, ' ') }
@@ -613,6 +615,8 @@
       var toks = analyze(q)
       if (!toks.length) return { type: 'none', tokens: [] }
       if (toks.some(function (x) { return !x.known && UNPUBLISHED[x.t] })) return { type: 'none', tokens: toks }
+      // "USD?" or "is that in $": every price line names the currency, so the word alone scores too low to find its answer.
+      if (toks.length === 1 && toks[0].t === 'currency') return { type: 'answer', entry: byId.currency, score: 99, cov: 1, alts: [], tokens: toks }
       // Day names and bare numbers ("Sunday", "9") do not count against coverage: the answers here do not name days.
       var total = 0
       toks.forEach(function (x) {

@@ -123,7 +123,7 @@ the hours in section 8; they come from the facts.
 | `compare` (+ `compare__wrap`) | real comparisons on the same rows | stacks to labelled rows under 40rem; never scrolls sideways |
 | `quote` | a guest quote from the original | never as proof of a rating |
 | `closing` | the last section, ending in the reserve action | |
-| `price-note` | "Prices are in Jamaican dollars (JMD)." once per page with prices | |
+| `price-note` | "Prices are in US dollars (USD)." once per page with prices | |
 | `toc` | in-page jump links (faq, policies) | sits in the page-head right column |
 | `field` | form fields | label above, help, error under; 44px inputs |
 | `reserve-bar` | phone only, JS on | the Reserve action on phones; hides over forms and when the menu is open |
@@ -171,7 +171,7 @@ photo-16 (golden wave) is a spare for a sea band on index or experiences, never 
 
 ## 9. Do not
 
-- Invent any fact, time, price, rating or distance; print "12 spa rituals", a bare "$", or USD.
+- Invent any fact, time, price, rating or distance; print "12 spa rituals", or a price with a bare "$" (write US$1,240).
 - Use `photo-02`, `photo-03`, or any image not in BRIEF.md; use `photo-04`/`boardroom` large.
 - Put identical rounded cards in rows, shadows under content, or gradient washes as decoration.
 - Add a tracked all-caps eyebrow, middle-dot meta strings, "->" on links, or a coloured/italic word in a heading.

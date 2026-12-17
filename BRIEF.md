@@ -24,11 +24,11 @@ coastal wellness retreat in Negril, Jamaica (31 suites and villas, family-run).
   - Cancellation is always stated in full: free up to seven days before arrival; inside seven days the first night is retained.
   - "Twelve Days of Haven" is three nights; always show the nights beside the name.
   - Booking route is ONE thing everywhere: the reservation request flow. No contradictory "book at reception".
-- **Currency: Jamaican dollars (JMD), decided by the owner on 2026-12-16.** This overrides any earlier note, spec or data comment that
-  calls the currency undecided. Keep every number exactly as on the original; never convert. Write prices as "J$1,240", and state
-  once per page that shows prices: "Prices are in Jamaican dollars (JMD)." Data carries `currency: "JMD"`. Never print a bare "$" or USD.
+- **Currency: US dollars (USD), decided by the owner on 2026-12-17.** This overrides any earlier note, spec or data comment that
+  names another currency or calls it undecided. Keep every number exactly as on the original; never convert. Write prices as "US$1,240", and state
+  once per page that shows prices: "Prices are in US dollars (USD)." Data carries `currency: "USD"`. Never print a bare "$".
 - Savings badges: New Year "Two nights only", Twelve Days "Save 15%", Solstice "Save 20%", Festive "Holiday favourite".
-- Phone +1 (876) 000-0000, stay@azurehaven.example, events@azurehaven.example are placeholders; use as they are.
+- Phone +1 (876) 899-5492, supplied by the owner on 2026-12-17. stay@azurehaven.example and events@azurehaven.example are placeholders; use as they are.
 
 ## Photos: only these (`site/assets/img/`, described in `content/images.json`, which matches the folder exactly)
 Most carry -800, -1600, -2400 .webp; the named crops below have their own sizes. Files in images.json marked `use:false` must not appear on any page.

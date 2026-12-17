@@ -26,7 +26,7 @@
   function $(sel, ctx) { return (ctx || document).querySelector(sel) }
   function $$(sel, ctx) { return Array.prototype.slice.call((ctx || document).querySelectorAll(sel)) }
   function pad(n) { return (n < 10 ? '0' : '') + n }
-  function money(n) { return 'J$' + Math.round(Number(n)).toLocaleString('en-US') }
+  function money(n) { return 'US$' + Math.round(Number(n)).toLocaleString('en-US') }
   function word(n, one, many) { return n + ' ' + (n === 1 ? one : many) }
   function guestsText(n) { return word(n, 'guest', 'guests') }
   function nightsText(n) { return word(n, 'night', 'nights') }
@@ -504,7 +504,7 @@
         ui.totalNote.textContent = ''
       }
       ;((q && q.notes) || []).forEach(function (n) {
-        if (/Jamaican dollars/.test(n)) return // stated once on the page already
+        if (/US dollars/.test(n)) return // stated once on the page already
         var li = document.createElement('li'); li.textContent = n; notesEl.appendChild(li)
       })
       announceSoon(sentence)
@@ -562,13 +562,13 @@
       try { q = booking.quote(data, req) } catch (e) { q = null }
       rec.quote = q
       rec.total = q ? q.total : null
-      rec.currency = 'JMD'
+      rec.currency = 'USD'
       rec.timeZone = TZ
       rec.delivery = 'local'
       return rec
     }
     function detailsText(rec) { return booking.requestText(rec) }
-    /** "From J$145 — price per person or per group to be confirmed" */
+    /** "From US$145 — price per person or per group to be confirmed" */
     function estimateWords(q) {
       return (q.estimate ? 'From ' : '') + money(q.total) + (q.totalNote ? ' — ' + q.totalNote : '')
     }

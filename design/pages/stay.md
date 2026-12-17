@@ -6,7 +6,7 @@ character. Last: arrival facts (check-in 3:00 pm, check-out 11:00 am, 24-hour de
 closing request link.
 
 Comparison (`.stay-compare__table`): a real table, row header = stay name linking to its section. Columns: Best for, Sleeps,
-Size, Per night (J$). Rows ordered by size, which also reads solo, couple, family, team. Set numbers in tabular figures,
+Size, Per night (US$). Rows ordered by size, which also reads solo, couple, family, team. Set numbers in tabular figures,
 right-aligned. No photos in the table. Under 40rem wide, stack each row as a block with labels from `data-label`
 (`td::before { content: attr(data-label) }`), hide `thead`; never scroll sideways. Price notice sits directly under it.
 

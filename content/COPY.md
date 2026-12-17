@@ -1,6 +1,6 @@
 # Azure Haven: copy deck
 
-Status: line-edited for build, 2026-12-16. Sentence case throughout. Currency is Jamaican dollars (JMD), decided by the owner on 2026-12-16. Numbers are exactly as on the original and never converted. Write prices as "J$1,240". Every page that shows a price carries the line: Prices are in Jamaican dollars (JMD). Never print a bare "$" or "USD".
+Status: line-edited for build, 2026-12-16. Sentence case throughout. Currency is US dollars (USD), decided by the owner on 2026-12-17. Numbers are exactly as on the original and never converted. Write prices as "US$1,240". Every page that shows a price carries the line: Prices are in US dollars (USD). Never print a bare "$" price or "USD" before an amount; the notice above is the one place "USD" appears.
 
 Source marks. Lines that state a fact end with an HTML comment naming the source.
 
@@ -57,7 +57,7 @@ Holiday offers, Stay, Spa, Dining, Experiences, The Haven, FAQ, Contact <!-- src
 ### Footer
 - Blurb: Thirty-one suites on a half-mile of quiet Jamaican coast. A salt-water spa, a kitchen that cooks what the island gives, and very little else asked of you. <!-- src: orig#footer verbatim -->
 - Find us: Norman Manley Boulevard, Negril, Jamaica <!-- src: orig#contact -->
-- Phone: +1 (876) 000-0000 <!-- src: orig#contact, placeholder as is -->
+- Phone: +1 (876) 899-5492 <!-- src: supplied by the owner, 2026-12-17 -->
 - Email: stay@azurehaven.example <!-- src: orig#contact, placeholder as is -->
 - Column headings: Stay; Spa, dining and experiences; Find us <!-- src: orig#footer, regrouped -->
 - Legal line: © 2026 Azure Haven. All rights reserved. <!-- src: orig#footer -->
@@ -79,8 +79,8 @@ Holiday offers, Stay, Spa, Dining, Experiences, The Haven, FAQ, Contact <!-- src
 <!-- src: ui. One verb for one route (brief). The final step says "Save" because the request is saved in this browser only (contract). -->
 
 ### Prices
-- Rooms: "J$420 / night". Treatments and experiences: "J$90". Packages: "From J$1,680". Dining: "From J$145". <!-- src: orig#rooms, #spa, #offers, #dining, #experiences; currency per brief -->
-- Currency line (every page that shows a price): Prices are in Jamaican dollars (JMD). <!-- src: brief -->
+- Rooms: "US$420 / night". Treatments and experiences: "US$90". Packages: "From US$1,680". Dining: "From US$145". <!-- src: orig#rooms, #spa, #offers, #dining, #experiences; currency per brief -->
+- Currency line (every page that shows a price): Prices are in US dollars (USD). <!-- src: brief -->
 - Note under price lists: Taxes, fees and what a price covers beyond its description are not published. Ask the front desk. <!-- src: cat §4 -->
 
 ### Tracking
@@ -183,13 +183,13 @@ Wren searches the answers published on this site. It is not a person and not an 
 - Meta description: Four holiday packages from 12 December to 6 January, each with breakfast on the terrace: New Year on the Terrace, Twelve Days of Haven, the Solstice Wellness Package and the Festive Family Escape. <!-- src: orig#offers -->
 - Headline: Four ways to spend December on the coast <!-- src: orig#offers -->
 - Intro: Packages run from 12 December to 6 January. Rates are for two unless the package says otherwise, and every one includes breakfast on the terrace. <!-- src: orig#offers -->
-- Currency line: Prices are in Jamaican dollars (JMD).
+- Currency line: Prices are in US dollars (USD).
 
 ### Package cards (name, nights, basis, badge, line, price, button)
-1. **New Year on the Terrace**, 2 nights, for two. Badge: Two nights only. A terrace dinner, a live mento band, and a midnight swim to open the year in the warmest water of the season. From J$1,680. Request this package. <!-- src: orig#offers -->
-2. **Twelve Days of Haven, 3 nights**, for two. Badge: Save 15%. Three nights for two with a twilight couples' massage and a Jamaican cocoa, sorrel and Blue Mountain coffee tasting led by our culinary host. From J$2,140. Request this package. <!-- src: orig#offers; nights beside the name per brief -->
-3. **The Solstice Wellness Package**, 5 nights, for two. Badge: Save 20%. Five nights of salt, cedar and slow mornings, with a daily ritual at the Bath House and sunrise yoga on the upper deck. From J$2,950. Request this package. <!-- src: orig#offers -->
-4. **Festive Family Escape**, 4 nights, family villa. Badge: Holiday favourite. A two-bedroom villa, the Little Turtle programme every morning, and Christmas Eve dinner beneath the almond trees. From J$4,180. Request this package. <!-- src: orig#offers -->
+1. **New Year on the Terrace**, 2 nights, for two. Badge: Two nights only. A terrace dinner, a live mento band, and a midnight swim to open the year in the warmest water of the season. From US$1,680. Request this package. <!-- src: orig#offers -->
+2. **Twelve Days of Haven, 3 nights**, for two. Badge: Save 15%. Three nights for two with a twilight couples' massage and a Jamaican cocoa, sorrel and Blue Mountain coffee tasting led by our culinary host. From US$2,140. Request this package. <!-- src: orig#offers; nights beside the name per brief -->
+3. **The Solstice Wellness Package**, 5 nights, for two. Badge: Save 20%. Five nights of salt, cedar and slow mornings, with a daily ritual at the Bath House and sunrise yoga on the upper deck. From US$2,950. Request this package. <!-- src: orig#offers -->
+4. **Festive Family Escape**, 4 nights, family villa. Badge: Holiday favourite. A two-bedroom villa, the Little Turtle programme every morning, and Christmas Eve dinner beneath the almond trees. From US$4,180. Request this package. <!-- src: orig#offers -->
 
 - Note under cards: Every package includes breakfast on the terrace. Cancellation: free up to seven days before arrival; inside seven days the first night is retained. <!-- src: orig#offers, cat CX-02 -->
 - Link: Read the cancellation policy <!-- src: ui -->
@@ -203,13 +203,13 @@ Wren searches the answers published on this site. It is not a person and not an 
 - Meta description: Four stays on the Negril coast: a studio for one, an oceanfront suite for two, a family villa for five and a private house for eight. <!-- src: orig#rooms -->
 - Headline: Rooms and suites for the way you travel <!-- src: orig#rooms -->
 - Intro: Couples, families, solo travellers and small teams: four shapes of quiet, all with the sea in earshot. <!-- src: orig#rooms -->
-- Currency line: Prices are in Jamaican dollars (JMD).
+- Currency line: Prices are in US dollars (USD).
 
 ### Cards
-1. **Driftwood Studio**, solo, 1 guest, 38 m². A quiet studio for one, with a writing desk facing the water, a record player and a garden shower. J$420 / night. <!-- src: orig#rooms; "1 guests" corrected -->
-2. **Sea Grape Suite**, couples, 2 guests, 62 m². Oceanfront king suite with a private terrace, an outdoor rain shower and a hammock strung between two sea grape trees. J$680 / night. <!-- src: orig#rooms -->
-3. **Mango Walk Villa**, families, 5 guests, 110 m². Two bedrooms, a shaded verandah and a plunge pool the children will not want to leave. Steps from the family beach. J$1,240 / night. <!-- src: orig#rooms -->
-4. **Blue Mahoe House**, business, 8 guests, 180 m². A private residence with a boardroom, fibre connection and a chef on request, built for retreats and off-sites. J$1,960 / night. <!-- src: orig#rooms -->
+1. **Driftwood Studio**, solo, 1 guest, 38 m². A quiet studio for one, with a writing desk facing the water, a record player and a garden shower. US$420 / night. <!-- src: orig#rooms; "1 guests" corrected -->
+2. **Sea Grape Suite**, couples, 2 guests, 62 m². Oceanfront king suite with a private terrace, an outdoor rain shower and a hammock strung between two sea grape trees. US$680 / night. <!-- src: orig#rooms -->
+3. **Mango Walk Villa**, families, 5 guests, 110 m². Two bedrooms, a shaded verandah and a plunge pool the children will not want to leave. Steps from the family beach. US$1,240 / night. <!-- src: orig#rooms -->
+4. **Blue Mahoe House**, business, 8 guests, 180 m². A private residence with a boardroom, fibre connection and a chef on request, built for retreats and off-sites. US$1,960 / night. <!-- src: orig#rooms -->
 
 - Button on each: Request this stay
 - Times: Check-in from 3:00 pm. Check-out by 11:00 am. Early arrival and late departure can usually be arranged: write to the front desk the day before you travel. <!-- src: cat HR-06/07/08 -->
@@ -227,15 +227,15 @@ Wren searches the answers published on this site. It is not a person and not an 
 - Headline: Salt, cedar and the sound of the sea <!-- src: orig#spa -->
 - Intro: Six treatment rooms behind louvered shutters, an outdoor soaking pool and a team that works with what the island grows: sea moss, blue mountain coffee, cedar and salt. Day guests are welcome by appointment. Request a treatment and the front desk will reply. <!-- src: orig#spa, "book at reception" removed (one route); last sentence is flow description. See note on honesty in section 13 -->
 - Hours: 8:00 am to 8:00 pm <!-- src: orig#contact -->
-- Currency line: Prices are in Jamaican dollars (JMD).
+- Currency line: Prices are in US dollars (USD).
 
 ### Treatments (name, minutes, line, price)
-1. **Sunrise Sound Bath**, 45 min. Bowls and chimes on the upper deck as the light comes up. J$90 <!-- src: orig#spa -->
-2. **Blue Mountain Coffee Scrub**, 60 min. Island-grown grounds, cane sugar and coconut oil to wake the skin. J$120
-3. **Sea Moss Body Wrap**, 60 min. Sea moss, aloe and cool linen, the island's oldest remedy. J$140 <!-- src: orig#spa, punctuation tightened -->
-4. **Bamboo Deep Tissue**, 75 min. Warm bamboo rolling and firm pressure for travel-tired shoulders. J$160
-5. **Salt & Cedar Ritual**, 90 min. Warm salt poultice, cedar steam and a slow full-body massage. J$185
-6. **Twilight Couples' Massage**, 90 min. Two therapists, louvered shadows and the sound of the sea. J$340 <!-- price basis (per couple or per person) is not published: state none -->
+1. **Sunrise Sound Bath**, 45 min. Bowls and chimes on the upper deck as the light comes up. US$90 <!-- src: orig#spa -->
+2. **Blue Mountain Coffee Scrub**, 60 min. Island-grown grounds, cane sugar and coconut oil to wake the skin. US$120
+3. **Sea Moss Body Wrap**, 60 min. Sea moss, aloe and cool linen, the island's oldest remedy. US$140 <!-- src: orig#spa, punctuation tightened -->
+4. **Bamboo Deep Tissue**, 75 min. Warm bamboo rolling and firm pressure for travel-tired shoulders. US$160
+5. **Salt & Cedar Ritual**, 90 min. Warm salt poultice, cedar steam and a slow full-body massage. US$185
+6. **Twilight Couples' Massage**, 90 min. Two therapists, louvered shadows and the sound of the sea. US$340 <!-- price basis (per couple or per person) is not published: state none -->
 
 - Button on each: Request this treatment
 - Count line: Six treatments, six treatment rooms. <!-- src: orig#spa; brief forbids "12" -->
@@ -251,12 +251,12 @@ Wren searches the answers published on this site. It is not a person and not an 
 - Meta description: A plant-forward, alcohol-free kitchen on the water's edge: The Cascade in the evening, Firefly Beach Kitchen for lunch, Sorrel & Sea Moss all day. <!-- src: orig#dining -->
 - Headline: Grown on the island <!-- src: orig#dining, first clause dropped per brief -->
 - Intro: A plant-forward, alcohol-free kitchen. Fruit picked that morning, ground provisions from Negril's small farms and fish landed at first light, served where the sea meets the sand. <!-- src: orig#dining -->
-- Currency line: Prices are in Jamaican dollars (JMD).
+- Currency line: Prices are in US dollars (USD).
 
 ### Outlets
-1. **The Cascade**, evening, 6:00 pm to 10:30 pm. Seven courses of Jamaican farm and sea: ackee and callaloo, pimento-smoked snapper, breadfruit roasted over wood, and fruit picked that morning on the property. From J$145. Rated 5.0 from 214 reviews. Request a table. <!-- src: orig#dining, orig#contact -->
-2. **Firefly Beach Kitchen**, lunch. Lunch in the sand: grilled snapper with coconut rice, roast breadfruit, and mango and pineapple cut to order. No shoes required. From J$85. Rated 5.0 from 143 reviews. Request a table. <!-- no hours published: none written -->
-3. **Sorrel & Sea Moss**, all day. Cold-pressed sorrel, soursop, golden apple and coconut water, plus sea moss smoothies from the garden. Nothing stronger than ginger. From J$45. Rated 4.9 from 168 reviews. Request a table. <!-- src: orig#dining -->
+1. **The Cascade**, evening, 6:00 pm to 10:30 pm. Seven courses of Jamaican farm and sea: ackee and callaloo, pimento-smoked snapper, breadfruit roasted over wood, and fruit picked that morning on the property. From US$145. Rated 5.0 from 214 reviews. Request a table. <!-- src: orig#dining, orig#contact -->
+2. **Firefly Beach Kitchen**, lunch. Lunch in the sand: grilled snapper with coconut rice, roast breadfruit, and mango and pineapple cut to order. No shoes required. From US$85. Rated 5.0 from 143 reviews. Request a table. <!-- no hours published: none written -->
+3. **Sorrel & Sea Moss**, all day. Cold-pressed sorrel, soursop, golden apple and coconut water, plus sea moss smoothies from the garden. Nothing stronger than ginger. From US$45. Rated 4.9 from 168 reviews. Request a table. <!-- src: orig#dining -->
 
 - Rating note: Ratings are per outlet. <!-- src: brief -->
 - Guest quotes: not shown. The "Verified after departure" label is unsupported. Quotes, if shown, carry no such label and the attribution exactly as printed. <!-- src: brief, cat WI-11e -->
@@ -270,12 +270,12 @@ Wren searches the answers published on this site. It is not a person and not an 
 - Meta description: A sunrise catamaran, a yard cooking class with Chef Orville and a guided morning at Blue Hole and the falls. <!-- src: orig#experiences -->
 - Headline: Guest experiences <!-- src: orig#experiences -->
 - Intro: Request one and the front desk will reply. <!-- src: orig "Arrange with the concierge", changed to the one route -->
-- Currency line: Prices are in Jamaican dollars (JMD).
+- Currency line: Prices are in US dollars (USD).
 
 ### Cards
-1. **Sunrise Catamaran**, 3 hours. Leave at first light for the reef, back in time for breakfast. J$145 <!-- src: orig#experiences -->
-2. **Yard Cooking Class**, 4 hours. Market at eight, cook at eleven, eat at one, with Chef Orville. J$110
-3. **Blue Hole & Falls**, half day. A guided morning at the falls, with a picnic packed by the kitchen. J$165
+1. **Sunrise Catamaran**, 3 hours. Leave at first light for the reef, back in time for breakfast. US$145 <!-- src: orig#experiences -->
+2. **Yard Cooking Class**, 4 hours. Market at eight, cook at eleven, eat at one, with Chef Orville. US$110
+3. **Blue Hole & Falls**, half day. A guided morning at the falls, with a picnic packed by the kitchen. US$165
 
 - Button on each: Request this experience
 - Transfers: We meet guests at Montego Bay (MBJ) and drive you to the Haven in about thirty-five minutes. Add a transfer to your reservation request, or ask the front desk. <!-- src: cat FQ-02; one route -->
@@ -335,7 +335,7 @@ The form opens the guest's own email app (mailto:). The page never says a messag
 
 ### Details
 - Address: Norman Manley Boulevard, Negril, Jamaica
-- Front desk: +1 (876) 000-0000
+- Front desk: +1 (876) 899-5492
 - Email: stay@azurehaven.example
 - Events: events@azurehaven.example <!-- src: cat FQ-06 -->
 - Hours (separate items): Front desk, open 24 hours. The Bath House, 8:00 am to 8:00 pm. The Cascade, 6:00 pm to 10:30 pm. <!-- src: orig#contact -->
@@ -355,7 +355,7 @@ The form opens the guest's own email app (mailto:). The page never says a messag
   - Email empty: Add your email so we have somewhere to reply.
   - Email invalid: That email looks incomplete. Check for the @ and the domain.
   - Message empty: Write a line or two about what you need.
-  - No email app opened: Your email app did not open. Your words are still here. Write to stay@azurehaven.example, or call +1 (876) 000-0000.
+  - No email app opened: Your email app did not open. Your words are still here. Write to stay@azurehaven.example, or call +1 (876) 899-5492.
 
 ---
 
@@ -367,8 +367,8 @@ The one booking route. There is no backend. A request is saved only in this brow
 - Meta description: Request a stay, package, treatment, table or experience at Azure Haven, Negril. The request is saved in your browser; nothing is sent to the hotel.
 - Headline: Request a reservation
 - Intro: Request a stay, a package, a treatment, a table or an experience. We ask for a name, an email and a phone number, and nothing more. <!-- src: orig#reservations -->
-- Notice (top of page and again before step 3): Nothing is sent to the hotel from this page. Your request is saved only in this browser, and the front desk does not see it. After you save it, you can write to stay@azurehaven.example or call +1 (876) 000-0000 to follow up. No payment is taken.
-- Currency line (where a total is shown): Prices are in Jamaican dollars (JMD).
+- Notice (top of page and again before step 3): Nothing is sent to the hotel from this page. Your request is saved only in this browser, and the front desk does not see it. After you save it, you can write to stay@azurehaven.example or call +1 (876) 899-5492 to follow up. No payment is taken.
+- Currency line (where a total is shown): Prices are in US dollars (USD).
 
 ### Steps
 1. What you would like. 2. When and for whom. 3. Who you are. 4. Review.
@@ -403,10 +403,10 @@ The one booking route. There is no backend. A request is saved only in this brow
 ### States
 - Saving: Saving your request…
 - Confirmation heading: Request saved in this browser
-- Confirmation body: Thank you, [name]. Your request is saved on this device under reference [ref]. It has not been sent to the hotel. To reach the front desk, write to stay@azurehaven.example or call +1 (876) 000-0000 and quote the reference.
+- Confirmation body: Thank you, [name]. Your request is saved on this device under reference [ref]. It has not been sent to the hotel. To reach the front desk, write to stay@azurehaven.example or call +1 (876) 899-5492 and quote the reference.
 - Actions: See my stays, Back to the Haven
 - Error (could not save): Your request could not be saved. Your details are still here. Try again, or write to stay@azurehaven.example.
-- Error (storage blocked): This browser is not letting the site save anything, so the request cannot be kept. Write to stay@azurehaven.example or call +1 (876) 000-0000.
+- Error (storage blocked): This browser is not letting the site save anything, so the request cannot be kept. Write to stay@azurehaven.example or call +1 (876) 899-5492.
 - Empty (nothing chosen): Choose what you would like to request.
 
 ---
@@ -418,7 +418,7 @@ There are no accounts. This page lists requests saved in this browser, via `list
 - Page title: My stays — Azure Haven
 - Meta description: Reservation requests saved in this browser at Azure Haven.
 - Headline: My stays
-- Intro: These are the reservation requests saved in this browser. They have not been sent to the hotel. To follow one up, write to stay@azurehaven.example or call +1 (876) 000-0000 and quote its reference.
+- Intro: These are the reservation requests saved in this browser. They have not been sent to the hotel. To follow one up, write to stay@azurehaven.example or call +1 (876) 899-5492 and quote its reference.
 - Row text: what, dates, guests, reference, status ("Saved in this browser" or "Withdrawn")
 - Row action: Withdraw request
 - Withdraw dialog heading: Withdraw this request?
@@ -451,9 +451,9 @@ There are no accounts. This page lists requests saved in this browser, via `list
 
 **Children.** Children are welcome. The Little Turtle programme runs every morning in holiday season, and family villas sleep up to five. <!-- src: cat FQ-04 -->
 
-**Prices.** Prices are in Jamaican dollars (JMD).
+**Prices.** Prices are in US dollars (USD).
 
-**Accessibility.** We have not yet published an accessibility statement. If you need something specific, write to stay@azurehaven.example or call +1 (876) 000-0000 and a person will reply. <!-- src: cat WI-05 -->
+**Accessibility.** We have not yet published an accessibility statement. If you need something specific, write to stay@azurehaven.example or call +1 (876) 899-5492 and a person will reply. <!-- src: cat WI-05 -->
 
 **Not published yet.** Taxes and fees, deposits and payment, cancellation for treatments, tables and experiences, pets, and privacy and terms. Ask the front desk. <!-- src: cat WI-19 -->
 
@@ -471,7 +471,7 @@ There are no accounts. This page lists requests saved in this browser, via `list
 
 ## 17. Open items for the owner (not copy; do not publish)
 
-1. Currency settled as JMD (owner, 2026-12-16). Whether prices are per person or per couple, and what taxes and fees apply, is still unpublished (cat WI-10).
+1. Currency settled as USD (owner, 2026-12-17). Whether prices are per person or per couple, and what taxes and fees apply, is still unpublished (cat WI-10).
 2. Hours for Firefly Beach Kitchen, Sorrel & Sea Moss, the Little Turtle programme and catamaran departures are unpublished. Copy states none.
 3. "A person replies, usually the same day" is the original's line. Confirm the team can stand behind it.
 4. The original says Blue Mahoe House has a "Boardroom for 12" (amenity) while the FAQ answer says it holds twenty for a boardroom day. Both are the original's; check which is right.

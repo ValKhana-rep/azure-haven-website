@@ -1,14 +1,14 @@
 /* Azure Haven booking core: AH.booking.
    Pure date, validation and quote logic, plus the one place a reservation is saved.
    No backend exists: submitReservation() saves to this browser only (localStorage).
-   Classic deferred script (IIFE). Also loadable in Node for tests. Prices are Jamaican dollars (JMD). */
+   Classic deferred script (IIFE). Also loadable in Node for tests. Prices are US dollars (USD). */
 (function () {
   'use strict'
 
   var root = typeof window !== 'undefined' ? window : globalThis
   root.AH = root.AH || {}
 
-  var CURRENCY = 'JMD'
+  var CURRENCY = 'USD'
   var TZ = 'America/Jamaica'
   var STORAGE_KEY = 'ah.reservations.v1'
   var UNREADABLE_SAVE = 'Some requests saved in this browser could not be read, so this one was not saved. Open My stays to remove the unreadable items, then try again.'
@@ -159,7 +159,7 @@
   function nightWord(n) { return n + (n === 1 ? ' night' : ' nights') }
   function formatPrice(n) {
     var s = String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-    return (n < 0 ? '-' : '') + 'J$' + s
+    return (n < 0 ? '-' : '') + 'US$' + s
   }
   function packageName(item) { return item.name + ', ' + nightWord(item.nights) }
 
@@ -262,7 +262,7 @@
       When the unit for party size is not stated, the listed price is shown once, never multiplied, and totalNote
       says the unit is to be confirmed. `estimate` means "From" (the lowest listed price). */
   function quote(data, req) {
-    var q = { lines: [], total: null, currency: CURRENCY, notes: ['Prices are in Jamaican dollars (JMD).'], estimate: false, totalNote: '' }
+    var q = { lines: [], total: null, currency: CURRENCY, notes: ['Prices are in US dollars (USD).'], estimate: false, totalNote: '' }
     req = req || {}
     var item = getItem(data, req.itemId)
     if (!item || (req.kind && req.kind !== item.kind) || typeof item.price !== 'number') return q
@@ -480,7 +480,7 @@
     var q = rec && rec.quote
     if (q && typeof q.total === 'number' && isFinite(q.total)) {
       lines.push('Estimate: ' + (q.estimate ? 'From ' : '') + formatPrice(q.total) + (q.totalNote ? ' (' + q.totalNote + ')' : '') +
-        ' (Jamaican dollars, JMD; not a quote or a charge)')
+        ' (US dollars, USD; not a quote or a charge)')
     }
     lines.push('', 'Saved only in my browser on the Azure Haven website; this email is the request.')
     return lines.join('\n')

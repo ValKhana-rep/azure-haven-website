@@ -122,6 +122,8 @@
     }
     [data-page="stay"] .stay--sea-grape-suite > .stay__body > * + * { margin-block-start: 0; }
     [data-page="stay"] .stay--sea-grape-suite .stay__name { font-size: min(var(--step-4), var(--fit-h2-bleed)); }
+    /* enlarged text: the rate wraps under the size instead of running off the page */
+    [data-page="stay"] .stay--sea-grape-suite .stay__facts { display: flex; flex-wrap: wrap; }
     [data-page="stay"] .stay--sea-grape-suite .stay__description { font: 300 var(--step-1) / 1.5 var(--serif); max-inline-size: 28em; }
 
     /* Mango Walk: a warm band at the page's hour; the photograph runs off the right edge. */
@@ -166,6 +168,9 @@
   @media (width < 60rem) {
     [data-page="stay"] .stay-list > .stay--blue-mahoe-house { padding-block: 0 var(--s8); }
     [data-page="stay"] .stay--blue-mahoe-house > .stay__media { aspect-ratio: 1; margin-block-start: 0; }
+    /* the larger rate gets its own row, so US$1,960 never pushes the page wide at enlarged text */
+    [data-page="stay"] .stay--blue-mahoe-house .stay__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    [data-page="stay"] .stay--blue-mahoe-house .stay__fact--price { grid-column: 1 / -1; }
   }
   @media (width >= 60rem) {
     [data-page="stay"] .stay-list > .stay--blue-mahoe-house {
