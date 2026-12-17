@@ -206,6 +206,13 @@ describe('connected target', () => {
     assert.equal(fs.existsSync(path.join(SITE, 'assets/js/wren-ai.js')), false, 'site/assets/js/wren-ai.js exists: GitHub Pages would serve it')
   })
 
+  test('the connected concierge.js is the hooked copy from src/connected/assets; the public one has no hook', () => {
+    const copied = fs.readFileSync(path.join(out, 'assets/js/concierge.js'))
+    assert.ok(copied.equals(fs.readFileSync(path.join(ROOT, 'src/connected/assets/js/concierge.js'))), 'dist concierge.js is not the connected copy')
+    assert.ok(copied.includes('setRemote'), 'connected concierge.js has no setRemote hook')
+    assert.ok(!fs.readFileSync(path.join(SITE, 'assets/js/concierge.js'), 'utf8').includes('setRemote'), 'the public concierge.js has the AI hook')
+  })
+
   test('wren-knowledge.json: the public facts from site-data, sorted, pretty-printed, with generatedFrom', () => {
     const file = path.join(out, WREN_KNOWLEDGE_FILE)
     assert.equal(WREN_KNOWLEDGE_FILE, 'assets/data/wren-knowledge.json')

@@ -1,4 +1,4 @@
-// Wren's AI path: the remote client (site/assets/js/wren-ai.js) and the hook in concierge.js that shows its answer or
+// Wren's AI path: the remote client (src/connected/assets/js/wren-ai.js) and the hook in the connected build's concierge.js (src/connected/assets/js/concierge.js) that shows its answer or
 // falls back to Wren's own. Run: node --test tools/tests/wren-ai.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -13,7 +13,7 @@ const root = path.resolve(here, '../..')
 // The root package.json is type:module, so evaluate the classic scripts as classic scripts, without a DOM.
 function load(file) {
   const sandbox = { module: { exports: {} }, setTimeout, clearTimeout, AbortController }
-  vm.runInNewContext(fs.readFileSync(path.join(root, 'site/assets/js', file), 'utf8'), sandbox, { filename: file })
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'src/connected/assets/js', file), 'utf8'), sandbox, { filename: file })
   return sandbox.module.exports
 }
 const { wrenAi } = load('wren-ai.js')
@@ -192,14 +192,14 @@ test('setRemote takes a function or clears; concierge.js never calls fetch(', ()
   concierge.setRemote(() => Promise.resolve({ answer: 'x', sources: [] }))
   concierge.setRemote('not a function')
   concierge.setRemote(null)
-  const src = fs.readFileSync(path.join(root, 'site/assets/js/concierge.js'), 'utf8')
+  const src = fs.readFileSync(path.join(root, 'src/connected/assets/js/concierge.js'), 'utf8')
   assert.ok(!/\bfetch\s*\(/.test(src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')))
   assert.ok(!/innerHTML/.test(src))
   assert.equal(concierge.AI_NOTE, "Answered by AI from the Haven's published information. The front desk confirms details.")
 })
 
 test('wren-ai.js does nothing without the endpoint meta, and never uses innerHTML', () => {
-  const src = fs.readFileSync(path.join(root, 'site/assets/js/wren-ai.js'), 'utf8')
+  const src = fs.readFileSync(path.join(root, 'src/connected/assets/js/wren-ai.js'), 'utf8')
   assert.ok(!/innerHTML/.test(src))
   // A page without the meta: init() looks once and stops, so setRemote is never called.
   let set = 0
@@ -213,4 +213,25 @@ test('wren-ai.js does nothing without the endpoint meta, and never uses innerHTM
   const win2 = { AH: { concierge: { setRemote: (fn) => { got = fn } } }, location: { pathname: '/spa.html' } }
   vm.runInNewContext(src, { window: win2, document: doc2, setTimeout, clearTimeout, AbortController }, { filename: 'wren-ai.js' })
   assert.equal(typeof got, 'function')
+})
+
+test('the connected concierge.js keeps every line of the public one, in order (only the hooked lines differ)', () => {
+  const pub = fs.readFileSync(path.join(root, 'site/assets/js/concierge.js'), 'utf8').split('\n')
+  const con = fs.readFileSync(path.join(root, 'src/connected/assets/js/concierge.js'), 'utf8').split('\n')
+  // The public lines the hook replaces: the header's last line, the subheading, the local answer call, the greeting, the exports.
+  const replaced = [
+    /^ {3}Also loadable in Node for tests \(module\.exports guard\): require\(\) it and call AH\.concierge\.createEngine\(data\)\. \*\/$/,
+    /^ {4}head\.appendChild\(el\('p', \{ class: 'wren__sub'/,
+    /^ {6}say\(engine\.search\(q\)\)$/,
+    /^ {10}paragraphs\(b, \["Good day\. I’m Wren\. I search the answers on this site/,
+    /^ {2}var api = \{ createEngine: createEngine, buildEntries: buildEntries, mount: mount \}$/
+  ]
+  let at = 0
+  const missing = []
+  for (const line of pub) {
+    const i = con.indexOf(line, at)
+    if (i >= 0) { at = i + 1; continue }
+    if (!replaced.some((re) => re.test(line))) missing.push(line)
+  }
+  assert.deepEqual(missing, [], 'public concierge.js lines missing from src/connected/assets/js/concierge.js: copy the change across')
 })

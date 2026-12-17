@@ -1,0 +1,995 @@
+// CONNECTED BUILD COPY of site/assets/js/concierge.js, plus the setRemote hook for wren-ai.js. tools/build.mjs --target=connected
+// copies it over the public one, so the public site/ stays byte-identical. Change both files together:
+// tools/tests/wren-ai.test.mjs fails if a public line is missing here (only the lines the hook replaces may differ).
+/* Wren: searches the answers this site has published, in the browser. Not a person and not an AI.
+   Classic deferred script, IIFE, shares only window.AH. No fetch(), no network, no styling opinions:
+   it builds markup with class names and attributes only (see design/pages/concierge.md for the CSS it needs).
+   Also loadable in Node for tests (module.exports guard): require() it and call AH.concierge.createEngine(data).
+   AH.concierge.setRemote(fn) lets another script (wren-ai.js, connected build only) answer first: fn(question) returns a
+   Promise of { answer, sources }. Wren shows its own answer when fn rejects. With no remote set, nothing here changes. */
+(function () {
+  'use strict'
+
+  var HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined'
+  var AH = HAS_DOM ? (window.AH = window.AH || {}) : {}
+
+  /* ---------------------------------------------------------------- text analysis */
+
+  var STOP = {}
+  ;('a an the and or but if so then than that this these those it its is are was were be been being am do does did done have has had having ' +
+    'i me my mine we us our ours you your yours he she they them their there here of to in on at for from by with as into onto about ' +
+    'can could would should will shall may might must just also very really quite ' +
+    'what whats which who whom whose how where why ' +
+    'please pls thanks thank thx hi hello hey hiya good morning afternoon evening wren ' +
+    'want wanna like love need looking look wonder wondering know tell say ask asking question questions info information detail details ' +
+    'some any anything something someone anyone thing things lot lots bit little much many more most other another ' +
+    'get got go going gonna let lets make makes see sure ok okay yes no not dont doesnt isnt arent cant cannot wont ' +
+    'azure hotel resort place property website site page staff team ' +
+    'am pm im ive id ill youre theres any one two same still yet ever always only really actually ' +
+    'tonight today tomorrow small young traveling travel').split(' ').forEach(function (w) { if (w) STOP[w] = 1 })
+
+  var WORD_MAP = {
+    // British, American and Jamaican spellings and short forms
+    colour: 'color', favourite: 'favorite', programme: 'program', centre: 'center', fibre: 'fiber', travelling: 'traveling',
+    traveller: 'traveler', organise: 'organize', licence: 'license', enquire: 'inquire', enquiry: 'inquiry', grey: 'gray',
+    cancelled: 'cancel', cancelling: 'cancel', canceled: 'cancel', canceling: 'cancel', cancelation: 'cancellation',
+    yaad: 'yard', mobay: 'mbj', xmas: 'christmas', nite: 'night', nights: 'night', bathhouse: 'bathhouse',
+    teen: 'child', teens: 'child', teenager: 'child', teenagers: 'child', youngsters: 'child', toddlers: 'child',
+    wifi: 'wifi', hotspot: 'wifi', ensuite: 'room',
+    // number words that appear in the published answers
+    three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', twelve: '12',
+    twenty: '20', thirty: '30', sixty: '60', eleven: '11'
+  }
+
+  // Phrase rewrites run on the lower-cased, accent-stripped text before it is split into words.
+  var PHRASES = [
+    [/\bwi[\s-]?fi\b/g, ' wifi '],
+    [/\bcheck[\s-]?ins?\b/g, ' checkin '],
+    [/\bcheck[\s-]?outs?\b/g, ' checkin '],
+    [/\bcheckouts?\b/g, ' checkin '],
+    [/\bbath[\s-]?houses?\b/g, ' bathhouse '],
+    [/\bpick[\s-]?ups?\b/g, ' transfer '],
+    [/\bpick (me|us|you) up\b/g, ' transfer '],
+    [/\bdrop[\s-]?offs?\b/g, ' transfer '],
+    [/\bmontego bay\b/g, ' mbj '],
+    [/\bmo bay\b/g, ' mbj '],
+    [/\bsangster\b/g, ' mbj '],
+    [/\bnew years?( eve)?\b/g, ' newyear '],
+    [/\b(one person|by myself|on my own|just me|solo traveler|travell?ing alone)\b/g, ' solo '],
+    [/\b(what('s| is)? there to do|what can (i|we) do|anything to do)\b/g, ' activity '],
+    [/\bnye\b/g, ' newyear '],
+    [/\bhow much\b/g, ' price '],
+    [/\bhow many (guests?|people|persons|adults|children)\b/g, ' capacity '],
+    [/\bhow far\b/g, ' distance '],
+    [/\bhow (do|can|would) (i|we) get (there|here|to)\b/g, ' directions '],
+    [/\bgetting (there|here|to)\b/g, ' directions '],
+    [/\bwhere (is|are|s)\b/g, ' location '],
+    [/\b(day|casual) (guests?|visitors?|visits?)\b/g, ' dayguest '],
+    [/\bnon[\s-]?(guests?|residents?)\b/g, ' dayguest '],
+    [/\b(not|n t|isn t|aren t) staying\b/g, ' dayguest '],
+    [/\bwithout staying\b/g, ' dayguest '],
+    [/\bwalk[\s-]?ins?\b/g, ' dayguest '],
+    [/\bsound[\s-]?bath\b/g, ' soundbath '],
+    [/\bsea[\s-]?moss\b/g, ' seamoss '],
+    [/\bfront desk\b/g, ' frontdesk '],
+    [/\breception desk\b/g, ' frontdesk '],
+    [/\bmoney back\b/g, ' refund '],
+    [/\bthings to do\b/g, ' activity '],
+    [/\bwhat to (wear|pack|bring)\b/g, ' pack '],
+    [/\bnothing to do\b/g, ' activity '],
+    [/\bu\.?s\.? dollars?\b/g, ' usd '],
+    [/\bj\$/g, ' jmd '],
+    [/\bsun[\s-]?screen\b/g, ' sunscreen '],
+    [/\b(pets?|dogs?|cats?|puppy|puppies|kitten)\b/g, ' pet ']
+  ]
+
+  // Words that mean the same thing for this site. First word is the canonical token.
+  var GROUPS = [
+    ['transfer', 'airport', 'shuttle', 'taxi', 'mbj', 'driver', 'drive', 'ride', 'transport', 'transportation', 'pickup', 'car'],
+    ['child', 'children', 'kid', 'baby', 'babies', 'infant', 'minor', 'juvenile'],
+    ['price', 'cost', 'rate', 'fee', 'tariff', 'pricing', 'pricey', 'expensive', 'cheap', 'cheaper', 'cheapest', 'afford', 'affordable', 'budget'],
+    ['room', 'suite', 'villa', 'accommodation', 'accommodations', 'lodging', 'bedroom', 'stay', 'sleep', 'sleeps', 'bed'],
+    ['wifi', 'internet', 'wireless', 'broadband', 'online', 'connection', 'signal'],
+    ['work', 'laptop', 'remote', 'workspace', 'office'],
+    ['event', 'wedding', 'reception', 'conference', 'meeting', 'venue', 'function', 'corporate', 'offsite', 'party', 'celebration', 'marry', 'married'],
+    ['cancel', 'cancellation', 'refund', 'reimburse'],
+    ['pack', 'bring', 'wear', 'dress', 'clothes', 'clothing', 'luggage', 'attire', 'sandal', 'sunscreen', 'hat'],
+    ['massage', 'treatment', 'scrub', 'wrap', 'ritual', 'therapy', 'therapist', 'bodywork', 'rubdown', 'pamper'],
+    ['spa', 'bathhouse'],
+    ['dine', 'dining', 'restaurant', 'eat', 'food', 'meal', 'cuisine', 'menu', 'eatery', 'hungry'],
+    ['drink', 'beverage', 'juice', 'smoothie', 'refreshment'],
+    ['alcohol', 'wine', 'beer', 'rum', 'liquor', 'cocktail', 'bar', 'spirits', 'booze', 'champagne'],
+    ['plant', 'vegan', 'vegetarian', 'meatless'],
+    ['tour', 'excursion', 'trip', 'activity', 'experience', 'adventure', 'outing', 'sightseeing'],
+    ['boat', 'catamaran', 'sail', 'sailing', 'cruise'],
+    ['fall', 'waterfall', 'cascade'],
+    ['cook', 'class', 'lesson', 'chef', 'orville'],
+    ['time', 'when', 'hour', 'schedule', 'clock', 'timing'],
+    ['open', 'close', 'opening', 'closing'],
+    ['phone', 'telephone', 'tel', 'ring', 'dial', 'call', 'number'],
+    ['email', 'mail', 'message', 'write', 'contact'],
+    ['location', 'address', 'directions', 'map', 'located', 'situated', 'find', 'negril', 'distance'],
+    ['reserve', 'book', 'reservation', 'availability', 'available', 'vacancy'],
+    ['checkin', 'arrive', 'depart', 'departure'],
+    ['currency', 'dollar', 'jmd', 'usd', 'currencies'],
+    ['family', 'families'],
+    ['couple', 'couples'],
+    ['solo', 'alone', 'single'],
+    ['beach', 'sand', 'shore', 'seaside', 'coast'],
+    ['pool', 'swim', 'swimming', 'plunge', 'soak'],
+    ['review', 'rating', 'rated', 'stars', 'star', 'reviews'],
+        ['policy', 'policies', 'rule', 'rules'],
+    ['include', 'included', 'includes', 'inclusive', 'comes', 'covered'],
+    ['christmas', 'festive', 'holiday', 'holidays'],
+    ['early', 'earlier'],
+    ['late', 'later']
+  ]
+
+  function foldAccents(s) {
+    return s.normalize ? s.normalize('NFD').replace(/[̀-ͯ]/g, '') : s
+  }
+
+  function stem(w) {
+    if (w.length <= 3 || /^\d/.test(w)) return w
+    if (w.length > 4 && /ies$/.test(w)) return w.slice(0, -3) + 'y'
+    if (w.length > 5 && /ing$/.test(w)) return undouble(w.slice(0, -3))
+    if (w.length > 4 && /ed$/.test(w)) return undouble(w.slice(0, -2))
+    if (/(ss|us|is)$/.test(w)) return w
+    if (/s$/.test(w)) return w.slice(0, -1)
+    return w
+  }
+  function undouble(w) {
+    return /([bdglmnprt])\1$/.test(w) ? w.slice(0, -1) : w
+  }
+
+  var CANON = {}
+  GROUPS.forEach(function (g) {
+    var head = stem(g[0])
+    g.forEach(function (w) {
+      var s = stem(WORD_MAP[w] || w)
+      CANON[s] = head
+      CANON[w] = head
+    })
+  })
+
+  // Returns canonical, stemmed, de-stopped tokens (before typo repair).
+  function rawTokens(text) {
+    var s = foldAccents(String(text == null ? '' : text).toLowerCase())
+    s = s.replace(/(\w)[‘’`'](\w)/g, '$1$2').replace(/[‘’`']/g, ' ').replace(/&/g, ' and ')
+    PHRASES.forEach(function (p) { s = s.replace(p[0], p[1]) })
+    var words = s.replace(/[^a-z0-9$]+/g, ' ').trim().split(' ')
+    var out = []
+    words.forEach(function (w) {
+      if (!w) return
+      if (WORD_MAP[w]) w = WORD_MAP[w]
+      if (STOP[w]) return
+      out.push(w)
+    })
+    return out
+  }
+
+  function canon(w) {
+    var s = stem(w)
+    return CANON[w] || CANON[s] || s
+  }
+
+  // Optimal string alignment distance, bounded.
+  function distance(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1
+    var prev2 = null
+    var prev = []
+    var i
+    var j
+    for (j = 0; j <= b.length; j++) prev[j] = j
+    for (i = 1; i <= a.length; i++) {
+      var cur = [i]
+      var rowMin = i
+      for (j = 1; j <= b.length; j++) {
+        var cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1
+        var v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+        if (prev2 && i > 1 && j > 1 && a.charAt(i - 1) === b.charAt(j - 2) && a.charAt(i - 2) === b.charAt(j - 1)) {
+          v = Math.min(v, prev2[j - 2] + 1)
+        }
+        cur[j] = v
+        if (v < rowMin) rowMin = v
+      }
+      if (rowMin > max) return max + 1
+      prev2 = prev
+      prev = cur
+    }
+    return prev[b.length]
+  }
+
+  /* ---------------------------------------------------------------- the published answers */
+
+  function money(n) {
+    return 'J$' + Number(n).toLocaleString('en-US')
+  }
+
+  function plain(s) {
+    // The data still says "concierge" and "when you book" in places; the site has one route, the front desk and reserve page.
+    return String(s || '')
+      .replace(/\bthe concierge\b/gi, 'the front desk')
+      .replace(/\bconcierge\b/gi, 'front desk')
+      .replace(/\bwhen you book\b/gi, 'when you reserve')
+  }
+
+  function list(items) {
+    if (items.length < 2) return items.join('')
+    return items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1]
+  }
+
+  var NOTE_CURRENCY = 'Prices are in Jamaican dollars (JMD).'
+
+  /** "8:00 am" -> "8 am". */
+  function shortTime(t) { return String(t).replace(/:00\s*/, ' ') }
+  /** ["8 am", "11 am", "1 pm"] -> "8 am, 11 am or 1 pm". */
+  function orList(items) {
+    if (items.length < 2) return items.join('')
+    return items.slice(0, -1).join(', ') + ' or ' + items[items.length - 1]
+  }
+  /** The unit of an item's price, or, when the data does not state it, what the guest is told (never a multiplied total). */
+  function unitWords(item) {
+    return item.priceUnit ? ' ' + item.priceUnit : ' (price per person or per group to be confirmed)'
+  }
+  /** Cooking-class style items: start times, read as start times, with the duration. */
+  function startsLine(item) {
+    if (!item.startTimes || !item.startTimes.length) return ''
+    return 'Starts ' + orList(item.startTimes.map(shortTime)) + ' · takes ' + String(item.duration).toLowerCase() + '.'
+  }
+
+  // Builds the list of published answers from the site data. Every fact comes from `data`.
+  function buildEntries(data) {
+    data = data || {}
+    var contact = data.contact || {}
+    var entries = []
+    function add(e) {
+      e.lines = (e.lines || []).filter(Boolean).map(plain)
+      e.links = e.links || []
+      e.keys = e.keys || ''
+      e.related = e.related || []
+      entries.push(e)
+      return e
+    }
+    function reserveLink(id, label) {
+      return { label: label, href: 'reserve.html?item=' + encodeURIComponent(id) }
+    }
+
+    // FAQ: the published answers themselves
+    var faqExtra = {
+      'check-in-and-check-out': { keys: 'early arrival late departure time checkin checkout', links: [{ label: 'Read the policies', href: 'policies.html' }], related: ['hours', 'contact'] },
+      'airport-transfers': { keys: 'airport mbj montego bay pickup shuttle taxi drive transfer getting here', links: [{ label: 'Request a stay with a transfer', href: 'reserve.html' }], related: ['location', 'contact'] },
+      'spa-day-guests': { keys: 'spa bathhouse dayguest visitor outside guest non guest appointment', links: [{ label: 'See the Bath House', href: 'spa.html' }], related: ['spa', 'hours'] },
+      children: { keys: 'children kids family little turtle program villa age', links: [{ label: 'See the family villa', href: 'stay.html' }, reserveLink('mango-walk-villa', 'Request Mango Walk Villa')], related: ['mango-walk-villa', 'festive-family-escape'] },
+      'cancellation-policy': { keys: 'cancel cancellation refund policy free seven days first night retained', links: [{ label: 'Read the policies', href: 'policies.html' }], related: ['reserve', 'contact'] },
+      'events-and-weddings': { keys: 'event wedding reception conference meeting boardroom function corporate retreat offsite business capacity', links: [{ label: 'Write to events', href: 'mailto:' + (contact.eventsEmail || '') }, { label: 'Contact the front desk', href: 'contact.html' }], related: ['blue-mahoe-house', 'contact'] },
+      'wifi-and-work': { keys: 'wifi internet fiber work desk library laptop', links: [{ label: 'See Blue Mahoe House', href: 'stay.html' }], related: ['blue-mahoe-house'] },
+      'what-to-pack': { keys: 'pack bring wear dress clothes sunscreen towel hat sandals linen shirt', links: [], related: ['check-in-and-check-out'] }
+    }
+    var faqItems = (data.faq && data.faq.items) || []
+    faqItems.forEach(function (f) {
+      var x = faqExtra[f.id] || { keys: '', links: [], related: [] }
+      var links = [{ label: 'Read the full answer on the FAQ', href: 'faq.html#' + f.id }].concat(x.links.filter(function (l) { return l.href !== 'mailto:' }))
+      add({ id: f.id, kind: 'faq', title: f.question, question: f.question, lines: [f.answer], links: links, keys: x.keys, related: x.related })
+    })
+
+    // Hours
+    var hours = data.hours || []
+    if (hours.length) {
+      var hl = hours.map(function (h) { return h.place + ': ' + h.display + '.' })
+      var unpub = (data.outlets || []).filter(function (o) { return !o.hours })
+      if (unpub.length) {
+        hl.push('Ask the front desk for the hours at ' + list(unpub.map(function (o) { return o.name })) + '.')
+      }
+      if (data.policies && data.policies.checkIn) hl.push('Check-in is from ' + data.policies.checkIn + ' and check-out by ' + data.policies.checkOut + '.')
+      add({
+        id: 'hours', kind: 'hours', title: 'Opening hours', question: 'What are the opening hours?', lines: hl,
+        keys: 'hours open close opening closing time when frontdesk spa bathhouse cascade night late',
+        links: [{ label: 'Contact the front desk', href: 'contact.html' }], related: ['contact', 'spa', 'dining']
+      })
+    }
+
+    // Contact, location
+    if (contact.phone || contact.email) {
+      add({
+        id: 'contact', kind: 'contact', title: 'Contact the front desk', question: 'How do I contact the front desk?',
+        lines: ['The front desk is ' + String(contact.frontDesk || 'open 24 hours').replace(/^Open/, 'open') + '.',
+          contact.phone ? 'Phone ' + contact.phone + '.' : '', contact.email ? 'Email ' + contact.email + '.' : '',
+          contact.address ? 'Address: ' + contact.address + '.' : ''],
+        keys: 'contact phone email address call write frontdesk reach speak talk person human staff',
+        links: [{ label: 'Contact the front desk', href: 'contact.html' }, contact.phoneHref ? { label: 'Call ' + contact.phone, href: contact.phoneHref } : null,
+          contact.emailHref ? { label: 'Email ' + contact.email, href: contact.emailHref } : null].filter(Boolean),
+        related: ['hours', 'location']
+      })
+    }
+    var statMbj = (data.stats || []).filter(function (s) { return /montego/i.test(s.label) })[0]
+    var statCoast = (data.stats || []).filter(function (s) { return /coast/i.test(s.label) })[0]
+    add({
+      id: 'location', kind: 'location', title: 'Where Azure Haven is', question: 'Where is Azure Haven and how do I get there?',
+      lines: ['Azure Haven is in ' + ((data.brand && data.brand.location) || 'Negril, Jamaica') + (contact.address ? ', at ' + contact.address : '') + '.',
+        statMbj ? 'It is ' + statMbj.value + ' ' + String(statMbj.label).toLowerCase() + '.' : '',
+        statCoast ? 'The property sits on ' + statCoast.value + ' ' + String(statCoast.label).toLowerCase() + '.' : '',
+        'The front desk can arrange a transfer from Montego Bay (MBJ); see the transfers answer.'],
+      keys: 'location address where directions map negril jamaica getting here find far distance mbj montego bay coast near',
+      links: [{ label: 'Contact the front desk', href: 'contact.html' }, { label: 'Read about transfers', href: 'faq.html#airport-transfers' }],
+      related: ['airport-transfers', 'contact']
+    })
+    add({
+      id: 'grounds', kind: 'grounds', title: 'Beach and pools', question: 'Is there a beach or a pool?',
+      lines: ['Mango Walk Villa has a plunge pool and is steps from the family beach. The Bath House has an outdoor soaking pool. Firefly Beach Kitchen serves lunch on the sand.'],
+      keys: 'beach pool swim plunge soak sand sea family beach swimming',
+      links: [{ label: 'See the suites and villas', href: 'stay.html' }, { label: 'See the Bath House', href: 'spa.html' }], related: ['mango-walk-villa', 'spa']
+    })
+
+    // Stays
+    var stays = data.stays || []
+    if (stays.length) {
+      add({
+        id: 'stay', kind: 'overview', title: 'Suites and villas', question: 'What rooms do you have and what do they cost?',
+        lines: stays.map(function (s) {
+          return s.name + ' (' + String(s.category).toLowerCase() + '): sleeps ' + s.guests + ', ' + s.sizeM2 + ' m2, ' + money(s.price) + ' ' + (s.priceUnit || 'per night') + '.'
+        }).concat([NOTE_CURRENCY]),
+        keys: 'rooms suites villas accommodation stay sleep bed price cost per night capacity how many people sleeps choose types',
+        links: [{ label: 'See the suites and villas', href: 'stay.html' }, { label: 'Request a reservation', href: 'reserve.html' }],
+        related: stays.slice(0, 3).map(function (s) { return s.id })
+      })
+      stays.forEach(function (s) {
+        add({
+          desc: s.description,
+          id: s.id, kind: 'stay', title: s.name, question: 'Tell me about ' + s.name + '.',
+          lines: [s.description, 'Sleeps ' + s.guests + ', ' + s.sizeM2 + ' m2, ' + money(s.price) + ' ' + (s.priceUnit || 'per night') + '. ' + NOTE_CURRENCY,
+            (s.amenities || []).length ? 'Includes: ' + list(s.amenities).toLowerCase() + '.' : ''],
+          keys: String(s.category).toLowerCase() + ' ' + s.name + ' room suite villa night sleeps capacity',
+          links: [{ label: 'See ' + s.name, href: 'stay.html' }, reserveLink(s.id, 'Request ' + s.name)], related: ['stay', 'cancellation-policy']
+        })
+      })
+    }
+
+    // Packages
+    var packages = data.packages || []
+    if (packages.length) {
+      var pi = data.packagesIntro || {}
+      add({
+        id: 'offers', kind: 'overview', title: 'Holiday packages', question: "What’s included in the holiday packages?",
+        lines: [pi.body || '', list(packages.map(function (p) { return p.name + ' (' + p.nights + ' nights)' })) + '.', 'Every package states its nights beside its name. ' + NOTE_CURRENCY],
+        keys: 'holiday packages offers deals season december january christmas festive included includes breakfast terrace nights dates period special discount save',
+        links: [{ label: 'See the holiday offers', href: 'offers.html' }, { label: 'Request a reservation', href: 'reserve.html' }],
+        related: packages.map(function (p) { return p.id })
+      })
+      packages.forEach(function (p) {
+        var unit = p.priceUnit ? ' ' + p.priceUnit : ''
+        add({
+          desc: p.description,
+          id: p.id, kind: 'package', title: p.name + ' (' + p.nights + ' nights)', question: 'Tell me about ' + p.name + '.',
+          lines: [p.description, p.nights + ' nights. ' + (p.priceLabel ? p.priceLabel + ' ' : '') + money(p.price) + unit + (p.priceUnit ? '' : ' (' + String(p.audience).toLowerCase() + ')') + '. ' + p.badge + '. ' + NOTE_CURRENCY],
+          keys: p.name + ' package offer holiday nights ' + p.badge,
+          links: [{ label: 'See the holiday offers', href: 'offers.html' }, reserveLink(p.id, 'Request ' + p.name)], related: ['offers', 'cancellation-policy']
+        })
+      })
+    }
+
+    // Spa
+    var treatments = data.treatments || []
+    if (treatments.length) {
+      var spa = data.spa || {}
+      add({
+        id: 'spa', kind: 'overview', title: 'The Bath House', question: 'What treatments does the spa offer?',
+        lines: [spa.body || '', treatments.length + ' treatments: ' + list(treatments.map(function (t) { return t.name + ', ' + t.durationMinutes + ' minutes, ' + money(t.price) })) + '. ' + NOTE_CURRENCY,
+          spa.dayGuestNote || ''],
+        keys: 'spa bathhouse treatments massage wellness ritual scrub wrap sauna soak relax menu price couples',
+        links: [{ label: 'See the Bath House', href: 'spa.html' }], related: ['spa-day-guests', 'hours'].concat(treatments.slice(0, 2).map(function (t) { return t.id }))
+      })
+      treatments.forEach(function (t) {
+        var unit = t.priceUnit ? ' ' + t.priceUnit : ' (the published price does not say whether it is per couple or per person; the front desk can confirm)'
+        add({
+          desc: t.description,
+          id: t.id, kind: 'treatment', title: t.name, question: 'Tell me about ' + t.name + '.',
+          lines: [t.description, t.durationMinutes + ' minutes, ' + money(t.price) + unit + '. ' + NOTE_CURRENCY],
+          keys: t.name + ' spa treatment massage minutes',
+          links: [{ label: 'See the Bath House', href: 'spa.html' }, reserveLink(t.id, 'Request ' + t.name)], related: ['spa', 'hours']
+        })
+      })
+    }
+
+    // Dining
+    var outlets = data.outlets || []
+    if (outlets.length) {
+      add({
+        id: 'dining', kind: 'overview', title: 'Dining', question: 'Where can I eat and drink?',
+        lines: [(data.dining && data.dining.body) || '', outlets.map(function (o) {
+          return o.name + ' (' + o.meal.toLowerCase() + (o.hours ? ', ' + o.hours : '') + ', ' + String(o.priceLabel || '').toLowerCase() + ' ' + money(o.price) + unitWords(o) + ')'
+        }).join('; ') + '. ' + NOTE_CURRENCY],
+        keys: 'dining restaurant eat food meal lunch dinner breakfast drinks menu alcohol free vegetarian vegan plant kitchen outlets',
+        links: [{ label: 'See the dining', href: 'dining.html' }], related: outlets.map(function (o) { return o.id })
+      })
+      outlets.forEach(function (o) {
+        add({
+          desc: o.description,
+          id: o.id, kind: 'outlet', title: o.name, question: 'Tell me about ' + o.name + '.',
+          lines: [o.description, o.meal + (o.hours ? ': ' + o.hours : '') + '. ' + (o.hours ? '' : 'Ask the front desk for its hours. ') + 'Rated ' + o.rating.toFixed(1) + ' from ' + o.reviews + ' reviews. ' + String(o.priceLabel || '').trim() + ' ' + money(o.price) + unitWords(o) + '. ' + NOTE_CURRENCY],
+          keys: o.name + ' dining table book reservation dinner lunch ' + o.meal + ' food rating review',
+          links: [{ label: 'See the dining', href: 'dining.html' }, reserveLink(o.id, 'Request ' + o.name)], related: ['dining', 'hours']
+        })
+      })
+    }
+
+    // Experiences
+    var exps = data.experiences || []
+    if (exps.length) {
+      add({
+        id: 'experiences', kind: 'overview', title: 'Guest experiences', question: 'What is there to do?',
+        lines: [list(exps.map(function (e) { return e.name + ' (' + String(e.duration).toLowerCase() + ', ' + money(e.price) + ')' })) + '. ' + NOTE_CURRENCY],
+        keys: 'experiences activities tours excursions things to do trip boat catamaran falls cooking class guided',
+        links: [{ label: 'See the experiences', href: 'experiences.html' }], related: exps.map(function (e) { return e.id })
+      })
+      exps.forEach(function (e) {
+        add({
+          desc: e.description,
+          id: e.id, kind: 'experience', title: e.name, question: 'Tell me about ' + e.name + '.',
+          lines: [e.description, startsLine(e) || String(e.duration) + '.', money(e.price) + unitWords(e) + '. ' + NOTE_CURRENCY],
+          keys: e.name + ' experience activity tour duration',
+          links: [{ label: 'See the experiences', href: 'experiences.html' }, reserveLink(e.id, 'Request ' + e.name)], related: ['experiences']
+        })
+      })
+    }
+
+    // Reserving, currency, the house
+    add({
+      id: 'reserve', kind: 'reserve', title: 'How to reserve', question: 'How do I reserve?',
+      lines: ['Every booking is one thing: a reservation request on the reserve page. Choose what you want, then give a name, an email and a phone number.',
+        'Wren cannot take a reservation or see availability.'],
+      keys: 'reserve book booking reservation availability available how to make room stay',
+      links: [{ label: 'Request a reservation', href: 'reserve.html' }], related: ['cancellation-policy', 'contact']
+    })
+    add({
+      id: 'currency', kind: 'currency', title: 'Currency', question: 'What currency are the prices in?',
+      lines: [NOTE_CURRENCY + ' The prices on the site are the listed prices, for example ' + money(stays.length ? stays[0].price : 420) + '.'],
+      keys: 'currency dollars jmd usd prices money us dollars',
+      links: [{ label: 'See the suites and villas', href: 'stay.html' }], related: ['stay']
+    })
+    if (data.haven && data.haven.body) {
+      add({
+        id: 'haven', kind: 'about', title: 'About the Haven', question: 'Who runs Azure Haven?',
+        lines: [data.haven.body], keys: 'about family history who runs owner story',
+        links: [{ label: 'Read about the Haven', href: 'haven.html' }], related: ['stay']
+      })
+    }
+    add({
+      id: 'identity', kind: 'identity', title: 'About Wren', question: 'Are you a person?',
+      lines: ["I’m Wren. I search the answers on this site, so I’m not a person and I’m not an AI. I cannot take a reservation or see availability."],
+      keys: 'person human robot bot ai real who are you chatbot automated',
+      links: [{ label: 'Contact the front desk', href: 'contact.html' }], related: ['contact']
+    })
+    return entries
+  }
+
+  /* ---------------------------------------------------------------- the matcher */
+
+  function createEngine(data) {
+    var entries = buildEntries(data)
+    var byId = {}
+    var df = {}
+    var vocab = {}
+
+    entries.forEach(function (e) {
+      byId[e.id] = e
+      e.w = {}
+      function feed(text, weight) {
+        rawTokens(text).forEach(function (t) {
+          var c = canon(t)
+          if (!c) return
+          if (!e.w[c] || e.w[c] < weight) e.w[c] = weight
+        })
+      }
+      feed(e.title, 3)
+      feed(e.question, 3)
+      feed(e.keys, 2.5)
+      if (e.desc) feed(e.desc, 2)
+      feed(e.lines.join(' '), 1)
+      Object.keys(e.w).forEach(function (t) { df[t] = (df[t] || 0) + 1; vocab[t] = 1 })
+    })
+    var N = entries.length || 1
+    function idf(t) { return Math.log(1 + N / (df[t] || 1)) }
+    var IDF_UNKNOWN = Math.log(1 + N) * 0.6
+    var vocabList = Object.keys(vocab)
+    var synList = Object.keys(CANON)
+
+    function repair(word) {
+      // Returns {t, known}. word is one raw token.
+      var c = canon(word)
+      if (vocab[c]) return { t: c, known: true }
+      if (/^\d/.test(word) || word.length < 5) return { t: c, known: false }
+      var max = word.length >= 7 ? 2 : 1
+      var best = null
+      var bestD = max + 1
+      var bestDf = -1
+      function consider(candidate, mapped) {
+        if (candidate.charAt(0) !== word.charAt(0) && candidate.charAt(1) !== word.charAt(1)) return
+        var d = distance(word, candidate, max)
+        if (d > max) return
+        var dfv = df[mapped] || 0
+        if (d < bestD || (d === bestD && dfv > bestDf)) { best = mapped; bestD = d; bestDf = dfv }
+      }
+      var i
+      for (i = 0; i < vocabList.length; i++) consider(vocabList[i], vocabList[i])
+      for (i = 0; i < synList.length; i++) if (vocab[CANON[synList[i]]]) consider(synList[i], CANON[synList[i]])
+      return best ? { t: best, known: true, fixed: true } : { t: c, known: false }
+    }
+
+    function analyze(q) {
+      var seen = {}
+      var out = []
+      rawTokens(q).forEach(function (w) {
+        var r = repair(w)
+        if (seen[r.t]) return
+        seen[r.t] = 1
+        out.push(r)
+      })
+      return out
+    }
+
+    // Topics the site publishes nothing about. If the data ever gains one, it is in the vocabulary and this guard steps aside.
+    var UNPUBLISHED = { pet: 1, park: 1, parking: 1, wheelchair: 1, accessible: 1, accessibility: 1, gym: 1, visa: 1, passport: 1, insurance: 1, smoking: 1, smoke: 1, laundry: 1, tax: 1, taxes: 1, deposit: 1, payment: 1, pay: 1, card: 1, visa2: 1, disabled: 1, disability: 1, allergy: 1, allergies: 1, gluten: 1, halal: 1, kosher: 1, casino: 1, nightclub: 1, conditioning: 1, aircon: 1, ac: 1 }
+
+    // Topics with no published answer, and what to tell the guest about each.
+    var UNKNOWN_TOPICS = [
+      [/\b(smoke|smoking|smoker|smokers|vape|vaping|cigarettes?|cigars?)\b/, 'smoking is allowed'],
+      [/\b(pets?|dogs?|cats?|puppy|puppies|kittens?)\b/, 'pets are welcome'],
+    ]
+    var DAY_WORDS = { monday: 1, tuesday: 1, wednesday: 1, thursday: 1, friday: 1, saturday: 1, sunday: 1 }
+    var NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }
+    // "4 people", "4 guests", "4 of us" and "a room for 4" (but not "a stay for 3 nights").
+    var PARTY_PEOPLE = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(people|persons?|guests?|adults?|of us|pax|travell?ers)\b/
+    var PARTY_FOR = /\b(room|rooms|suite|suites|villa|villas|house|stay|stays|accommodation|sleep|sleeps)\b.*\bfor\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b(?!\s*(nights?|days?|minutes?|am|pm))/
+    // A question about price ("cheapest place for one person") is answered by the price search, not the stays list.
+    var PRICE_RE = /\b(cheap\w*|price\w*|cost\w*|how much|afford\w*|budget|expensive|rates?)\b/
+    var PACKAGE_RE = /\b(packages?|offers?|deals?|holidays?|festive|christmas|new\s*year|nye|solstice|twelve days|family escape|special|discount|save)\b/
+    function partySize(lower) {
+      var people = PARTY_PEOPLE.exec(lower)
+      var forAny = people ? null : PARTY_FOR.exec(lower)
+      var v = people ? people[1] : forAny ? forAny[2] : null
+      if (!v) return null
+      var n = /^\d+$/.test(v) ? parseInt(v, 10) : NUMBER_WORDS[v]
+      return n >= 1 ? n : null
+    }
+    /** The stays that sleep n or more, from the data. Packages are not added. */
+    function partyAnswer(n, q) {
+      var stays = (data && data.stays) || []
+      var fits = stays.filter(function (s) { return s.guests >= n }).sort(function (a, b) { return a.guests - b.guests })
+      var words = n === 1 ? 'guest' : 'guests'
+      if (!fits.length) {
+        var most = Math.max.apply(null, stays.map(function (s) { return s.guests }))
+        return {
+          id: 'party-' + n, kind: 'overview', title: 'Stays for ' + n + ' ' + words, question: 'Which stays sleep ' + n + '?',
+          lines: ['No single stay sleeps ' + n + '. The largest sleeps ' + most + '. For a larger group, ask the front desk.'],
+          keys: '', links: [{ label: 'Contact the front desk', href: 'contact.html' }], related: [],
+        }
+      }
+      return {
+        id: 'party-' + n, kind: 'overview', title: 'Stays for ' + n + ' ' + words, question: 'Which stays sleep ' + n + '?',
+        lines: [list(fits.map(function (s) { return s.name + ' sleeps ' + s.guests + ', ' + money(s.price) + ' ' + (s.priceUnit || 'per night') })) + '.', NOTE_CURRENCY],
+        keys: '', links: [{ label: 'See the suites and villas', href: 'stay.html' }, { label: 'Request a reservation', href: 'reserve.html' }],
+        related: fits.map(function (s) { return s.id }),
+      }
+    }
+
+    var SMALLTALK = /^(hi|hello|hey|hiya|good (morning|afternoon|evening)|yo|greetings|howdy|wah gwaan|wagwan|irie)\b[\s!.,?]*(wren)?[\s!.?]*$/i
+    var THANKS = /^(thanks?|thank you|thx|cheers|nice one|ta|appreciate it|great thanks|perfect|brilliant|cool)\b[^a-z]*(wren)?[\s!.]*$/i
+
+    function search(q) {
+      q = String(q == null ? '' : q).trim()
+      if (!q) return { type: 'empty' }
+      if (q.length > 500) return { type: 'toolong' }
+      if (SMALLTALK.test(q)) return { type: 'hello' }
+      if (THANKS.test(q)) return { type: 'thanks' }
+      var lower0 = q.toLowerCase()
+      // Topics the site says nothing about are checked on the raw words before any stemmed matching: "smoke" must not
+      // find "pimento-smoked snapper" (smoked is a different word, and the regex is whole-word).
+      for (var u = 0; u < UNKNOWN_TOPICS.length; u++) {
+        if (UNKNOWN_TOPICS[u][0].test(lower0)) return { type: 'none', tokens: [], topic: UNKNOWN_TOPICS[u][1] }
+      }
+      // "Room for 4 people" asks for the stays that fit. Packages come only when the guest asks about them.
+      var party = partySize(lower0)
+      if (party && !PACKAGE_RE.test(lower0) && !PRICE_RE.test(lower0)) return { type: 'answer', entry: partyAnswer(party, q), score: 99, cov: 1, alts: [], tokens: [] }
+      // Questions the site publishes no answer to, checked on the raw words so a near-spelling (weather -> whether) or an
+      // unrelated mention (reef-safe sunscreen) cannot produce a confident but wrong answer.
+      var lower = q.toLowerCase()
+      if (/\b(weather|climate|forecast|hurricanes?|temperatures?|humidity|safe|safety|unsafe|dangerous|crime|sharks?|vaccin\w*|covid|medical|doctor|visas?)\b/.test(lower) && !/\breef[\s-]?safe\b/.test(lower)) return { type: 'none', tokens: [] }
+      if (/\b(kids?|child(ren)?|toddlers?|teens?|teenagers?|ages?|infants?|babies|baby)\b/.test(lower) && /\b(spa|bath[\s-]?house|treatments?|massages?|rituals?)\b/.test(lower)) return { type: 'none', tokens: [] }
+      var toks = analyze(q)
+      if (!toks.length) return { type: 'none', tokens: [] }
+      if (toks.some(function (x) { return !x.known && UNPUBLISHED[x.t] })) return { type: 'none', tokens: toks }
+      // Day names and bare numbers ("Sunday", "9") do not count against coverage: the answers here do not name days.
+      var total = 0
+      toks.forEach(function (x) {
+        if (!x.known && (DAY_WORDS[x.t] || /^\d+$/.test(x.t))) return
+        total += x.known ? idf(x.t) : IDF_UNKNOWN
+      })
+      var asksHours = toks.some(function (x) { return x.t === 'open' }) && !toks.some(function (x) { return x.t === 'dayguest' || x.t === 'checkin' })
+      var scored = entries.map(function (e) {
+        var score = 0
+        var matched = 0
+        toks.forEach(function (x) {
+          if (x.known && e.w[x.t]) { score += idf(x.t) * e.w[x.t]; matched += idf(x.t) }
+        })
+        // "Is the spa open at 9 pm" asks for hours; a plain open/close/time question prefers the hours answer.
+        if (e.kind === 'hours' && asksHours) score *= 1.6
+        return { entry: e, score: score, cov: total ? matched / total : 0 }
+      }).filter(function (s) { return s.score > 0 })
+        .sort(function (a, b) { return (b.score + b.cov * 4) - (a.score + a.cov * 4) })
+      var top = scored[0]
+      var min = toks.length === 1 ? 0.5 : 0.4
+      if (!top || top.score < 3.2 || top.cov < min) return { type: 'none', tokens: toks }
+      var alts = scored.slice(1, 4).filter(function (s) { return s.score >= top.score * 0.55 && s.cov >= min }).map(function (s) { return s.entry })
+      return { type: 'answer', entry: top.entry, score: top.score, cov: top.cov, alts: alts, tokens: toks }
+    }
+
+    function related(entry, alts) {
+      var out = []
+      function push(e) { if (e && e !== entry && out.indexOf(e) < 0 && e.kind !== 'identity') out.push(e) }
+      ;(alts || []).forEach(push)
+      entry.related.forEach(function (id) { push(byId[id]) })
+      return out.slice(0, 3)
+    }
+
+    function noAnswer(topic) {
+      var c = (data && data.contact) || {}
+      var lines = [topic
+        ? 'The site does not say whether ' + topic + '. Ask the front desk, which is open 24 hours.'
+        : 'I could not find that on this site. The front desk can help, and it is open 24 hours.']
+      var links = []
+      if (c.phone) { lines.push('Phone ' + c.phone + '.'); if (c.phoneHref) links.push({ label: 'Call ' + c.phone, href: c.phoneHref }) }
+      if (c.email) { lines.push('Email ' + c.email + '.'); if (c.emailHref) links.push({ label: 'Email ' + c.email, href: c.emailHref }) }
+      links.push({ label: 'Use the contact form', href: 'contact.html' })
+      return { lines: lines, links: links }
+    }
+
+    var suggested = [
+      "What’s included in the holiday packages?",
+      'How do I get here from the airport?',
+      'Is the spa open to day guests?',
+      'What is the cancellation policy?',
+      'What time is check-in?',
+      'Is there Wi-Fi?'
+    ]
+
+    return { entries: entries, byId: byId, search: search, related: related, noAnswer: noAnswer, suggested: suggested, analyze: analyze }
+  }
+
+  /* ---------------------------------------------------------------- an optional remote answer (setRemote) */
+
+  // Source links an AI answer may show: this site's own pages only, with an optional #id. Anything else is dropped.
+  var SOURCE_HREF = /^(index|offers|spa|dining|experiences|haven|faq|contact|stay|policies|reserve|my-stays)\.html(#[\w-]+)?$/
+  var REMOTE_LIMIT_MS = 10000 // a remote that never settles still ends in Wren's own answer
+  var AI_NOTE = "Answered by AI from the Haven's published information. The front desk confirms details."
+
+  /** The sources that are safe to link: { label, href } for each item with a text title and a local page href. Pure. */
+  function safeSources(sources) {
+    var out = []
+    var seen = {}
+    if (!Array.isArray(sources)) return out
+    sources.forEach(function (s) {
+      if (!s || typeof s.title !== 'string' || typeof s.href !== 'string') return
+      var title = s.title.trim()
+      if (!title || !SOURCE_HREF.test(s.href) || seen[s.href] || out.length >= 5) return
+      seen[s.href] = 1
+      out.push({ label: title.slice(0, 120), href: s.href })
+    })
+    return out
+  }
+
+  /** Ask fn(q) and settle with { answer, links }, or reject on a throw, a rejection, an empty answer or after limitMs. */
+  function askRemote(fn, q, limitMs) {
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () { reject(new Error('remote took too long')) }, limitMs || REMOTE_LIMIT_MS)
+      function done(f, v) { clearTimeout(timer); f(v) }
+      var pending
+      try { pending = Promise.resolve(fn(q)) } catch (e) { done(reject, e); return }
+      pending.then(function (r) {
+        var answer = r && typeof r.answer === 'string' ? r.answer.trim() : ''
+        if (!answer) throw new Error('remote gave no answer')
+        done(resolve, { answer: answer, links: safeSources(r.sources) })
+      }).catch(function (e) { done(reject, e) })
+    })
+  }
+
+  var remote = null
+  var onRemoteChange = null
+  function setRemote(fn) {
+    remote = typeof fn === 'function' ? fn : null
+    if (onRemoteChange) onRemoteChange()
+  }
+
+  /* ---------------------------------------------------------------- the panel */
+
+  function readData() {
+    try {
+      if (AH.data) { var d = AH.data(); if (d) return d }
+    } catch (e) { /* fall through to the inline JSON */ }
+    var el = document.getElementById('ah-data')
+    if (el) { try { return JSON.parse(el.textContent) } catch (e2) { /* ignore */ } }
+    return null
+  }
+
+  function el(tag, attrs, text) {
+    var n = document.createElement(tag)
+    if (attrs) Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]) })
+    if (text != null) n.textContent = text
+    return n
+  }
+
+  function mount() {
+    var data = readData()
+    if (!data || document.getElementById('wren-panel')) return
+    var engine = createEngine(data)
+
+    var launcher = el('button', {
+      type: 'button', class: 'wren__launcher', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'wren-panel',
+      'aria-label': "Ask Wren, a search of this site’s answers", 'data-testid': 'wren-launcher'
+    })
+    // The name is a span so phones can hide it visually (the dot stays); aria-label keeps the full name.
+    launcher.appendChild(el('span', { class: 'wren__launcher-label' }, 'Ask Wren'))
+
+    var dlg = el('dialog', { class: 'wren', id: 'wren-panel', 'aria-labelledby': 'wren-title', 'aria-describedby': 'wren-sub', 'data-testid': 'wren-panel' })
+    var head = el('div', { class: 'wren__head' })
+    head.appendChild(el('h2', { class: 'wren__title', id: 'wren-title' }, 'Wren'))
+    var closeBtn = el('button', { type: 'button', class: 'wren__close', 'aria-label': 'Close Wren', 'data-testid': 'wren-close' }, 'Close')
+    head.appendChild(closeBtn)
+    var sub = el('p', { class: 'wren__sub', id: 'wren-sub' }, 'Searches the answers on this site. Not a person, not an AI.')
+    head.appendChild(sub)
+    dlg.appendChild(head)
+    // With a remote set, Wren no longer says it is not an AI.
+    onRemoteChange = function () {
+      sub.textContent = remote ? 'Answers from this site’s published information, with AI help. Not a person.' : 'Searches the answers on this site. Not a person, not an AI.'
+    }
+    if (remote) onRemoteChange()
+
+    var log = el('div', { class: 'wren__log', role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions', 'aria-label': 'Conversation with Wren', tabindex: '0', 'data-testid': 'wren-log' })
+    dlg.appendChild(log)
+
+    var suggestWrap = el('div', { class: 'wren__suggest' })
+    suggestWrap.appendChild(el('p', { class: 'wren__suggest-title', id: 'wren-suggest-title' }, 'Suggested questions'))
+    var suggestList = el('ul', { class: 'wren__chips', 'aria-labelledby': 'wren-suggest-title' })
+    suggestWrap.appendChild(suggestList)
+    dlg.appendChild(suggestWrap)
+
+    var form = el('form', { class: 'wren__form', novalidate: '', autocomplete: 'off' })
+    form.appendChild(el('label', { class: 'wren__label', for: 'wren-input' }, 'Your question'))
+    var input = el('input', { class: 'wren__input', id: 'wren-input', type: 'text', maxlength: '500', placeholder: 'Type a question', enterkeyhint: 'send', 'aria-describedby': 'wren-help', 'data-testid': 'wren-input' })
+    form.appendChild(input)
+    var send = el('button', { type: 'submit', class: 'wren__send', 'data-testid': 'wren-send' }, 'Ask')
+    form.appendChild(send)
+    form.appendChild(el('p', { class: 'wren__help', id: 'wren-help' }, 'Up to 500 characters.'))
+    dlg.appendChild(form)
+
+    var foot = el('p', { class: 'wren__note' })
+    foot.appendChild(document.createTextNode('Wren cannot take a reservation or see availability. '))
+    foot.appendChild(el('a', { class: 'wren__note-link', href: 'reserve.html' }, 'Request a reservation'))
+    foot.appendChild(document.createTextNode(' on the reserve page. The front desk is open 24 hours.'))
+    dlg.appendChild(foot)
+
+    // In the header's last slot, so the header's container query can collapse its label (30-chrome.css).
+    var host = document.querySelector('.site-header__inner') || document.body
+    host.appendChild(launcher)
+    document.body.appendChild(dlg)
+
+    var opener = launcher
+    var greeted = false
+
+    function chip(q, container, onAsk) {
+      var li = el('li', { class: 'wren__chip-item' })
+      var b = el('button', { type: 'button', class: 'wren__chip', 'data-testid': 'wren-chip' }, q)
+      b.addEventListener('click', function () { onAsk(q) })
+      li.appendChild(b)
+      container.appendChild(li)
+    }
+
+    engine.suggested.slice(0, 3).forEach(function (q) { chip(q, suggestList, ask) })
+
+    function addMessage(who, build) {
+      var m = el('article', { class: 'wren__msg wren__msg--' + (who === 'You' ? 'user' : 'wren') })
+      m.appendChild(el('p', { class: 'wren__who' }, who))
+      var body = el('div', { class: 'wren__body' })
+      build(body, m)
+      m.appendChild(body)
+      log.appendChild(m)
+      if (m.scrollIntoView) m.scrollIntoView({ block: 'nearest' })
+      return m
+    }
+
+    function paragraphs(body, lines) {
+      lines.forEach(function (l) { body.appendChild(el('p', { class: 'wren__p' }, l)) })
+    }
+
+    function linkList(body, links) {
+      if (!links.length) return
+      var ul = el('ul', { class: 'wren__links' })
+      links.forEach(function (l) {
+        var li = el('li', { class: 'wren__link-item' })
+        li.appendChild(el('a', { class: 'wren__link', href: l.href }, l.label))
+        ul.appendChild(li)
+      })
+      body.appendChild(ul)
+    }
+
+    function followUps(body, items) {
+      if (!items.length) return
+      body.appendChild(el('p', { class: 'wren__also' }, 'You could also ask'))
+      var ul = el('ul', { class: 'wren__chips' })
+      items.forEach(function (e) { chip(e.question, ul, ask) })
+      body.appendChild(ul)
+    }
+
+    function say(result) {
+      if (result.type === 'hello') {
+        addMessage('Wren', function (b) { paragraphs(b, ['Good day. Ask about rooms, the Bath House, dining, transfers or the holiday packages.']) })
+      } else if (result.type === 'thanks') {
+        addMessage('Wren', function (b) { paragraphs(b, ['You are welcome. Ask another question any time, or request a reservation on the reserve page.']) })
+      } else if (result.type === 'empty') {
+        addMessage('Wren', function (b) { paragraphs(b, ['Nothing asked yet. Try one of the questions above, or write your own.']) })
+      } else if (result.type === 'toolong') {
+        addMessage('Wren', function (b) { paragraphs(b, ['That is over 500 characters. Shorten it and ask again.']) })
+      } else if (result.type === 'answer') {
+        var e = result.entry
+        addMessage('Wren', function (b, m) {
+          m.setAttribute('data-answer', e.id)
+          b.appendChild(el('h3', { class: 'wren__answer-title' }, e.title))
+          paragraphs(b, e.lines)
+          b.appendChild(el('p', { class: 'wren__source' }, 'From this site: "' + e.question + '"'))
+          linkList(b, e.links)
+          followUps(b, engine.related(e, result.alts))
+        })
+      } else {
+        var na = engine.noAnswer(result.topic)
+        addMessage('Wren', function (b, m) {
+          m.setAttribute('data-answer', 'none')
+          paragraphs(b, na.lines)
+          linkList(b, na.links)
+        })
+      }
+    }
+
+    function ask(q) {
+      q = String(q || '').trim()
+      if (!q) { say({ type: 'empty' }); return }
+      if (!dlg.open) openPanel()
+      addMessage('You', function (b) { paragraphs(b, [q]) })
+      var local = engine.search(q)
+      if (remote && (local.type === 'answer' || local.type === 'none')) askAi(q, local)
+      else say(local)
+      suggestWrap.hidden = true
+      input.value = ''
+      input.focus()
+    }
+
+    // The remote answers first; Wren's own answer (local) is shown when it fails. The log is aria-live polite, so
+    // "Thinking…" and then the answer are announced as they are added. Remote text goes in with textContent only.
+    function askAi(q, local) {
+      var thinking = addMessage('Wren', function (b, m) {
+        m.setAttribute('data-wren-thinking', '')
+        m.setAttribute('data-testid', 'wren-thinking')
+        b.appendChild(el('p', { class: 'wren__p wren__source' }, 'Thinking…'))
+      })
+      function settle() { if (thinking.parentNode) thinking.parentNode.removeChild(thinking) }
+      askRemote(remote, q).then(function (r) {
+        settle()
+        addMessage('Wren', function (b, m) {
+          m.setAttribute('data-answer', 'ai')
+          paragraphs(b, r.answer.split(/\n\s*\n/).map(function (l) { return l.trim() }).filter(Boolean))
+          linkList(b, r.links)
+          b.appendChild(el('p', { class: 'wren__source' }, AI_NOTE))
+        })
+      }, function () {
+        settle()
+        say(local)
+      })
+    }
+
+    // Keep the Reserve action uncovered: measure fixed or sticky links to the reserve page and leave room for them.
+    function fixedAncestor(n) {
+      for (; n && n.nodeType === 1 && n !== document.documentElement; n = n.parentElement) {
+        var p = window.getComputedStyle(n).position
+        if (p === 'fixed' || p === 'sticky') return n
+      }
+      return null
+    }
+    function clearReserve() {
+      var top = 0
+      var bottom = 0
+      var vh = window.innerHeight
+      var links = document.querySelectorAll('a[href^="reserve.html"], [data-reserve]')
+      for (var i = 0; i < links.length; i++) {
+        if (dlg.contains(links[i])) continue
+        var host = fixedAncestor(links[i])
+        if (!host) continue
+        var r = host.getBoundingClientRect()
+        if (!r.width || !r.height) continue
+        if (r.top + r.height / 2 > vh / 2) bottom = Math.max(bottom, vh - r.top)
+        else top = Math.max(top, r.bottom)
+      }
+      var root = document.documentElement.style
+      root.setProperty('--wren-clear-top', Math.ceil(top) + 'px')
+      root.setProperty('--wren-clear-bottom', Math.ceil(bottom) + 'px')
+    }
+
+    function openPanel(from) {
+      if (dlg.open) return
+      // The phone menu is a full-screen panel over the page: Wren opens only once the menu has closed.
+      if (AH.menu && AH.menu.isOpen && AH.menu.isOpen()) AH.menu.close(false)
+      opener = from || document.activeElement || launcher
+      clearReserve()
+      dlg.show()
+      launcher.setAttribute('aria-expanded', 'true')
+      dlg.setAttribute('data-state', 'open')
+      if (!greeted) {
+        greeted = true
+        addMessage('Wren', function (b) {
+          paragraphs(b, [remote
+            ? "Good day. I’m Wren. I answer from the information published on this site, with AI help, so I’m not a person. Ask about rooms, the Bath House, dining, transfers or the holiday packages."
+            : "Good day. I’m Wren. I search the answers on this site, so I’m not a person and I’m not an AI. Ask about rooms, the Bath House, dining, transfers or the holiday packages."])
+        })
+      }
+      input.focus()
+    }
+
+    // restoreFocus: false when another control is taking focus (the menu opening); the close event fires later, so the flag is read there.
+    var restoreNext = true
+    function closePanel(opts) {
+      if (!dlg.open) return
+      restoreNext = !(opts && opts.restoreFocus === false)
+      dlg.close()
+    }
+
+    dlg.addEventListener('close', function () {
+      launcher.setAttribute('aria-expanded', 'false')
+      dlg.setAttribute('data-state', 'closed')
+      var restore = restoreNext
+      restoreNext = true
+      var back = opener && document.contains(opener) ? opener : launcher
+      if (restore && back && back.focus) back.focus()
+    })
+    // Wren is not modal, so focus may have moved elsewhere on the page: Escape still closes it, unless another control (the menu) already used the key.
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && dlg.open && !ev.defaultPrevented) { ev.preventDefault(); closePanel() }
+    })
+    closeBtn.addEventListener('click', closePanel)
+    launcher.addEventListener('click', function () { if (dlg.open) closePanel(); else openPanel(launcher) })
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault()
+      var q = input.value
+      if (!q.trim()) { say({ type: 'empty' }); input.focus(); return }
+      ask(q)
+    })
+    window.addEventListener('resize', function () { if (dlg.open) clearReserve() })
+
+    // Any "Ask Wren" control on a page: <button data-wren-open data-wren-q="optional question">
+    document.addEventListener('click', function (ev) {
+      var t = ev.target && ev.target.closest ? ev.target.closest('[data-wren-open]') : null
+      if (!t) return
+      ev.preventDefault()
+      openPanel(t)
+      var q = t.getAttribute('data-wren-q')
+      if (q) ask(q)
+    })
+
+    AH.concierge.open = function () { openPanel(document.activeElement) }
+    AH.concierge.close = closePanel
+    AH.concierge.isOpen = function () { return dlg.open }
+    AH.concierge.ask = ask
+  }
+
+  /* ---------------------------------------------------------------- exports */
+
+  var api = {
+    createEngine: createEngine, buildEntries: buildEntries, mount: mount,
+    setRemote: setRemote, safeSources: safeSources, askRemote: askRemote, SOURCE_HREF: SOURCE_HREF, AI_NOTE: AI_NOTE
+  }
+  AH.concierge = api
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = AH
+
+  if (HAS_DOM) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount)
+    else mount()
+  }
+})()

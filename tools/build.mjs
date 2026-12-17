@@ -10,7 +10,7 @@
 // Targets. "public" (the default) writes site/, the committed public site: nothing in it links to the Hub.
 // "connected" writes dist-connected/ (never committed): the same pages with the Hub's request links and copy
 // (page bodies receive { target } as their second argument). Its assets are copied from site/assets/{img,fonts,js},
-// then src/connected/assets/ (connected-only: js/wren-ai.js) over them. Its pages also carry
+// then src/connected/assets/ (connected-only: js/wren-ai.js, and js/concierge.js with the setRemote hook) over them. Its pages also carry
 // <meta name="wren-endpoint"> and load wren-ai.js after concierge.js, and it writes assets/data/wren-knowledge.json
 // (the public facts from content/site-data.mjs; see src/lib/wren-knowledge.mjs). The public build has none of these.
 // Every URL in both builds is relative, so either folder works under a sub-path such as /azure-haven/; the one
@@ -51,7 +51,7 @@ const STYLES_DIR = path.resolve(ROOT, args.styles || 'src/styles')
 const ICONS_FILE = path.join(SITE_DIR, 'assets/img/icons.svg')
 const STRICT = !!args.strict
 const HUB_PREFIX = '/help/' // the Haven's helpdesk, served at the host root beside this site; connected build only
-// Assets only the connected build carries (wren-ai.js). Copied over <out>/assets; never part of site/.
+// Assets only the connected build carries (wren-ai.js, the hooked concierge.js). Copied over <out>/assets; never part of site/.
 const CONNECTED_ASSETS_DIR = path.resolve(ROOT, args['connected-assets'] || 'src/connected/assets')
 
 /** Pages the contract lists. Missing ones are reported, not fatal (unless --strict). */
@@ -314,7 +314,7 @@ if (CONNECTED) {
     const from = path.join(SITE_DIR, 'assets', sub)
     if (fs.existsSync(from)) fs.cpSync(from, path.join(OUT_DIR, 'assets', sub), { recursive: true })
   }
-  // Connected-only assets (wren-ai.js) come from their own folder, never from site/, so GitHub Pages never serves them.
+  // Connected-only assets (wren-ai.js, the hooked concierge.js) come from their own folder, never from site/, so GitHub Pages never serves them.
   if (fs.existsSync(CONNECTED_ASSETS_DIR)) fs.cpSync(CONNECTED_ASSETS_DIR, path.join(OUT_DIR, 'assets'), { recursive: true })
   else warn(rel(CONNECTED_ASSETS_DIR), 'missing; the connected build has no wren-ai.js')
   // Wren's knowledge: the public facts from site-data, for the Hub's Wren service.
