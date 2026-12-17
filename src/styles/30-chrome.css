@@ -225,6 +225,11 @@
     html[data-js] .site-nav__item--reserve { display: block; margin-block-start: var(--s6); border-block-end: 0; }
     html[data-js] .site-nav__item--reserve .button { inline-size: 100%; }
   }
+  /* Menu-only links (My stays, src/layout.mjs MENU_ONLY): in the open menu panel, never in the wide header row,
+     which has no room for them; there they are in the footer. Keyed to the open panel, not a width, so it follows
+     whatever decides that the menu is collapsed. */
+  .site-nav__item--menu-only { display: none; }
+  .site-nav__list[data-state="open"] > .site-nav__item--menu-only { display: block; }
 
   /* ================================================================ phone Reserve bar */
   .reserve-bar { display: none; }
@@ -326,6 +331,7 @@
   .site-footer a[aria-current="page"] { text-decoration-color: var(--accent); }
   .site-footer__address p { max-inline-size: none; }
   .site-footer__address p + p { margin-block-start: var(--s1); }
+  .site-footer__find .site-footer__list + .site-footer__address { margin-block-start: var(--s2); }
   .site-footer__address a { display: inline-block; padding-block: 0.15rem; }
   /* a long address breaks at 200% text instead of pushing the page sideways */
   .site-footer__address a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }

@@ -126,6 +126,9 @@ the hours in section 8; they come from the facts.
 
 Header on phones (JS on): brand, Menu, Ask Wren; Reserve lives in the bar. Under 26rem the Menu button
 shows only its icon (its name stays). JS off: brand and Reserve, nav wraps below as plain links.
+The menu panel adds My stays after Contact (`MENU_ONLY` in src/layout.mjs). It is not in the wide header row, which
+has no room for a ninth link at 1110-1440px; there it is in the footer. Footer groups: Stay (offers, rooms, The Haven,
+FAQ), Spa, dining and experiences, Find us (contact link, address, hours); My stays also in the utility row.
 
 ## 7. Motion
 
