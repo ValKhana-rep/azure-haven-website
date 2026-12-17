@@ -58,6 +58,14 @@
     --ink: var(--sea-blue); --ink-2: var(--sea-blue-2); --line: var(--contour);
     --night-2: var(--night-ink-2); --night-mag: var(--night-magenta); --max: var(--page-max);
 
+    /* ---- map art (site/assets/img/jamaica-west.svg, jamaica-map.svg): palette only. An SVG shown as <img>
+       cannot see these, so each file also carries these same colours as its fallback. ---- */
+    --map-sea: var(--shoal);       /* water */
+    --map-land: var(--land);       /* land buff, chart art only */
+    --map-line: var(--sea-blue);   /* coastline and road */
+    --map-accent: var(--magenta);  /* the Haven's mark, the only magenta on a map */
+    --map-text: var(--sea-blue);   /* place names and the travel time */
+
     /* ---- tier 2: roles (re-mapped by the night tone below) ---- */
     --bg: var(--paper);
     --fg: var(--sea-blue);
