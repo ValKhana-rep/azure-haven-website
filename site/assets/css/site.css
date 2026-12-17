@@ -2859,8 +2859,6 @@
   /* magenta is the one action, focus and the hour dot: at rest these underline in ink; hover keeps the accent */
   .page--index .hero__link { text-decoration-color: var(--ink); }
   .page--index .hero__link:hover { text-decoration-color: var(--accent); }
-  /* the "now" label sits at the top of the plate so it never runs into the hour light near the curve's low ends */
-  .page--index .daychart__now-label { bottom: auto; top: var(--s2); }
   .page--index .hero__facts {
     list-style: none; padding: 0;
     padding-block-start: var(--s4);
@@ -2886,22 +2884,49 @@
   .page--index .day__intro { font: 300 var(--step-1) / 1.5 var(--serif); color: var(--fg-2); max-inline-size: 24em; margin: 0; }
   /* the chart art keeps two labels under the 14px floor; the floor wins on this page */
   .page--index :is(.daychart__key, .daychart__now-label) { font-size: var(--step--2); }
-  /* "Now in Negril" sits beside the now line with a gap, never on it (at the chart's end, to the line's left).
-     It wraps inside a measure and is clamped to the plate, so it stays in the chart at every hour and text size. */
+  /* "Now in Negril" gets a strip of its own above the chart art. The plate becomes a grid: columns 1 and 3 are the
+     day-field gutters, column 2 is the art's width; row 1 is the label strip (sized by the label, at every text size),
+     row 2 is the art at its old height. The art, marks, sky and sea are placed on row 2, so every dot and tab keeps its
+     place and nothing can sit under the label. The strip is sky-coloured, so the label's knockout chip is invisible. */
+  .page--index .daychart__plate {
+    --art-h: clamp(260px, 26vw, 400px);
+    height: auto;
+    display: grid;
+    grid-template-columns: var(--day-field) minmax(0, 1fr) var(--day-field);
+    grid-template-rows: auto var(--art-h);
+    background: var(--day-sky-hi);
+  }
+  .page--index .daychart__plate[hidden] { display: none; }
+  .page--index :is(.daychart__sky, .daychart__sea) { grid-column: 1 / -1; grid-row: 2; }
+  .page--index :is(.daychart__art, .daychart__marks) { grid-column: 2; grid-row: 2; left: 0; right: 0; }
+  .page--index .daychart__art { width: 100%; }
+  /* the wrapper sits in the strip only (a spanning item would not size the strip); its now line is drawn down
+     through the art row by the line's own height */
+  .page--index .daychart__now {
+    position: relative; top: auto; bottom: auto; left: auto; right: auto;
+    grid-column: 2; grid-row: 1;
+  }
+  .page--index .daychart__now::before { bottom: auto; height: calc(100% + var(--art-h) - 30px); }
+  /* "Now in Negril" sits in the strip, aligned to the now line (at the chart's end, to the line's left). It wraps
+     inside a measure and is clamped to the chart's width, so it never runs past the plate at any hour or text size. */
   .page--index .daychart__now-label {
     --label-w: min(9.5rem, 100% - var(--s2));
+    position: relative; top: auto; bottom: auto; left: auto;
+    display: block;
     inline-size: var(--label-w);
     box-sizing: border-box;
+    margin-block-start: var(--s1);
+    margin-inline-start: clamp(0px, calc(var(--x) + var(--s2)), calc(100% - var(--label-w)));
     padding: 0.125rem 0.375rem;
     border-radius: 2px;
-    /* a sky-coloured knockout: where the label crosses the curve or the now line at large text, they pass behind it */
+    /* the knockout matches the strip, so it reads as plain text; the dashed now line starts under it */
     background: var(--day-sky-hi);
     white-space: normal;
     transform: none;
-    left: clamp(0px, calc(var(--x) + var(--s2)), calc(100% - var(--label-w)));
   }
   .page--index .daychart__now[data-edge="end"] .daychart__now-label {
-    left: clamp(0px, calc(var(--x) - var(--s2) - var(--label-w)), calc(100% - var(--label-w)));
+    transform: none;
+    margin-inline-start: clamp(0px, calc(var(--x) - var(--s2) - var(--label-w)), calc(100% - var(--label-w)));
   }
   /* the key carries the chart's side padding; the base measure on <p> would crush it at wide screens */
   .page--index .daychart__key { max-inline-size: none; }
