@@ -35,9 +35,10 @@
   }
   .site-header__mark { inline-size: 1.125rem; block-size: 1.5rem; flex: none; }
   /* Large text on a phone (150-200%): the room left beside Menu and Ask Wren is too small for the name, which
-     ran under both. The mark stays; the link keeps the name as its aria-label (src/layout.mjs). A rem threshold in a
-     container query follows the text size, so at 100% text this never applies (12rem = 192px; the narrowest
-     phone leaves about 208px). */
+     ran under both. The mark stays; the link keeps the name as its aria-label (src/layout.mjs). The threshold is
+     in rem, so it follows the text size: a 360px phone leaves 20rem at 100% text and about 12.5rem at 150%
+     (its 40px-per-side gutter is fixed in px at 100%), so 17rem hides the name before the row runs out of room.
+     The name also ellipsizes (see the 40rem block) as a fallback, so the row cannot overlap at any width. */
   .site-header__inner { container: site-header / inline-size; }
   /* Ask Wren keeps its label while the header row has room for it. 19rem (304px at 100% text) is the row width
      below which brand, Menu and the label would collide; at 200% text the row is far narrower, so the label
@@ -48,7 +49,7 @@
       position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
     }
   }
-  @container site-header (width < 12rem) {
+  @container site-header (width < 17rem) {
     .site-header__brand { flex: none; }
     .site-header__name { display: none; }
   }
@@ -118,10 +119,15 @@
     /* the panel is hidden unless it is explicitly open. If chrome.js never confirms the menu, the layout.mjs fallback
        removes data-js and the plain nav comes back; until then a hidden panel never covers the page. */
     html[data-js] .site-nav__list { display: none; }
+    /* Hangs from the header's bottom edge whatever its height (text size, wrapping): the header is positioned (sticky)
+       and its inner row is a layout container, so inset-block-start: 100% is the header's bottom. The panel fills the
+       rest of the viewport, so the Menu button, inside the header, is never under it. */
     html[data-js] .site-nav__list[data-state="open"] {
       display: flex;
-      position: fixed;
-      inset: var(--header-h) 0 0;
+      position: absolute;
+      inset-block-start: 100%;
+      inset-inline: 0;
+      block-size: calc(100dvh - 100%);
       z-index: var(--z-menu);
       flex-direction: column;
       flex-wrap: nowrap;
@@ -162,7 +168,8 @@
     html:not([data-js]) .site-nav { order: 3; flex-basis: 100%; }
   }
   @media (width < 40rem) {
-    .site-header__name { font-size: 1.3125rem; }
+    /* a name that still does not fit (between the container thresholds) ellipsizes instead of running under Menu */
+    .site-header__name { font-size: 1.3125rem; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
     .site-header__inner { gap: var(--s2); }
     .site-header__brand { min-inline-size: 0; }
     .site-header__reserve { padding-inline: 1rem; }

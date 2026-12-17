@@ -48,7 +48,7 @@ function header(page, data) {
             ${NAV.map(
               (n) => html`<li class="site-nav__item"><a class="site-nav__link" href="${href(n.slug)}"${current(n.slug, page.slug)}>${n.label}</a></li>`,
             )}
-            <li class="site-nav__item site-nav__item--reserve"><a class="button button--primary" href="reserve.html">Request a reservation</a></li>
+            <li class="site-nav__item site-nav__item--reserve"><a class="button button--primary" href="reserve.html"${current('reserve', page.slug)}>Request a reservation</a></li>
           </ul>
         </nav>
         <a class="site-header__reserve button button--primary" href="reserve.html" data-reserve-link${current('reserve', page.slug)}><span class="site-header__reserve-long">Request a reservation</span><span class="site-header__reserve-short">Reserve</span></a>
