@@ -91,7 +91,7 @@ export default {
 
   <div class="reserve__flow" data-reserve-flow hidden>
     <p class="reserve__honesty-line"><span>Times and dates are Jamaica time.<span data-reserve-if-storage> ${hub ? 'Your request is saved only in this browser until you raise it in My tickets.' : 'Your request is saved only in this browser.'}</span></span></p>
-    <p class="reserve__storage-banner" data-reserve-storage-banner hidden>This browser is not letting the site save anything (private browsing or blocked site data). You can still fill in the form and email it, but the request will not be kept.</p>
+    <p class="reserve__storage-banner" data-reserve-storage-banner hidden>This browser is not letting the site save anything (private browsing or blocked site data). You can still fill in the form, but the request will not be kept: copy the details at the end and ${hub ? html`paste them into a request in <a href="${HUB_LINK}">My tickets</a>` : html`phone the front desk on <a href="${c.phoneHref}">${c.phone}</a>`}.</p>
     <p class="visually-hidden" role="status" data-reserve-announce></p>
 
     <ol class="reserve-progress" aria-label="Progress" data-reserve-progress>
@@ -262,7 +262,7 @@ export default {
         ` : ''}<a class="button ${hub ? 'button--secondary' : 'button--primary'}" href="${c.emailHref}" data-reserve-mailto data-reserve-if-saved>Email this request to the front desk</a>
         <button class="button button--secondary" type="button" data-reserve-copy-details>Copy request details</button>
       </p>${hub ? html`
-      <p class="reserve-saved__hub" data-reserve-if-saved>Sign in with your Haven guest login, then include your reference and dates in the request. In the form, choose Booking as the type.</p>
+      <p class="reserve-saved__hub" data-reserve-if-saved>First use <strong>Copy request details</strong>. Then sign in with your Haven guest login and paste the details, with your reference, into the request; the link does not carry them. In the form, choose Booking as the type.</p>
       <p class="reserve-saved__hub" data-reserve-if-unsaved hidden>Copy the request details first. Then open <a href="${HUB_LINK}">My tickets</a>, sign in with your Haven guest login and paste them into the request; there is no reference to include. In the form, choose Booking as the type.</p>` : ''}
       <p class="reserve-saved__copy-fallback" data-reserve-copy-fallback hidden>
         <label for="reserve-copy-text">Select the text and press Ctrl+C or Cmd+C to copy it.</label>
