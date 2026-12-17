@@ -173,6 +173,9 @@
     /* Anchors and focus land below the header's real bottom edge (--header-bottom, from chrome.js), not the static
        --header-h token: at 200% text the header wraps and is taller than the token (WCAG 2.4.11). */
     scroll-padding-block-start: calc(var(--header-bottom, var(--header-h)) + var(--s4));
+    /* Focus and anchors also stay clear of the phone Reserve bar (WCAG 2.4.11). chrome.js sets --reserve-bar-h to the
+       bar's height while it is shown and to 0px when a form hides it; it is unset (0) on desktop and without JS. */
+    scroll-padding-block-end: calc(var(--reserve-bar-h, 0px) + var(--s4));
     background: var(--paper);
     color-scheme: light;
     hanging-punctuation: first last;
@@ -1340,7 +1343,9 @@
   }
   @media (width < 40rem) {
     /* a name that still does not fit (between the container thresholds) ellipsizes instead of running under Menu */
-    .site-header__name { font-size: 1.3125rem; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+    /* The clip box is taller than the glyphs' em box (line-height 1 leaves the ascent and descent 5-6px outside the line),
+       so the padding keeps that area inside the box; the negative margin cancels it, so the header does not move. */
+    .site-header__name { font-size: 1.3125rem; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; padding-block: 0.3em; margin-block: -0.3em; }
     .site-header__inner { gap: var(--s2); }
     .site-header__brand { min-inline-size: 0; }
     .site-header__reserve { padding-inline: 1rem; }
@@ -2541,6 +2546,18 @@
     }
     & .experience__shape--half > .experience__stage { padding-block-start: var(--s4); }
     & .experience__shape--half > .experience__stage + .experience__stage { padding-inline-start: var(--s4); border-inline-start: var(--hair) solid var(--rule); }
+    /* narrow body (phones, enlarged text): the two parts stack, divided by a rule, so the second part never runs across
+       the vertical hairline. An em container query, the same as the sail. */
+    & .experience--blue-hole-and-falls > .experience__body { container-type: inline-size; }
+    @container (width < 26em) {
+      & .experience__shape--half { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      & .experience__shape--half > .experience__stage + .experience__stage {
+        padding-inline-start: 0;
+        border-inline-start: 0;
+        padding-block-start: var(--s4);
+        border-block-start: var(--hair) solid var(--rule);
+      }
+    }
     @media (width >= 56rem) {
       & .experience--blue-hole-and-falls { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(2.5rem, 6vw, 6rem); align-items: center; }
       & .experience--blue-hole-and-falls > .experience__media { grid-column: 2; grid-row: 1; }
@@ -2897,7 +2914,16 @@
     background: var(--day-sky-hi);
   }
   .page--index .daychart__plate[hidden] { display: none; }
-  .page--index :is(.daychart__sky, .daychart__sea) { grid-column: 1 / -1; grid-row: 2; }
+  /* The horizon is at 62.5% of the art (viewBox y 250 of 400). Sky and sea take the same var(--art-h) product, so they meet
+     on the horizon at every size; percentages here resolved against different boxes and left a 16px strip of sky. */
+  .page--index .daychart__sky { grid-column: 1 / -1; grid-row: 2; inset: 0 0 auto 0; block-size: calc(var(--art-h) * 0.625); }
+  /* margin: the shared "div after div" rhythm (10-base.css) would add --s4 above the sea and push it 16px under the horizon */
+  .page--index .daychart__sea { grid-column: 1 / -1; grid-row: 2; margin-block-start: 0; inset: calc(var(--art-h) * 0.625) 0 0 0; }
+  /* the chart light (the magenta flare) is 0px wide without this: the global svg max-width:100% resolves against its 0px box */
+  .page--index .daychart__light svg { max-inline-size: none; }
+  /* enhanced: an hour with no title keeps its time first and its line below. The no-JS row-1 placement of the line would
+     put it above the time, because an explicit row wins over the time's automatic row. */
+  .page--index .daychart[data-enhanced] .daychart__hour:not(:has(.daychart__title)) .daychart__line { grid-row: auto; }
   .page--index :is(.daychart__art, .daychart__marks) { grid-column: 2; grid-row: 2; left: 0; right: 0; }
   .page--index .daychart__art { width: 100%; }
   /* the wrapper sits in the strip only (a spanning item would not size the strip); its now line is drawn down
@@ -3050,6 +3076,9 @@
 
     /* the list arrives with the script: hold the footer below the first screen so nothing jumps */
     & .my-stays { min-block-size: calc(100dvh - var(--header-bottom, var(--header-h))); }
+    /* the section is the container: the records and the empty state switch on its own width in em, not on the viewport's
+       rem, so 200% text stacks at 1024 (the same method as reserve-flow in 50-reserve.css) */
+    & .my-stays { container: my-stays / inline-size; }
     & .my-stays a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
     & .my-stays__head { margin-block-end: var(--s7); }
     & noscript > .my-stays__routes { margin-block-start: var(--s5); }
@@ -3098,17 +3127,17 @@
     }
     & .stay-record__facts dt { padding-block-start: 0.2em; }
     & .stay-record__facts dd { margin: 0; font-size: var(--step-0); line-height: 1.45; overflow-wrap: anywhere; }
-    @media (width < 30rem) {
+    @container my-stays (width < 30em) {
       & .stay-record__facts > div { grid-template-columns: minmax(0, 1fr); }
     }
 
     /* actions: Print first, Withdraw kept apart */
     & .stay-record__actions { gap: var(--s3) var(--s7); translate: none; white-space: normal; }
-    @media (width < 40rem) {
+    @container my-stays (width < 40em) {
       & .stay-record__actions { flex-direction: column; align-items: stretch; gap: var(--s5); }
     }
 
-    @media (width >= 60rem) {
+    @container my-stays (width >= 50em) {
       & .stay-record {
         grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
         grid-template-rows: auto auto 1fr;
@@ -3154,7 +3183,7 @@
     & .my-stays__routes a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.22em; }
     & .my-stays__empty > p:last-child { margin-block-start: var(--s6); }
     & .my-stays__cta { display: inline-flex; translate: none; padding-inline: var(--s7); max-inline-size: 100%; white-space: normal; }
-    @media (width >= 60rem) {
+    @container my-stays (width >= 50em) {
       /* the sentence and the one action on the left, the five routes as the ledger on the right */
       & .my-stays__empty:not([hidden]) {
         display: grid;
@@ -3984,7 +4013,8 @@
   .treatment__unit { display: block; font-size: var(--step--2); color: var(--fg-2); }
   .treatment__minutes { grid-column: 1 / -1; margin: 0; color: var(--fg-2); }
   .treatment__minutes > .duration { font: 400 var(--step-0) / 1.2 var(--serif); color: var(--fg-2); }
-  .treatment__minutes .duration__line { stroke: var(--accent); }
+  /* a rule, not the action: magenta is reserved for the primary action, focus and the hour dot */
+  .treatment__minutes .duration__line { stroke: var(--rule-strong); }
   .treatment__minutes .duration__rule { width: calc(var(--min) * 2.4px); }
   .treatment__what { grid-column: 1 / -1; margin: 0; color: var(--fg-2); max-inline-size: 34em; }
   .treatment__reserve.treatment__reserve {
