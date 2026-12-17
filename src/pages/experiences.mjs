@@ -7,14 +7,10 @@ import { scene } from '../lib/scenes.mjs'
 // Hole & Falls a generated falls-pool scene (same file), and the cooking class the verandah photo. No photograph shows
 // a boat or a wave that the copy does not describe. The catamaran spot stays in the sail course as the boat at the start of the line.
 // Sunrise Catamaran: the dawn scene plus the catamaran drawing on an out-and-back course (no clock times are published).
-// Yard Cooking Class: its start times (data: startTimes) are shown as start times, never as one span of the day.
+// Yard Cooking Class: one class (market at eight, cook at eleven, eat at one); the lede carries its schedule.
 // Blue Hole & Falls: a half day in two parts.
 const VERB_NOTE = { market: 'To market with Chef Orville.' }
 
-/** "8:00 am" -> "8 am"; "11:00 am" -> "11 am". */
-const shortTime = (t) => String(t).replace(/:00\s*/, ' ')
-/** ["8 am", "11 am", "1 pm"] -> "8 am, 11 am or 1 pm". */
-const orList = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} or ${list.at(-1)}`)
 
 const ORDER = ['sunrise-catamaran', 'yard-cooking-class', 'blue-hole-and-falls']
 
@@ -45,7 +41,6 @@ const catamaran = (e) => html`<article class="experience experience--${e.id}" id
 </article>`
 
 const cookingClass = (e) => {
-  const starts = (e.startTimes || []).map(shortTime)
   return html`<article class="experience experience--${e.id}" id="${e.id}" aria-labelledby="${e.id}-h">
   <div class="experience__body">
     <div class="experience__intro">
@@ -55,7 +50,6 @@ const cookingClass = (e) => {
     <figure class="experience__photo">
       ${img('verandah', { alt: 'A verandah table with cut pineapple, guava and mango, two tall drinks with mint and lime, and a bowl of sea moss and ginger.', sizes: '(min-width: 82.5rem) 33rem, (min-width: 56rem) 38vw, 100vw', cls: 'experience__img' })}
     </figure>
-    ${starts.length ? html`<p class="experience__starts" data-testid="class-starts">Starts ${orList(starts)} · takes ${e.duration}</p>` : ''}
     <div class="experience__close">
       ${facts(e)}
       ${action(e)}

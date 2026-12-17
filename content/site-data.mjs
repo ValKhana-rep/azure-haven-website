@@ -370,7 +370,6 @@ const siteData = {
       priceUnit: null, // As above.
       // Start times, read from the description ("market at eight, cook at eleven, eat at one"). Each is a
       // start time, not a stage of one five-hour class: the class takes four hours (see duration).
-      startTimes: ["8:00 am", "11:00 am", "1:00 pm"],
       description: "Market at eight, cook at eleven, eat at one — with Chef Orville.",
       photo: "verandah",
     },

@@ -349,7 +349,7 @@ describe('quote', () => {
     const q = B.quote(data, { kind: 'experience', itemId: 'yard-cooking-class', date: '2026-12-20', guests: 2 })
     assert.ok(!q.notes.some((n) => /hours/i.test(n)), JSON.stringify(q.notes))
     assert.ok(!q.notes.some((n) => /preferred time/i.test(n)), 'experiences have no time field')
-    assert.deepEqual(B.getItem(data, 'yard-cooking-class').startTimes, ['8:00 am', '11:00 am', '1:00 pm'])
+    assert.equal(B.getItem(data, 'yard-cooking-class').startTimes, undefined, 'one class, not three sessions')
   })
   test('the data every page inlines carries no internal wording about prices', () => {
     assert.doesNotMatch(JSON.stringify(data), /Original|does not say|not stated in the original|internalPriceNote/)

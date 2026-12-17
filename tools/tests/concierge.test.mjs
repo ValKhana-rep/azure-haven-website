@@ -164,7 +164,7 @@ check('a party answer lists only stays that sleep the number, and never a packag
   const t = wren.search('Room for 4 people').entry.lines.join(' ')
   return /Mango Walk Villa/.test(t) && /Blue Mahoe House/.test(t) && !/Driftwood|Sea Grape|Festive|Twelve Days|Solstice|New Year/.test(t)
 })())
-check('the cooking class gives start times, not a five-hour span', /Starts 8 am, 11 am or 1 pm · takes 4 hours\./.test(wren.byId['yard-cooking-class'].lines.join(' ')))
+check('the cooking class is one class, never three start times', !/Starts 8 am/.test(wren.byId['yard-cooking-class'].lines.join(' ')))
 check('no smoking or pet question is answered by a menu item', ['Can I smoke?', 'Are dogs allowed?', 'Is smoking allowed?'].every((q) => wren.search(q).type === 'none'))
 check('Wren says the site does not say when it has no answer on smoking', /does not say whether smoking is allowed/.test(wren.noAnswer('smoking is allowed').lines.join(' ')))
 check('every answer has an attribution question and a link', wren.entries.every((e) => e.question && e.links.length))
