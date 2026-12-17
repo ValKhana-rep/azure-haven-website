@@ -98,23 +98,30 @@
     <main id="main" class="site-main" tabindex="-1">
 
 <section class="my-stays" id="my-stays" aria-labelledby="my-stays-title" data-state="loading">
-  <header class="my-stays__head">
+  <header class="my-stays__head" data-hides-reserve-bar>
     <h1 id="my-stays-title">My stays</h1>
-    <p class="my-stays__lede">Requests you make on this site are kept in this browser only. There is no account, and nothing has been sent to the hotel. To have the front desk act on a request, call +1 (876) 000-0000 or write to <a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a>.</p>
+    <p class="my-stays__lede">Requests you make on this site are kept in this browser only. There is no account, and nothing has been sent to the hotel. To have the front desk act on a request, call <a href="tel:+18760000000">+1 (876) 000-0000</a> or write to <a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a>.</p>
     <p class="my-stays__currency">Prices are in Jamaican dollars (JMD).</p>
   </header>
 
   <noscript>
-    <p class="my-stays__notice">This page needs JavaScript to read the requests saved in this browser. Without it, you can still <a href="reserve.html">make a request</a>, or call +1 (876) 000-0000.</p>
+    <p class="my-stays__notice">This page needs JavaScript to read the requests saved in this browser. Without it, you can still <a href="reserve.html">make a request</a>, or call <a href="tel:+18760000000">+1 (876) 000-0000</a>.</p>
+    <ul class="my-stays__routes">
+      <li><a href="offers.html">Holiday packages</a></li>
+      <li><a href="stay.html">Suites and villas</a></li>
+      <li><a href="spa.html">Spa treatments</a></li>
+      <li><a href="dining.html">Dining</a></li>
+      <li><a href="experiences.html">Experiences</a></li>
+    </ul>
   </noscript>
 
   <div class="my-stays__unavailable" data-role="unavailable" hidden>
     <h2 class="my-stays__subhead" id="my-stays-unavailable-title">This browser cannot save requests</h2>
     <p>Storage is switched off here, which happens in some private windows and with some privacy settings. Requests cannot be kept or listed on this page.</p>
-    <p>Call +1 (876) 000-0000 or write to <a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a>, or <a href="contact.html">find the front desk's details</a>.</p>
+    <p>Call <a href="tel:+18760000000">+1 (876) 000-0000</a> or write to <a href="mailto:stay@azurehaven.example">stay@azurehaven.example</a>, or <a href="contact.html">find the front desk's details</a>.</p>
   </div>
 
-  <div class="my-stays__empty" data-role="empty" hidden>
+  <div class="my-stays__empty" data-role="empty" data-hides-reserve-bar hidden>
     <h2 class="my-stays__subhead" id="my-stays-empty-title">No requests saved in this browser</h2>
     <p>When you request a stay, package, treatment, table or experience, it is listed here. Start with whichever is closest to what you have in mind.</p>
     <ul class="my-stays__routes">

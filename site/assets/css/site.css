@@ -3039,6 +3039,140 @@
   }
 }
 
+/* ---- src/styles/50-my-stays.css ---- */
+/* 50-my-stays.css: the requests saved in this browser (owner: my-stays page designer). Scoped to [data-page="my-stays"].
+   A ledger, not a dashboard. Each request is a ruled entry: on wide screens the name and reference stand in
+   the left margin like a ledger's account line, the facts run in a label/value column to the right, the
+   actions sit under the name with the destructive one kept apart. Past and withdrawn entries go quieter.
+   Print rules live in the shared chrome. Tokens only. */
+@layer pages {
+  [data-page="my-stays"] {
+
+    /* the list arrives with the script: hold the footer below the first screen so nothing jumps */
+    & .my-stays { min-block-size: calc(100dvh - var(--header-h)); }
+    & .my-stays a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
+    & .my-stays__head { margin-block-end: var(--s7); }
+    & noscript > .my-stays__routes { margin-block-start: var(--s5); }
+    & .my-stays__currency { color: var(--fg-2); }
+
+    /* ------------------------------------------------------------ groups */
+    & .my-stays__group + .my-stays__group { margin-block-start: var(--s9); }
+    & .my-stays__subhead {
+      display: flex;
+      align-items: baseline;
+      gap: var(--s4);
+      max-inline-size: none;
+      font: 300 var(--step-3) / 1.2 var(--serif);
+    }
+    /* the ledger list: one entry per row, never a grid of tiles */
+    & .my-stays__list {
+      display: block;
+      margin-block-start: var(--s5);
+      counter-reset: none;
+    }
+    & .my-stays__list > li {
+      display: block;
+      padding: 0;
+      border: 0;
+    }
+    & .stay-record {
+      inline-size: 100%;
+      padding-block: var(--s5) var(--s6);
+      border-block-start: 1.5px solid var(--rule-strong);
+    }
+    & .my-stays__list > li + li .stay-record { border-block-start-width: var(--hair); border-block-start-color: var(--rule); }
+    & .stay-record__title { margin: 0; font-size: var(--step-3); }
+    & .stay-record__kind { max-inline-size: 30em; margin: 0; font-size: var(--step-0); }
+
+    /* facts: label column and value column, one ruled pair per line */
+    & .stay-record__facts {
+      display: block;
+      max-inline-size: 44rem;
+      margin: 0;
+    }
+    & .stay-record__facts > div {
+      display: grid;
+      grid-template-columns: minmax(7rem, 2fr) minmax(0, 5fr);
+      gap: var(--s1) var(--s4);
+      padding-block: var(--s2) var(--s3);
+    }
+    & .stay-record__facts dt { padding-block-start: 0.2em; }
+    & .stay-record__facts dd { margin: 0; font-size: var(--step-0); line-height: 1.45; overflow-wrap: anywhere; }
+    @media (width < 30rem) {
+      & .stay-record__facts > div { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    /* actions: Print first, Withdraw kept apart */
+    & .stay-record__actions { gap: var(--s3) var(--s7); translate: none; white-space: normal; }
+    @media (width < 40rem) {
+      & .stay-record__actions { flex-direction: column; align-items: stretch; gap: var(--s5); }
+    }
+
+    @media (width >= 60rem) {
+      & .stay-record {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        grid-template-rows: auto auto 1fr;
+        column-gap: clamp(2.5rem, 5vw, 6rem);
+        row-gap: var(--s3);
+        align-items: start;
+      }
+      & .stay-record > :not(.stay-record__facts) { grid-column: 1; }
+      & .stay-record > .stay-record__facts { grid-column: 2; grid-row: 1 / span 3; }
+      & .stay-record__actions { align-self: start; margin-block-start: var(--s5); }
+      & .stay-record__facts > div:first-child { border-block-start: 0; padding-block-start: 0.35em; }
+    }
+
+    /* past and withdrawn: quieter, never struck out of the record */
+    & .stay-record:is([data-state="past"], [data-state="withdrawn"]) :is(.stay-record__title, .stay-record__facts dd) { color: var(--fg-2); }
+    & .stay-record[data-state="withdrawn"] .stay-record__kind { color: var(--fg); font-weight: 600; }
+
+    & .my-stays__footnote {
+      margin-block-start: var(--s8);
+      padding-block-start: var(--s4);
+      border-block-start: var(--hair) solid var(--rule);
+      font-size: var(--step--1);
+      color: var(--fg-2);
+    }
+
+    /* ------------------------------------------------------------ empty: five routes as a plain ledger */
+    & .my-stays__empty > * + * { margin-block-start: var(--s4); }
+    & .my-stays__routes {
+      list-style: none;
+      padding: 0;
+      max-inline-size: 30rem;
+      margin-block-start: var(--s5);
+    }
+    & .my-stays__routes > li { margin: 0; padding: 0; border-block-start: var(--hair) solid var(--rule); }
+    & .my-stays__routes > li:last-child { border-block-end: var(--hair) solid var(--rule); }
+    & .my-stays__routes a {
+      display: flex;
+      align-items: center;
+      min-block-size: 3rem;
+      font: 400 var(--step-1) / 1.3 var(--serif);
+      text-decoration: none;
+    }
+    & .my-stays__routes a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.22em; }
+    & .my-stays__empty > p:last-child { margin-block-start: var(--s6); }
+    & .my-stays__cta { display: inline-flex; translate: none; padding-inline: var(--s7); max-inline-size: 100%; white-space: normal; }
+    @media (width >= 60rem) {
+      /* the sentence and the one action on the left, the five routes as the ledger on the right */
+      & .my-stays__empty:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        column-gap: clamp(2.5rem, 5vw, 6rem);
+        align-items: start;
+      }
+      & .my-stays__empty > * { grid-column: 1; margin-block-start: 0; }
+      & .my-stays__empty > * + * { margin-block-start: var(--s4); }
+      & .my-stays__empty > .my-stays__routes { grid-column: 2; grid-row: 1 / span 3; margin-block-start: 0; max-inline-size: none; }
+      & .my-stays__empty > p:last-child { margin-block-start: var(--s6); }
+    }
+
+    & .my-stays__unavailable:not([hidden]) { margin-block-start: var(--s5); }
+    & .my-stays__status:not(:empty) { margin-block-start: var(--s5); }
+  }
+}
+
 /* ---- src/styles/50-offers.css ---- */
 /* Holiday offers (DESIGN.md section 8: golden afternoon band; photo-09 lead; compare table first, then
    packages as alternating media splits with the badge and nights beside the name). Scoped to the page. */
@@ -3290,6 +3424,425 @@
     [data-page="policies"] .policy--open > h2 + * { border-block-start: 0; padding-block-start: var(--s3); }
     .policy--open .policy__list { columns: 2; column-gap: var(--s7); }
     .policy--open .policy__list > li { break-inside: avoid; }
+  }
+}
+
+/* ---- src/styles/50-reserve.css ---- */
+/* 50-reserve.css: the reservation request flow (owner: reserve page designer). Scoped to [data-page="reserve"].
+   A task page on plain paper. One step on screen at a time; the estimate is a hotel folio framed like a
+   chart's title block (double neatline), beside the form and in view on wide screens, compact and placed
+   just above Continue on phones. The one bold move: the saved reference, set large inside that same frame.
+   No hex, no new sizes, no new breakpoints: tokens only. Step changes are instant (no motion). */
+@layer pages {
+  [data-page="reserve"] {
+
+    /* ------------------------------------------------------------ intro */
+    /* the form arrives with the script: hold the footer below the first screen so nothing jumps */
+    & .reserve { min-block-size: calc(100dvh - var(--header-h)); }
+    /* a long address may break at 200% text rather than push the page sideways */
+    & .reserve a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
+    /* Continue is a submit, and a submit marks every empty required field :user-invalid, including the
+       fields on the steps not shown yet. So step 2 opened with Name, Email and Phone already red. Only the
+       script's aria-invalid (set per step, always with a message) may colour a field as an error here. */
+    & :is(.field__input, .field > :is(input, select, textarea)):user-invalid:not([aria-invalid="true"], :hover, :focus-visible) {
+      border-color: var(--field-border);
+      box-shadow: none;
+    }
+    & .reserve__intro { margin-block-end: var(--s5); }
+    /* at 200% text on a phone "reservation" is wider than the screen: hyphenate it rather than cut a letter off */
+    & .reserve__title { hyphens: auto; }
+    & .reserve__currency { color: var(--fg-2); }
+
+    /* the chart's note on datum: small, permanent, a short rule in front */
+    & .reserve__honesty-line {
+      display: flex;
+      gap: var(--s3);
+      align-items: baseline;
+      max-inline-size: none;
+      font-size: var(--step--1);
+      color: var(--fg-2);
+    }
+    & .reserve__honesty-line::before {
+      content: "";
+      flex: none;
+      inline-size: 1.5rem;
+      block-size: var(--hair);
+      translate: 0 -0.3em;
+      background: var(--rule-strong);
+    }
+
+    /* ------------------------------------------------------------ layout */
+    & .reserve__flow:not([hidden]) {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    & .reserve__flow > .reserve__storage-banner:not([hidden]) { margin-block-start: var(--s4); }
+
+    /* phones and tablets: the form opens up so the estimate can sit between the fields and Continue */
+    @media (width < 64rem) {
+      & .reserve-form:not([hidden]) { display: contents; }
+      & .reserve-errors, & .reserve-notice { order: 1; }
+      & .reserve-step { order: 2; }
+      & .reserve-estimate { order: 3; }
+      & .reserve-nav { order: 4; }
+      & .reserve-saved { order: 5; }
+    }
+
+    /* wide: form column and a narrower estimate column that stays in view */
+    @media (width >= 64rem) {
+      & .reserve__flow:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(19rem, 4fr);
+        column-gap: clamp(3rem, 6vw, 7rem);
+        align-items: start;
+      }
+      & .reserve__flow > :not(.reserve-estimate) { grid-column: 1; }
+      & .reserve-estimate {
+        grid-column: 2;
+        grid-row: 1 / span 6;
+        position: sticky;
+        inset-block-start: calc(var(--header-h) + var(--s5));
+      }
+      /* nothing on the right (the chooser, the confirmation): the left column takes the page */
+      & .reserve__flow:has(> .reserve-estimate[hidden]) > * { grid-column: 1 / -1; }
+      & .reserve-form, & .reserve-direct { max-inline-size: 44rem; }
+      & .reserve__flow:has(> .reserve-estimate[hidden]) :is(.reserve-form, .reserve-nav) { max-inline-size: none; }
+    }
+
+    & .reserve-errors:not([hidden]), & .reserve-notice:not([hidden]) { margin-block-end: var(--s6); max-inline-size: 44rem; }
+    & .reserve-errors:not([hidden]) { border-inline-start-width: 4px; }
+
+    /* ------------------------------------------------------------ progress: three soundings on a route */
+    & .reserve-progress {
+      gap: 0;
+      margin-block: var(--s6) var(--s7);
+      max-inline-size: 34rem;
+    }
+    & .reserve-progress > li {
+      position: relative;
+      display: grid;
+      justify-items: start;
+      gap: var(--s2);
+      padding: 0;
+      border: 0;
+      font-size: var(--step--1);
+      color: var(--fg-2);
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+    & .reserve-progress > li::before {
+      content: counter(ah-step);
+      display: grid;
+      place-items: center;
+      inline-size: 2rem;
+      block-size: 2rem;
+      border: 1.5px solid var(--rule);
+      border-radius: 50%;
+      background: var(--bg);
+      font: 400 var(--step--1) / 1 var(--serif);
+      font-variant-numeric: lining-nums;
+      color: var(--fg-2);
+    }
+    /* the leg to the next point */
+    & .reserve-progress > li:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      inset-block-start: calc(1rem - 0.5px);
+      inset-inline: calc(2rem + var(--s2)) var(--s2);
+      block-size: var(--hair);
+      background: var(--rule);
+    }
+    & .reserve-progress > li[aria-current] { color: var(--fg); font-weight: 600; border: 0; }
+    & .reserve-progress > li[aria-current]::before { border-color: var(--fg); background: var(--fg); color: var(--bg); font-weight: 400; }
+    /* passed: a firm outline and a drawn leg */
+    & .reserve-progress > li:has(~ li[aria-current]) { color: var(--fg); }
+    & .reserve-progress > li:has(~ li[aria-current])::before { border-color: var(--fg); color: var(--fg); }
+    & .reserve-progress > li:has(~ li[aria-current])::after { background: var(--fg); block-size: 1.5px; }
+
+    /* ------------------------------------------------------------ steps */
+    & .reserve-step > * + * { margin-block-start: var(--s5); }
+    & .reserve-step__title { max-inline-size: 22ch; text-wrap: balance; }
+    & .reserve-step__title [data-reserve-item-name] { display: block; }
+    & .reserve-step--choose .reserve-step__title { max-inline-size: none; }
+
+    /* the listed price, then Change */
+    & .reserve-step__price {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--s2) var(--s5);
+      margin-block-start: var(--s3);
+      font: 400 var(--step-1) / 1.3 var(--serif);
+    }
+    & .reserve-step__change { font-family: var(--sans); font-size: var(--step--1); }
+
+    /* what the Haven says about this item: a quiet note hung from a rule */
+    & .reserve-step__facts:has(> :not([hidden])) {
+      max-inline-size: 38rem;
+      padding-inline-start: var(--s4);
+      border-inline-start: 2px solid var(--rule);
+      color: var(--fg-2);
+    }
+    & .reserve-step__facts > p { font-size: var(--step--1); }
+    & .reserve-step__facts > p + p { margin-block-start: var(--s2); }
+    & .reserve-step__checkout:not(:empty) { font-size: var(--step--1); color: var(--fg-2); }
+
+    /* fields: dates side by side where there is room */
+    & .reserve-step--request { container-type: inline-size; }
+    & .field { max-inline-size: 30rem; }
+    & .field--transfer, & .field--staying, & .field--ack, & .field--notes { max-inline-size: 38rem; }
+    & .field__readback { font-family: var(--serif); font-style: italic; font-size: var(--step-0); color: var(--fg); }
+    & .field__help { max-inline-size: 36em; }
+    & .field--staying .choice { max-inline-size: 30rem; }
+    & .field--staying .choice__label { font-size: var(--step-0); }
+
+    /* ------------------------------------------------------------ chooser */
+    & .reserve-kinds, & .reserve-items { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+    & .reserve-step--choose > .reserve-kinds { margin-block-start: var(--s6); }
+    & .reserve-step--choose > .reserve-items:not([hidden]) { margin-block-start: var(--s7); }
+    & .reserve-kinds__legend, & .reserve-items__legend { font: 400 var(--step-2) / 1.2 var(--serif); margin-block-end: var(--s4); }
+    & .reserve-step--choose .choice { max-inline-size: none; padding-block: var(--s4); }
+    & .reserve-items .choice__label { font-size: var(--step-1); }
+    & .reserve-items .choice__detail { margin-block-start: var(--s1); }
+    @media (width >= 64rem) {
+      /* one ruled strip of five kinds across the page, then the chosen kind's list in two columns:
+         an index, not a row of tiles */
+      /* five across at normal text size; at 200% text the strip folds to two or three rather than spill */
+      & .reserve-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); padding-inline-start: 1px; }
+      & .reserve-kinds > .field__error { grid-column: 1 / -1; margin-block-end: var(--s3); }
+      & .reserve-kinds .choice { margin: 0 0 -1px -1px; padding-block: var(--s4) var(--s5); align-items: start; }
+      & .reserve-kinds .choice__input { align-self: start; margin-block-start: 0.35rem; }
+      & .reserve-items:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-start: var(--s7); }
+      & .reserve-items .choice { margin: 0 0 -1px; align-content: start; }
+      & .reserve-items .choice:nth-of-type(even) { margin-inline-start: -1px; }
+      }
+
+    /* ------------------------------------------------------------ actions */
+    & .reserve-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s3);
+      margin-block-start: var(--s7);
+      padding-block-start: var(--s5);
+      border-block-start: var(--hair) solid var(--rule);
+      translate: none;
+      max-inline-size: 44rem;
+      white-space: normal;
+    }
+    & .reserve-nav > :is(.reserve-nav__next, .reserve-nav__submit) { margin-inline-start: auto; min-inline-size: 11rem; }
+    @media (width < 40rem) {
+      & .reserve-nav { margin-block-start: var(--s5); }
+      & .reserve-nav > button:not([hidden]) { flex: 1 1 auto; min-inline-size: 0; }
+      & .reserve-nav > .reserve-nav__back { flex: 0 1 auto; }
+    }
+
+    /* ------------------------------------------------------------ estimate: the folio */
+    & .reserve-estimate {
+      padding: var(--s5) var(--s5) var(--s4);
+      border: var(--neatline);
+      background: var(--bg);
+    }
+    & .reserve-estimate__title { font: 400 var(--step-2) / 1.2 var(--serif); max-inline-size: none; }
+    & .reserve-estimate__lines:not(:empty) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--s2) var(--s4);
+      margin-block-start: var(--s4);
+      padding-block-start: var(--s3);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .reserve-estimate__lines dt { font-size: var(--step--1); color: var(--fg-2); }
+    & .reserve-estimate__lines dd {
+      margin: 0;
+      align-self: end;
+      font: 400 var(--step-0) / 1.4 var(--serif);
+      font-variant-numeric: lining-nums tabular-nums;
+      text-align: end;
+    }
+    & .reserve-estimate__total {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--s1) var(--s4);
+      max-inline-size: none;
+      margin-block-start: var(--s3);
+      padding-block-start: var(--s3);
+      border-block-start: 1.5px solid var(--rule-strong);
+    }
+    & .reserve-estimate__total-label { font: 500 var(--step--1) / 1.3 var(--sans); }
+    & .reserve-estimate__figure {
+      font: 400 var(--step-3) / 1.1 var(--serif);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    /* before the dates are in, the figure slot holds a sentence: set it as one */
+    & .reserve-estimate:has(.reserve-estimate__lines:empty) .reserve-estimate__total-label { display: none; }
+    & .reserve-estimate:has(.reserve-estimate__lines:empty) .reserve-estimate__figure {
+      font: 400 var(--step-0) / 1.5 var(--sans);
+      color: var(--fg-2);
+    }
+    & :is(.reserve-estimate__notes, .reserve-estimate__excludes) {
+      list-style: none;
+      padding: 0;
+      font-size: var(--step--2);
+      line-height: 1.45;
+      color: var(--fg-2);
+    }
+    & .reserve-estimate__notes:not(:empty) { margin-block-start: var(--s4); color: var(--fg); }
+    & .reserve-estimate__excludes {
+      margin-block-start: var(--s4);
+      padding-block-start: var(--s3);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & :is(.reserve-estimate__notes, .reserve-estimate__excludes) > li + li { margin-block-start: var(--s2); }
+    & .reserve-estimate__disclaimer { margin-block-start: var(--s3); font-size: var(--step--2); font-weight: 600; }
+    @media (width < 64rem) {
+      /* compact: the heading and the figure share one line, the breakdown under it, the exclusions as one short paragraph */
+      & .reserve-estimate:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: baseline;
+        column-gap: var(--s4);
+        margin-block-start: var(--s7);
+        padding: var(--s4);
+        max-inline-size: 44rem;
+      }
+      & .reserve-estimate > * { grid-column: 1 / -1; }
+      & .reserve-estimate__title { grid-column: 1; grid-row: 1; font-size: var(--step-1); }
+      & .reserve-estimate__total { grid-column: 2; grid-row: 1; margin: 0; padding: 0; border: 0; }
+      & .reserve-estimate__total-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      & .reserve-estimate__figure { font-size: var(--step-2); }
+      & .reserve-estimate:has(.reserve-estimate__lines:empty) .reserve-estimate__total { grid-column: 1 / -1; grid-row: 2; margin-block-start: var(--s2); }
+      & .reserve-estimate__lines:not(:empty) { margin-block-start: var(--s3); }
+      & .reserve-estimate__excludes > li { display: inline; }
+      & .reserve-estimate__excludes > li + li { margin: 0; }
+      & .reserve-estimate__excludes > li + li::before { content: " "; }
+      & .reserve-estimate__notes:not(:empty) { margin-block-start: var(--s3); }
+      & .reserve-estimate__excludes { margin-block-start: var(--s3); }
+    }
+
+    /* ------------------------------------------------------------ review */
+    & .reserve-review { margin-block-start: var(--s6); max-inline-size: 44rem; }
+    & .reserve-summary__group {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      column-gap: var(--s4);
+      padding-block: var(--s4) var(--s5);
+      border-block-start: 1.5px solid var(--rule-strong);
+    }
+    & .reserve-summary__group + .reserve-summary__group { margin-block-start: var(--s4); }
+    & .reserve-summary__title { grid-column: 1; grid-row: 1; margin: 0; font: 400 var(--step-2) / 1.2 var(--serif); }
+    & .reserve-summary__edit { grid-column: 2; grid-row: 1; margin: 0; min-inline-size: 2.75rem; min-block-size: 2.75rem; }
+    & .reserve-summary__list { grid-column: 1 / -1; margin-block-start: var(--s3); }
+    & .reserve-summary__row {
+      display: grid;
+      grid-template-columns: minmax(7rem, 2fr) minmax(0, 5fr);
+      gap: var(--s1) var(--s4);
+      padding-block: var(--s2);
+      border-block-start: var(--hair) solid var(--rule);
+    }
+    & .reserve-summary__row dt { font-size: var(--step--1); color: var(--fg-2); padding-block-start: 0.15em; }
+    & .reserve-summary__row dd { margin: 0; font: 400 var(--step-0) / 1.45 var(--serif); overflow-wrap: anywhere; }
+    @media (width < 30rem) {
+      & .reserve-summary__row { grid-template-columns: minmax(0, 1fr); }
+    }
+    & .reserve-policy { margin-block-start: var(--s6); max-inline-size: 38rem; }
+    & .reserve-policy__title { font: 400 var(--step-2) / 1.2 var(--serif); }
+    & .reserve-policy > p:not([hidden]) { margin-block-start: var(--s2); }
+    /* the tick box is the second place the page slows the guest down: a bordered note */
+    & .field--ack {
+      margin-block-start: var(--s6);
+      padding: var(--s4) var(--s5);
+      border: var(--hair) solid var(--rule-strong);
+      border-inline-start-width: 4px;
+      background: var(--tint);
+    }
+    & .field--ack:has(.field__error:not([hidden], :empty)) { border-color: var(--error); }
+
+    /* ------------------------------------------------------------ step 2 note */
+    & .reserve-step--details .reserve-honesty { max-inline-size: 38rem; margin-block-end: var(--s6); }
+
+    /* ------------------------------------------------------------ confirmation */
+    & .reserve-saved:not([hidden]) {
+      display: grid;
+      gap: var(--s5);
+      margin-block-start: var(--s6);
+    }
+    & .reserve-saved > * { margin: 0; }
+    & .reserve-saved__title { font: 300 var(--step-4) / 1.1 var(--serif); max-inline-size: none; }
+    /* the reference: the chart's title block, the page's one bold moment */
+    & .reserve-saved__ref:not([hidden]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: var(--s2) var(--s5);
+      padding: var(--s5) var(--s6);
+      border: var(--neatline);
+      max-inline-size: 40rem;
+    }
+    & .reserve-saved__ref-label { grid-column: 1; font: 500 var(--step--1) / 1.3 var(--sans); color: var(--fg-2); }
+    & .reserve-saved__ref-value {
+      grid-column: 1;
+      font: 400 var(--step-4) / 1 var(--serif);
+      font-variant-numeric: lining-nums tabular-nums;
+      letter-spacing: 0.02em;
+      overflow-wrap: anywhere;
+    }
+    & .reserve-saved__ref-value strong { font-weight: 400; }
+    & .reserve-saved__ref > .button { grid-column: 2; grid-row: 1 / span 2; }
+    @media (width < 40rem) {
+      & .reserve-saved__ref:not([hidden]) { grid-template-columns: minmax(0, 1fr); padding: var(--s4) var(--s5); }
+      & .reserve-saved__ref > .button { grid-column: 1; grid-row: auto; justify-self: start; }
+    }
+    & .reserve-saved > .reserve-honesty { max-inline-size: 40rem; }
+    & .reserve-saved__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s3);
+      translate: none;
+      white-space: normal;
+      max-inline-size: none;
+    }
+    & .reserve-saved__summary { max-inline-size: 40rem; }
+    & .reserve-saved__summary .reserve-summary__group { margin-block-start: var(--s4); }
+    & .reserve-saved__estimate {
+      padding-block-start: var(--s3);
+      border-block-start: 1.5px solid var(--rule-strong);
+      font: 400 var(--step-1) / 1.4 var(--serif);
+      max-inline-size: none;
+    }
+    & .reserve-saved__policy { font-size: var(--step--1); color: var(--fg-2); max-inline-size: 40rem; }
+    & .reserve-saved__links { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s6); }
+    & .reserve-saved__links a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+    & .reserve-saved__copy-fallback:not([hidden]) { display: grid; gap: var(--s2); max-inline-size: 40rem; }
+    @media (width >= 64rem) {
+      /* wide: the reference and the way to send it on the left, the folio of what was asked on the right */
+      & .reserve-saved:not([hidden]) {
+        grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+        column-gap: clamp(3rem, 6vw, 7rem);
+        align-items: start;
+      }
+      & .reserve-saved > * { grid-column: 1; }
+      & .reserve-saved > .reserve-saved__summary { grid-column: 2; grid-row: 1 / span 6; }
+    }
+
+    /* ------------------------------------------------------------ JS off, and the way out */
+    & .reserve-offline { max-inline-size: 46rem; }
+    & .reserve-offline__items { padding-inline-start: 1.1em; }
+    & .reserve-offline__items > li + li { margin-block-start: var(--s2); }
+    & .reserve-direct:not([hidden]) {
+      margin-block-start: var(--s8);
+      padding: var(--s5) 0 0;
+      border: 0;
+      border-block-start: var(--hair) solid var(--rule);
+      background: none;
+      max-inline-size: 44rem;
+    }
+    & .reserve-direct__title { font-size: var(--step-1); }
+    /* the transfer was asked for: the folio's own note says so, so the general line steps aside */
+    & .reserve:has(#reserve-transfer:checked) [data-reserve-exclude="transfer"] { display: none; }
   }
 }
 

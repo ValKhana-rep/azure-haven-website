@@ -220,12 +220,12 @@ export default {
     <aside class="reserve-estimate" aria-labelledby="reserve-estimate-title" data-reserve-estimate hidden>
       <h2 class="reserve-estimate__title" id="reserve-estimate-title">Estimate</h2>
       <dl class="reserve-estimate__lines" data-reserve-estimate-lines></dl>
-      <p class="reserve-estimate__total">Estimate: <strong data-testid="total" data-reserve-total></strong></p>
+      <p class="reserve-estimate__total"><span class="reserve-estimate__total-label">Estimated total</span> <strong class="reserve-estimate__figure" data-testid="total" data-reserve-total></strong></p>
       <ul class="reserve-estimate__notes" data-reserve-estimate-notes></ul>
       <ul class="reserve-estimate__excludes">
         <li>Taxes and service charges: not stated by the Haven, so none are included.</li>
         <li data-show-for="stay package">Extra-guest charges: not stated.</li>
-        <li data-show-for="stay package">Airport transfer: no price is published.</li>
+        <li data-show-for="stay package" data-reserve-exclude="transfer">Airport transfer: no price is published.</li>
         <li data-show-for="stay package">Early arrival or late departure: not priced.</li>
       </ul>
       <p class="reserve-estimate__disclaimer">This is not a quote or a charge. Nothing is charged.</p>

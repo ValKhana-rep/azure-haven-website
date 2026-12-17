@@ -1,0 +1,132 @@
+/* 50-my-stays.css: the requests saved in this browser (owner: my-stays page designer). Scoped to [data-page="my-stays"].
+   A ledger, not a dashboard. Each request is a ruled entry: on wide screens the name and reference stand in
+   the left margin like a ledger's account line, the facts run in a label/value column to the right, the
+   actions sit under the name with the destructive one kept apart. Past and withdrawn entries go quieter.
+   Print rules live in the shared chrome. Tokens only. */
+@layer pages {
+  [data-page="my-stays"] {
+
+    /* the list arrives with the script: hold the footer below the first screen so nothing jumps */
+    & .my-stays { min-block-size: calc(100dvh - var(--header-h)); }
+    & .my-stays a[href^="mailto:"] { white-space: normal; overflow-wrap: anywhere; }
+    & .my-stays__head { margin-block-end: var(--s7); }
+    & noscript > .my-stays__routes { margin-block-start: var(--s5); }
+    & .my-stays__currency { color: var(--fg-2); }
+
+    /* ------------------------------------------------------------ groups */
+    & .my-stays__group + .my-stays__group { margin-block-start: var(--s9); }
+    & .my-stays__subhead {
+      display: flex;
+      align-items: baseline;
+      gap: var(--s4);
+      max-inline-size: none;
+      font: 300 var(--step-3) / 1.2 var(--serif);
+    }
+    /* the ledger list: one entry per row, never a grid of tiles */
+    & .my-stays__list {
+      display: block;
+      margin-block-start: var(--s5);
+      counter-reset: none;
+    }
+    & .my-stays__list > li {
+      display: block;
+      padding: 0;
+      border: 0;
+    }
+    & .stay-record {
+      inline-size: 100%;
+      padding-block: var(--s5) var(--s6);
+      border-block-start: 1.5px solid var(--rule-strong);
+    }
+    & .my-stays__list > li + li .stay-record { border-block-start-width: var(--hair); border-block-start-color: var(--rule); }
+    & .stay-record__title { margin: 0; font-size: var(--step-3); }
+    & .stay-record__kind { max-inline-size: 30em; margin: 0; font-size: var(--step-0); }
+
+    /* facts: label column and value column, one ruled pair per line */
+    & .stay-record__facts {
+      display: block;
+      max-inline-size: 44rem;
+      margin: 0;
+    }
+    & .stay-record__facts > div {
+      display: grid;
+      grid-template-columns: minmax(7rem, 2fr) minmax(0, 5fr);
+      gap: var(--s1) var(--s4);
+      padding-block: var(--s2) var(--s3);
+    }
+    & .stay-record__facts dt { padding-block-start: 0.2em; }
+    & .stay-record__facts dd { margin: 0; font-size: var(--step-0); line-height: 1.45; overflow-wrap: anywhere; }
+    @media (width < 30rem) {
+      & .stay-record__facts > div { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    /* actions: Print first, Withdraw kept apart */
+    & .stay-record__actions { gap: var(--s3) var(--s7); translate: none; white-space: normal; }
+    @media (width < 40rem) {
+      & .stay-record__actions { flex-direction: column; align-items: stretch; gap: var(--s5); }
+    }
+
+    @media (width >= 60rem) {
+      & .stay-record {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        grid-template-rows: auto auto 1fr;
+        column-gap: clamp(2.5rem, 5vw, 6rem);
+        row-gap: var(--s3);
+        align-items: start;
+      }
+      & .stay-record > :not(.stay-record__facts) { grid-column: 1; }
+      & .stay-record > .stay-record__facts { grid-column: 2; grid-row: 1 / span 3; }
+      & .stay-record__actions { align-self: start; margin-block-start: var(--s5); }
+      & .stay-record__facts > div:first-child { border-block-start: 0; padding-block-start: 0.35em; }
+    }
+
+    /* past and withdrawn: quieter, never struck out of the record */
+    & .stay-record:is([data-state="past"], [data-state="withdrawn"]) :is(.stay-record__title, .stay-record__facts dd) { color: var(--fg-2); }
+    & .stay-record[data-state="withdrawn"] .stay-record__kind { color: var(--fg); font-weight: 600; }
+
+    & .my-stays__footnote {
+      margin-block-start: var(--s8);
+      padding-block-start: var(--s4);
+      border-block-start: var(--hair) solid var(--rule);
+      font-size: var(--step--1);
+      color: var(--fg-2);
+    }
+
+    /* ------------------------------------------------------------ empty: five routes as a plain ledger */
+    & .my-stays__empty > * + * { margin-block-start: var(--s4); }
+    & .my-stays__routes {
+      list-style: none;
+      padding: 0;
+      max-inline-size: 30rem;
+      margin-block-start: var(--s5);
+    }
+    & .my-stays__routes > li { margin: 0; padding: 0; border-block-start: var(--hair) solid var(--rule); }
+    & .my-stays__routes > li:last-child { border-block-end: var(--hair) solid var(--rule); }
+    & .my-stays__routes a {
+      display: flex;
+      align-items: center;
+      min-block-size: 3rem;
+      font: 400 var(--step-1) / 1.3 var(--serif);
+      text-decoration: none;
+    }
+    & .my-stays__routes a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.22em; }
+    & .my-stays__empty > p:last-child { margin-block-start: var(--s6); }
+    & .my-stays__cta { display: inline-flex; translate: none; padding-inline: var(--s7); max-inline-size: 100%; white-space: normal; }
+    @media (width >= 60rem) {
+      /* the sentence and the one action on the left, the five routes as the ledger on the right */
+      & .my-stays__empty:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        column-gap: clamp(2.5rem, 5vw, 6rem);
+        align-items: start;
+      }
+      & .my-stays__empty > * { grid-column: 1; margin-block-start: 0; }
+      & .my-stays__empty > * + * { margin-block-start: var(--s4); }
+      & .my-stays__empty > .my-stays__routes { grid-column: 2; grid-row: 1 / span 3; margin-block-start: 0; max-inline-size: none; }
+      & .my-stays__empty > p:last-child { margin-block-start: var(--s6); }
+    }
+
+    & .my-stays__unavailable:not([hidden]) { margin-block-start: var(--s5); }
+    & .my-stays__status:not(:empty) { margin-block-start: var(--s5); }
+  }
+}
