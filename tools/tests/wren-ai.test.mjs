@@ -254,3 +254,8 @@ test('cancellation questions never go to the AI: Wren answers them itself with t
   assert.match(src, /var ownAnswer = local\.type === 'answer' && local\.entry && local\.entry\.id === 'cancellation-policy'/)
   assert.match(src, /if \(remote && !ownAnswer && \(local\.type === 'answer' \|\| local\.type === 'none'\)\) askAi\(q, local\)/)
 })
+
+test('an AI reply that talks about cancelling is replaced by Wren\'s own scoped answer', () => {
+  assert.match(connectedSource, /var CANCEL_TALK = \/\\b\(cancel\\w\*\|refund\\w\*\|first night\|seven days\|7 days\|retain\\w\*\)\\b\/i/)
+  assert.match(connectedSource, /if \(CANCEL_TALK\.test\(r\.answer\)\) \{ var own = engine\.search\('cancellation policy'\); if \(own\.type === 'answer'\) \{ say\(own\); return \} \}/)
+})

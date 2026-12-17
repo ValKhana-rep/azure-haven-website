@@ -118,6 +118,7 @@ export const EDITS = [
       for (var i = 0; i < chips.length; i++) chips[i].disabled = on
     }
 
+    var CANCEL_TALK = /\b(cancel\w*|refund\w*|first night|seven days|7 days|retain\w*)\b/i
     function askAi(q, local) {
       var thinking = addMessage('Wren', function (b, m) {
         m.setAttribute('data-wren-thinking', '')
@@ -128,6 +129,9 @@ export const EDITS = [
       function settle() { if (thinking.parentNode) thinking.parentNode.removeChild(thinking) }
       askRemote(remote, q).then(function (r) {
         settle()
+        // An AI reply that touches the cancellation rule is replaced by Wren's own scoped answer (stays rule, scope note,
+        // front desk), so the rule is never shown without saying it covers stays only.
+        if (CANCEL_TALK.test(r.answer)) { var own = engine.search('cancellation policy'); if (own.type === 'answer') { say(own); return } }
         addMessage('Wren', function (b, m) {
           m.setAttribute('data-answer', 'ai')
           paragraphs(b, r.answer.split(/\n\s*\n/).map(function (l) { return l.trim() }).filter(Boolean))
