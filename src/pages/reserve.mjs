@@ -58,7 +58,7 @@ export default {
     return html`
 <div class="reserve" data-reserve data-delivery="local">
   <header class="reserve__intro">
-    <h1 class="reserve__title">Request a reservation</h1>
+    <h1 class="reserve__title">Request a <span class="reserve__title-word">reservation</span></h1>
     <p class="reserve__lede">Request a stay, a holiday package, a treatment, a table or an experience. Three short steps; for your details we ask only a name, an email and a phone number.</p>
     <p class="reserve__currency">Prices are in Jamaican dollars (JMD).</p>
   </header>
