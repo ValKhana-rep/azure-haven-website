@@ -1,7 +1,9 @@
 /* Wren: searches the answers this site has published, in the browser. Not a person and not an AI.
    Classic deferred script, IIFE, shares only window.AH. No fetch(), no network, no styling opinions:
    it builds markup with class names and attributes only (see design/pages/concierge.md for the CSS it needs).
-   Also loadable in Node for tests (module.exports guard): require() it and call AH.concierge.createEngine(data). */
+   Also loadable in Node for tests (module.exports guard): require() it and call AH.concierge.createEngine(data).
+   AH.concierge.setRemote(fn) lets another script (wren-ai.js, connected build only) answer first: fn(question) returns a
+   Promise of { answer, sources }. Wren shows its own answer when fn rejects. With no remote set, nothing here changes. */
 (function () {
   'use strict'
 
@@ -651,6 +653,50 @@
     return { entries: entries, byId: byId, search: search, related: related, noAnswer: noAnswer, suggested: suggested, analyze: analyze }
   }
 
+  /* ---------------------------------------------------------------- an optional remote answer (setRemote) */
+
+  // Source links an AI answer may show: this site's own pages only, with an optional #id. Anything else is dropped.
+  var SOURCE_HREF = /^(index|offers|spa|dining|experiences|haven|faq|contact|stay|policies|reserve|my-stays)\.html(#[\w-]+)?$/
+  var REMOTE_LIMIT_MS = 10000 // a remote that never settles still ends in Wren's own answer
+  var AI_NOTE = "Answered by AI from the Haven's published information. The front desk confirms details."
+
+  /** The sources that are safe to link: { label, href } for each item with a text title and a local page href. Pure. */
+  function safeSources(sources) {
+    var out = []
+    var seen = {}
+    if (!Array.isArray(sources)) return out
+    sources.forEach(function (s) {
+      if (!s || typeof s.title !== 'string' || typeof s.href !== 'string') return
+      var title = s.title.trim()
+      if (!title || !SOURCE_HREF.test(s.href) || seen[s.href] || out.length >= 5) return
+      seen[s.href] = 1
+      out.push({ label: title.slice(0, 120), href: s.href })
+    })
+    return out
+  }
+
+  /** Ask fn(q) and settle with { answer, links }, or reject on a throw, a rejection, an empty answer or after limitMs. */
+  function askRemote(fn, q, limitMs) {
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () { reject(new Error('remote took too long')) }, limitMs || REMOTE_LIMIT_MS)
+      function done(f, v) { clearTimeout(timer); f(v) }
+      var pending
+      try { pending = Promise.resolve(fn(q)) } catch (e) { done(reject, e); return }
+      pending.then(function (r) {
+        var answer = r && typeof r.answer === 'string' ? r.answer.trim() : ''
+        if (!answer) throw new Error('remote gave no answer')
+        done(resolve, { answer: answer, links: safeSources(r.sources) })
+      }).catch(function (e) { done(reject, e) })
+    })
+  }
+
+  var remote = null
+  var onRemoteChange = null
+  function setRemote(fn) {
+    remote = typeof fn === 'function' ? fn : null
+    if (onRemoteChange) onRemoteChange()
+  }
+
   /* ---------------------------------------------------------------- the panel */
 
   function readData() {
@@ -686,8 +732,14 @@
     head.appendChild(el('h2', { class: 'wren__title', id: 'wren-title' }, 'Wren'))
     var closeBtn = el('button', { type: 'button', class: 'wren__close', 'aria-label': 'Close Wren', 'data-testid': 'wren-close' }, 'Close')
     head.appendChild(closeBtn)
-    head.appendChild(el('p', { class: 'wren__sub', id: 'wren-sub' }, 'Searches the answers on this site. Not a person, not an AI.'))
+    var sub = el('p', { class: 'wren__sub', id: 'wren-sub' }, 'Searches the answers on this site. Not a person, not an AI.')
+    head.appendChild(sub)
     dlg.appendChild(head)
+    // With a remote set, Wren no longer says it is not an AI.
+    onRemoteChange = function () {
+      sub.textContent = remote ? 'Answers from this site’s published information, with AI help. Not a person.' : 'Searches the answers on this site. Not a person, not an AI.'
+    }
+    if (remote) onRemoteChange()
 
     var log = el('div', { class: 'wren__log', role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions', 'aria-label': 'Conversation with Wren', tabindex: '0', 'data-testid': 'wren-log' })
     dlg.appendChild(log)
@@ -799,10 +851,35 @@
       if (!q) { say({ type: 'empty' }); return }
       if (!dlg.open) openPanel()
       addMessage('You', function (b) { paragraphs(b, [q]) })
-      say(engine.search(q))
+      var local = engine.search(q)
+      if (remote && (local.type === 'answer' || local.type === 'none')) askAi(q, local)
+      else say(local)
       suggestWrap.hidden = true
       input.value = ''
       input.focus()
+    }
+
+    // The remote answers first; Wren's own answer (local) is shown when it fails. The log is aria-live polite, so
+    // "Thinking…" and then the answer are announced as they are added. Remote text goes in with textContent only.
+    function askAi(q, local) {
+      var thinking = addMessage('Wren', function (b, m) {
+        m.setAttribute('data-wren-thinking', '')
+        m.setAttribute('data-testid', 'wren-thinking')
+        b.appendChild(el('p', { class: 'wren__p wren__source' }, 'Thinking…'))
+      })
+      function settle() { if (thinking.parentNode) thinking.parentNode.removeChild(thinking) }
+      askRemote(remote, q).then(function (r) {
+        settle()
+        addMessage('Wren', function (b, m) {
+          m.setAttribute('data-answer', 'ai')
+          paragraphs(b, r.answer.split(/\n\s*\n/).map(function (l) { return l.trim() }).filter(Boolean))
+          linkList(b, r.links)
+          b.appendChild(el('p', { class: 'wren__source' }, AI_NOTE))
+        })
+      }, function () {
+        settle()
+        say(local)
+      })
     }
 
     // Keep the Reserve action uncovered: measure fixed or sticky links to the reserve page and leave room for them.
@@ -844,7 +921,9 @@
       if (!greeted) {
         greeted = true
         addMessage('Wren', function (b) {
-          paragraphs(b, ["Good day. I’m Wren. I search the answers on this site, so I’m not a person and I’m not an AI. Ask about rooms, the Bath House, dining, transfers or the holiday packages."])
+          paragraphs(b, [remote
+            ? "Good day. I’m Wren. I answer from the information published on this site, with AI help, so I’m not a person. Ask about rooms, the Bath House, dining, transfers or the holiday packages."
+            : "Good day. I’m Wren. I search the answers on this site, so I’m not a person and I’m not an AI. Ask about rooms, the Bath House, dining, transfers or the holiday packages."])
         })
       }
       input.focus()
@@ -898,7 +977,10 @@
 
   /* ---------------------------------------------------------------- exports */
 
-  var api = { createEngine: createEngine, buildEntries: buildEntries, mount: mount }
+  var api = {
+    createEngine: createEngine, buildEntries: buildEntries, mount: mount,
+    setRemote: setRemote, safeSources: safeSources, askRemote: askRemote, SOURCE_HREF: SOURCE_HREF, AI_NOTE: AI_NOTE
+  }
   AH.concierge = api
 
   if (typeof module !== 'undefined' && module.exports) module.exports = AH
