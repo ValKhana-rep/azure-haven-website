@@ -86,6 +86,41 @@
   .wren-call__hold-timer { font-variant-numeric: tabular-nums; font-weight: 600; }
 
   .wren-call__actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+  /* D-03 (dom-contract.md section 1.5): the code entry and the booking confirmation. Site tokens only. The code and the input
+     are not hidden or blurred here: the capture mask belongs to the harness. */
+  .wren-call__verify,
+  .wren-call__confirm {
+    display: grid;
+    gap: var(--s2);
+    padding-block-start: var(--s3);
+    border-block-start: var(--hair) solid var(--rule);
+  }
+  .wren-call__d03-title { margin: 0; font: 400 var(--step-1) / 1.1 var(--serif); }
+  .wren-call__d03-hint { margin: 0; color: var(--fg-2); font-size: var(--step--2); }
+  .wren-call__code {
+    margin: 0;
+    font: 400 var(--step-1) / 1 var(--serif);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.12em;
+  }
+  .wren-call__verify-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s2); }
+  .wren-call__verify-form label { display: block; inline-size: 100%; }
+  .wren-call__verify-input {
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    padding: var(--s1) var(--s2);
+    border: var(--hair) solid var(--fg);
+    background: var(--bg);
+    color: var(--fg);
+    min-inline-size: 0;
+    flex: 1 1 8rem;
+  }
+  .wren-call__verify-input:focus-visible { outline-offset: 3px; }
+  .wren-call__verify-expires,
+  .wren-call__verify-result,
+  .wren-call__confirm-summary { margin: 0; }
+  .wren-call__confirm-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
   .wren-call button {
     min-block-size: 2.75rem;
     padding: 0.5rem 1.125rem;

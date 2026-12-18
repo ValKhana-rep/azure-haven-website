@@ -6,13 +6,18 @@
    Contract acc-receptionist/1 (docs/receptionist/contracts): the call starts from handler.start({ chat }), where chat is
    window.AccWrenHistory.snapshot() taken by concierge.js. The token request is { v: 1, chat, page } (call-token-api.md section 2),
    sent through wren-ai.js (the one connected script that makes network requests). A 201 reply { server_url, participant_token, ... }
-   becomes { url, token } for the core's join(). The token is never written to the page, the log or the console.
+   becomes { url, token } for the core's join(). The token is never written to the page or to any log.
    Audio is the core's; hold music and the reassurance chime are made here with Web Audio (no audio file is shipped).
    Also loadable in Node for tests (module.exports guard): require() it and read AH.wrenCall.
    Test ids (dom-contract.md sections 1 and 2): wren-call-start (chip), wren-call-panel (section), wren-call-state (the only
    aria-live="polite" region), wren-call-notice (role=status inside it), wren-call-timer, wren-call-voice, wren-call-mute,
    wren-call-hangup, wren-call-enable-audio, wren-call-hold-banner, wren-call-hold-timer, wren-call-ended (assertive),
-   wren-call-audio-sink (#audio-sink). Styles: src/connected/assets/css/call.css (connected pages only). */
+   wren-call-audio-sink (#audio-sink). D-03 (dom-contract.md §1.5 and §2) adds wren-call-verify, wren-call-verify-input,
+   wren-call-verify-submit, wren-call-verify-expires, wren-call-verify-result, wren-call-verify-deliver, wren-call-verify-code,
+   wren-call-confirm, wren-call-confirm-summary, wren-call-confirm-yes and wren-call-confirm-no. The verify and confirm sections talk
+   only to the caller channel through core.callAgent; a code or summary is written only to its own element's textContent and is
+   cleared on hang-up, end and pagehide; never logged, stored or sent to Wren.
+   Styles: src/connected/assets/css/call.css (connected pages only). */
 (function () {
   'use strict'
 
@@ -36,6 +41,11 @@
     timer: 'wren-call-timer', voice: 'wren-call-voice', mute: 'wren-call-mute', hangup: 'wren-call-hangup',
     enableAudio: 'wren-call-enable-audio', holdBanner: 'wren-call-hold-banner', holdTimer: 'wren-call-hold-timer',
     ended: 'wren-call-ended', audioSink: 'wren-call-audio-sink', close: 'wren-call-close', error: 'wren-call-error',
+    verify: 'wren-call-verify', verifyInput: 'wren-call-verify-input', verifySubmit: 'wren-call-verify-submit',
+    verifyExpires: 'wren-call-verify-expires', verifyResult: 'wren-call-verify-result',
+    verifyDeliver: 'wren-call-verify-deliver', verifyCode: 'wren-call-verify-code',
+    confirm: 'wren-call-confirm', confirmSummary: 'wren-call-confirm-summary',
+    confirmYes: 'wren-call-confirm-yes', confirmNo: 'wren-call-confirm-no',
   })
   // The core's state names (acc-call-core.js STATES). Copy for each; the tests check that every state has a line.
   var STATE_COPY = Object.freeze({
@@ -100,6 +110,61 @@
     reconciliation_pending: 'The call line is being checked. Please try again in a few minutes.',
     unavailable: 'The call service is unavailable right now. Please try again shortly.',
   })
+
+  // D-03 (dom-contract.md sections 1.5 and 2): the four caller-channel RPCs of caller_channel.py (RPC_STATE, RPC_DELIVER,
+  // RPC_CODE, RPC_CHOICE) and their exact-field payloads (the channel refuses any other field; payload at most 512 bytes).
+  var RPC = Object.freeze({
+    state: 'receptionist.state',
+    deliver: 'receptionist.verification.deliver',
+    submit: 'receptionist.verification.submit',
+    answer: 'receptionist.confirmation.answer',
+  })
+  var REQUEST = Object.freeze({
+    state: function () { return {} },
+    deliver: function () { return {} },
+    submit: function (code) { return { code: code } },
+    answer: function (ref, approved) { return { ref: ref, approved: approved === true } },
+  })
+  var D03_TICK_MS = 1000 // the state poll and the expiry countdown
+  var CODE_MAX = 64 // verification.py CODE_MAX
+  var REF_MAX = 140 // verification.py ID_MAX (the channel's ref bound)
+  var SUMMARY_MAX = 500 // a display cap; the runtime caps its summary too
+  var BOOKING_ACTIONS = Object.freeze(['book', 'reschedule', 'cancel']) // contract.py BookingAction
+  var VERIFY_TITLE = 'Enter your code'
+  var VERIFY_HINT = "Type, don't say: type the code into the box. Never say it aloud on the call."
+  var VERIFY_LABEL = 'Your code'
+  var VERIFY_PROMPT = 'Code entry is open. Type the code into the box below.'
+  var CODE_ARRIVED = 'A code has arrived.'
+  var DELIVER_NONE = 'No code is waiting. Ask the AI receptionist to send a new one.'
+  // Fixed result copy (no hints: "rejected" never says why). Keys are EntryResult of verification.py.
+  var VERIFY_COPY = Object.freeze({
+    verified: 'Thank you. Your code was accepted.',
+    rejected: 'That code was not accepted. You can type it again.',
+    expired: 'That code has expired. Ask the AI receptionist for a new one.',
+    invalid: 'Type the code you received, then press Submit.',
+    no_challenge: 'No code is needed right now.',
+    session_ended: 'Code entry has closed.',
+    failed: 'That did not go through. Please try again.',
+    unknown: 'That did not go through. Please submit the code again.',
+  })
+  var CONFIRM_TITLE = Object.freeze({
+    book: 'Confirm this booking',
+    reschedule: 'Confirm this change',
+    cancel: 'Confirm this cancellation',
+  })
+  var CONFIRM_PROMPT = 'Please review the details below, then choose Confirm or Decline.'
+  // Keys are ChoiceResult of booking.py.
+  var CONFIRM_COPY = Object.freeze({
+    confirmed: 'Confirmed. The AI receptionist will finish this for you.',
+    declined: 'Declined. Nothing was booked or changed.',
+    superseded: 'That proposal is no longer open. Nothing was booked or changed.',
+    expired: 'That proposal has expired. Nothing was booked or changed.',
+    not_verified: 'Please enter your code first.',
+    rejected: 'That could not be confirmed. Nothing was booked or changed.',
+    failed: 'Your answer did not go through. Please try again.',
+    unknown: 'Your answer could not be checked. Please try again.',
+  })
+  var CONFIRM_FINAL = Object.freeze(['confirmed', 'declined', 'superseded', 'expired', 'rejected'])
 
   // The typed requests that start the call. Each needs a direct ask for a person, staff or the front desk.
   var CALL_INTENT = /\bcall (?:the |our )?(?:front desk|reception|receptionist|staff)\b|\b(?:speak|talk) (?:to|with) (?:a |an |the |some |someone |somebody |a real |a live )?(?:someone|somebody|person|human|real person|front desk|reception|receptionist|staff|team|member of (?:the )?(?:team|staff))\b|\b(?:connect|put) me (?:through )?(?:to )?(?:a |the )?(?:person|someone|front desk|reception|staff|team)\b/i
@@ -232,6 +297,62 @@
     var m = Math.floor(total / 60)
     var s = total % 60
     return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s
+  }
+
+  /** A plain object (not null, not an array). Pure. */
+  function isPlainObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v) }
+
+  /**
+   * What a receptionist.state reply says is awaiting the caller, or null when the reply is not { result: 'ok', ... }.
+   * verification: { expiresAt } (expiresAt '' when missing or over 64 characters) or null.
+   * confirmation: { ref, action, summary } only when ref is a string of 1 to REF_MAX, action is one of BOOKING_ACTIONS and summary
+   * is a non-blank string (cut to SUMMARY_MAX code points); else null. Pure.
+   */
+  function readPending(reply) {
+    if (!isPlainObject(reply) || reply.result !== 'ok') return null
+    var out = { verification: null, confirmation: null }
+    if (isPlainObject(reply.verification)) {
+      var expires = reply.verification.expires_at
+      out.verification = { expiresAt: typeof expires === 'string' && expires.length <= 64 ? expires : '' }
+    }
+    var c = reply.confirmation
+    if (isPlainObject(c) && typeof c.ref === 'string' && c.ref.length >= 1 && c.ref.length <= REF_MAX &&
+      BOOKING_ACTIONS.indexOf(c.action) > -1 && typeof c.summary === 'string' && c.summary.trim() !== '') {
+      out.confirmation = { ref: c.ref, action: c.action, summary: Array.from(c.summary).slice(0, SUMMARY_MAX).join('') }
+    }
+    return out
+  }
+
+  /** Whole seconds (ceil, at least 0) until an ISO time, or null when it does not parse. now: epoch ms. Pure. */
+  function secondsLeft(expiresAt, now) {
+    if (typeof expiresAt !== 'string' || expiresAt === '') return null
+    var t = Date.parse(expiresAt)
+    if (isNaN(t)) return null
+    return Math.max(0, Math.ceil((t - now) / 1000))
+  }
+
+  /** The trimmed code to submit, or null when it is empty or longer than CODE_MAX. Pure. */
+  function codeEntry(value) {
+    if (typeof value !== 'string') return null
+    var s = value.trim()
+    return s.length >= 1 && s.length <= CODE_MAX ? s : null
+  }
+
+  /** Fixed copy for a submit result; anything unknown gives VERIFY_COPY.failed. Pure. */
+  function verifyCopy(result) {
+    return typeof result === 'string' && Object.prototype.hasOwnProperty.call(VERIFY_COPY, result) ? VERIFY_COPY[result] : VERIFY_COPY.failed
+  }
+
+  /** Fixed copy for an answer result; anything unknown gives CONFIRM_COPY.failed. Pure. */
+  function confirmCopy(result) {
+    return typeof result === 'string' && Object.prototype.hasOwnProperty.call(CONFIRM_COPY, result) ? CONFIRM_COPY[result] : CONFIRM_COPY.failed
+  }
+
+  /** The countdown line: 'Code expires in mm:ss' while seconds > 0, 'This code has expired.' at 0, '' when null. Pure. */
+  function expiryText(seconds) {
+    if (typeof seconds !== 'number' || !isFinite(seconds)) return ''
+    if (seconds <= 0) return 'This code has expired.'
+    return 'Code expires in ' + formatMmSs(seconds * 1000)
   }
 
   /** UTF-8 byte length of a string, counted without encoding it. JSON.stringify output is well-formed, so no lone surrogates. Pure. */
@@ -435,6 +556,11 @@
     var callAt = 0
     var callTick = null // the 1 s interval that drives the call timer between metadata documents
     var callFrozen = false // set at ended: the timer keeps its last value
+    var d03Timer = null // the D-03 tick (state poll and expiry countdown), running only while a call is live
+    var d03Busy = false // a state poll is in flight
+    var d03Seq = 0 // bumped by clearSensitive(); a D-03 reply from an older value is dropped
+    var pendingRef = null // the ref of the shown proposal (never the server's confirmation token; the runtime never sends it)
+    var verifyExpiresAt = '' // the ISO expiry of the shown code entry
 
     function build() {
       panel = el('section', {
@@ -472,6 +598,42 @@
       actions.appendChild(refs.hangup)
       actions.appendChild(refs.close)
       panel.appendChild(actions)
+      // D-03: the verify section (a code entry) and the confirm section (a booking proposal). Both start hidden.
+      refs.verify = el('section', { class: 'wren-call__verify', 'aria-labelledby': 'wren-call-verify-title', 'data-testid': TESTIDS.verify, hidden: '' })
+      refs.verify.appendChild(el('h3', { class: 'wren-call__d03-title', id: 'wren-call-verify-title' }, VERIFY_TITLE))
+      refs.verify.appendChild(el('p', { class: 'wren-call__d03-hint', id: 'wren-call-verify-hint' }, VERIFY_HINT))
+      refs.verifyDeliver = el('button', { type: 'button', class: 'wren-call__deliver', 'data-testid': TESTIDS.verifyDeliver }, 'Show my code')
+      refs.verify.appendChild(refs.verifyDeliver)
+      refs.verifyCode = el('p', { class: 'wren-call__code', 'data-sensitive': '', 'aria-label': 'Your code', 'data-testid': TESTIDS.verifyCode })
+      refs.verify.appendChild(refs.verifyCode)
+      refs.verifyForm = el('form', { class: 'wren-call__verify-form', novalidate: '' })
+      refs.verifyForm.appendChild(el('label', { for: 'wren-call-verify-input' }, VERIFY_LABEL))
+      refs.verifyInput = el('input', {
+        id: 'wren-call-verify-input', class: 'wren-call__verify-input', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code',
+        maxlength: String(CODE_MAX), spellcheck: 'false', autocapitalize: 'off', 'aria-describedby': 'wren-call-verify-hint',
+        'data-sensitive': '', 'data-testid': TESTIDS.verifyInput,
+      })
+      refs.verifyForm.appendChild(refs.verifyInput)
+      refs.verifySubmit = el('button', { type: 'submit', class: 'wren-call__verify-submit', 'data-testid': TESTIDS.verifySubmit }, 'Submit')
+      refs.verifyForm.appendChild(refs.verifySubmit)
+      refs.verify.appendChild(refs.verifyForm)
+      refs.verifyExpires = el('p', { class: 'wren-call__verify-expires', role: 'timer', 'aria-label': 'Time left to enter the code', 'data-testid': TESTIDS.verifyExpires })
+      refs.verify.appendChild(refs.verifyExpires)
+      refs.verifyResult = el('p', { class: 'wren-call__verify-result', 'data-testid': TESTIDS.verifyResult })
+      refs.verify.appendChild(refs.verifyResult)
+      panel.appendChild(refs.verify)
+      refs.confirm = el('section', { class: 'wren-call__confirm', 'aria-labelledby': 'wren-call-confirm-title', 'data-testid': TESTIDS.confirm, hidden: '' })
+      refs.confirmTitle = el('h3', { class: 'wren-call__d03-title', id: 'wren-call-confirm-title' })
+      refs.confirm.appendChild(refs.confirmTitle)
+      refs.confirmSummary = el('p', { class: 'wren-call__confirm-summary', 'data-testid': TESTIDS.confirmSummary })
+      refs.confirm.appendChild(refs.confirmSummary)
+      var confirmActions = el('div', { class: 'wren-call__confirm-actions' })
+      refs.confirmYes = el('button', { type: 'button', class: 'wren-call__confirm-yes', 'data-testid': TESTIDS.confirmYes }, 'Confirm')
+      refs.confirmNo = el('button', { type: 'button', class: 'wren-call__confirm-no', 'data-testid': TESTIDS.confirmNo }, 'Decline')
+      confirmActions.appendChild(refs.confirmYes)
+      confirmActions.appendChild(refs.confirmNo)
+      refs.confirm.appendChild(confirmActions)
+      panel.appendChild(refs.confirm)
       // Assertive regions stay in the page (empty when there is nothing to say), so a change is announced.
       refs.ended = el('p', { class: 'wren-call__ended', 'aria-live': 'assertive', 'data-testid': TESTIDS.ended })
       panel.appendChild(refs.ended)
@@ -494,6 +656,8 @@
         if (!core || !core.room) return
         Promise.resolve(core.hangUp()).catch(function () {})
       })
+      // D-03: hang-up also clears the code, the typed input and the proposal, at once (even when no room is up).
+      refs.hangup.addEventListener('click', function () { stopD03(); clearSensitive() })
       // Close leaves the panel only when no call is up. Mid-call the only way out is Hang up (the button is hidden then too).
       refs.close.addEventListener('click', function () {
         if (!canDismiss(currentState)) return
@@ -505,6 +669,199 @@
         ev.preventDefault()
         ev.returnValue = ''
         return ''
+      })
+      window.addEventListener('pagehide', function () { stopD03(); clearSensitive() })
+      refs.verifyDeliver.addEventListener('click', function () { deliverCode() })
+      refs.verifyForm.addEventListener('submit', function (ev) { submitCode(ev) })
+      refs.confirmYes.addEventListener('click', function () { answer(true) })
+      refs.confirmNo.addEventListener('click', function () { answer(false) })
+    }
+
+    /** Hides and empties the code entry: the code, the typed input, the countdown and the result. Pure DOM, no request. */
+    function clearVerify() {
+      refs.verify.hidden = true
+      refs.verifyInput.value = ''
+      refs.verifyCode.textContent = ''
+      refs.verifyResult.textContent = ''
+      refs.verifyExpires.textContent = ''
+      verifyExpiresAt = ''
+      refs.verifyDeliver.disabled = false
+      refs.verifySubmit.disabled = false
+    }
+
+    /** Hides and empties the proposal: its title, its summary, the ref and both answer buttons. */
+    function clearConfirm() {
+      refs.confirm.hidden = true
+      refs.confirmTitle.textContent = ''
+      refs.confirmSummary.textContent = ''
+      pendingRef = null
+      refs.confirmYes.disabled = false
+      refs.confirmNo.disabled = false
+    }
+
+    /** Every D-03 value goes: a new sequence number drops any reply still in flight. Safe before the panel is built. */
+    function clearSensitive() {
+      d03Seq += 1
+      d03Busy = false
+      if (!panel) return
+      clearVerify()
+      clearConfirm()
+    }
+
+    /** Starts the D-03 tick (the state poll and the countdown) for a live call, and runs it once at once. */
+    function startD03() {
+      if (d03Timer !== null) return
+      d03Timer = setInterval(d03Tick, D03_TICK_MS)
+      d03Tick()
+    }
+
+    function stopD03() {
+      if (d03Timer !== null) clearInterval(d03Timer)
+      d03Timer = null
+    }
+
+    function d03Tick() {
+      showExpiry()
+      pollPending()
+    }
+
+    /** The countdown line for the shown code entry (display only: the backend decides expired). */
+    function showExpiry() {
+      if (refs.verify.hidden) return
+      refs.verifyExpires.textContent = expiryText(secondsLeft(verifyExpiresAt, Date.now()))
+    }
+
+    /** One receptionist.state poll, unless one is already in flight. A reply that is not ok, or a throw, changes nothing. */
+    function pollPending() {
+      if (d03Busy || !live || !core || typeof core.callAgent !== 'function') return
+      d03Busy = true
+      var seq = d03Seq
+      Promise.resolve().then(function () {
+        return core.callAgent(RPC.state, REQUEST.state())
+      }).then(function (reply) {
+        if (seq === d03Seq && live) {
+          var p = readPending(reply)
+          if (p) applyPending(p)
+        }
+      }, function () {
+        // no change and no message: a poll with no agent in the room (staff hold) is not an error for the guest
+      }).then(function () {
+        if (seq === d03Seq) d03Busy = false
+      })
+    }
+
+    /** Shows or hides the two D-03 sections from one state reply. The announcements are the fixed copy only. */
+    function applyPending(p) {
+      if (p.verification) {
+        if (refs.verify.hidden) {
+          refs.verifyInput.value = ''
+          refs.verifyCode.textContent = ''
+          refs.verifyResult.textContent = ''
+          refs.verifyDeliver.disabled = false
+          refs.verifySubmit.disabled = false
+          announceNotice(VERIFY_PROMPT)
+        }
+        verifyExpiresAt = p.verification.expiresAt
+        refs.verify.hidden = false
+        showExpiry()
+      } else {
+        clearVerify()
+      }
+      if (p.confirmation) {
+        if (p.confirmation.ref !== pendingRef) {
+          pendingRef = p.confirmation.ref
+          refs.confirmTitle.textContent = CONFIRM_TITLE[p.confirmation.action]
+          refs.confirmSummary.textContent = p.confirmation.summary
+          refs.confirmYes.disabled = false
+          refs.confirmNo.disabled = false
+          announceNotice(CONFIRM_PROMPT)
+        }
+        refs.confirm.hidden = false
+      } else {
+        clearConfirm()
+      }
+    }
+
+    /** Show my code: the guest asks for the code; the reply's code goes into its own display only, never anywhere else. */
+    function deliverCode() {
+      if (!core || typeof core.callAgent !== 'function' || !live) return
+      var seq = d03Seq
+      refs.verifyDeliver.disabled = true
+      Promise.resolve().then(function () {
+        return core.callAgent(RPC.deliver, REQUEST.deliver())
+      }).then(function (reply) {
+        if (seq !== d03Seq || !live) return
+        if (reply && reply.result === 'delivered' && typeof reply.code === 'string' && reply.code.length >= 1 && reply.code.length <= CODE_MAX) {
+          refs.verifyCode.textContent = reply.code
+          announceNotice(CODE_ARRIVED)
+        } else if (reply && reply.result === 'none') {
+          refs.verifyResult.textContent = DELIVER_NONE
+        } else {
+          refs.verifyResult.textContent = VERIFY_COPY.failed
+        }
+      }, function () {
+        if (seq === d03Seq) refs.verifyResult.textContent = VERIFY_COPY.failed
+      }).then(function () {
+        if (seq === d03Seq) refs.verifyDeliver.disabled = false
+      })
+    }
+
+    /** Submit: the typed input is read and emptied before any await; the backend decides verified, rejected or expired. */
+    function submitCode(ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault()
+      var code = codeEntry(refs.verifyInput.value)
+      refs.verifyInput.value = ''
+      if (code === null) {
+        refs.verifyResult.textContent = VERIFY_COPY.invalid
+        return
+      }
+      if (!core || typeof core.callAgent !== 'function' || !live) return
+      var seq = d03Seq
+      refs.verifySubmit.disabled = true
+      Promise.resolve().then(function () {
+        return core.callAgent(RPC.submit, REQUEST.submit(code))
+      }).then(function (reply) {
+        if (seq !== d03Seq || !live) return
+        var copy = verifyCopy(reply && reply.result)
+        refs.verifyResult.textContent = copy
+        announceNotice(copy)
+        if (reply && reply.result === 'verified') refs.verifyCode.textContent = ''
+      }, function () {
+        if (seq !== d03Seq) return
+        refs.verifyResult.textContent = VERIFY_COPY.failed
+        announceNotice(VERIFY_COPY.failed)
+      }).then(function () {
+        if (seq !== d03Seq) return
+        refs.verifySubmit.disabled = false
+        pollPending()
+      })
+    }
+
+    /** Confirm or Decline: an answer is sent only for the shown ref; a final result closes the proposal at once. */
+    function answer(approved) {
+      if (pendingRef === null || !core || typeof core.callAgent !== 'function' || !live) return
+      var seq = d03Seq
+      var ref = pendingRef
+      refs.confirmYes.disabled = true
+      refs.confirmNo.disabled = true
+      Promise.resolve().then(function () {
+        return core.callAgent(RPC.answer, REQUEST.answer(ref, approved))
+      }).then(function (reply) {
+        if (seq !== d03Seq || !live) return
+        var result = reply && reply.result
+        announceNotice(confirmCopy(result))
+        if (CONFIRM_FINAL.indexOf(result) > -1) {
+          clearConfirm()
+        } else {
+          refs.confirmYes.disabled = false
+          refs.confirmNo.disabled = false
+        }
+        pollPending()
+      }, function () {
+        if (seq !== d03Seq) return
+        announceNotice(CONFIRM_COPY.failed)
+        refs.confirmYes.disabled = false
+        refs.confirmNo.disabled = false
       })
     }
 
@@ -664,6 +1021,8 @@
     function render(snap) {
       var state = snap.state
       live = state !== 'idle' && state !== 'ended'
+      if (live) startD03()
+      else { stopD03(); clearSensitive() }
       coreState = state
       panel.setAttribute('data-epoch', String(snap.epoch || 0))
       syncClose(state)
@@ -711,7 +1070,7 @@
         var mic = list.filter(function (p) { return p.isLocal })[0]
         if (mic) setMuted(!mic.micOn)
       })
-      core.on('ended', function () { showError('') })
+      core.on('ended', function () { showError(''); stopD03(); clearSensitive() })
       return core
     }
 
@@ -735,6 +1094,7 @@
       }
       resetCall()
       refs.ended.textContent = ''
+      clearSensitive()
       coreState = 'connecting'
       fields = fieldsOf(null) // a new call: no fields from the last one until its metadata arrives
       applyFields()
@@ -749,6 +1109,8 @@
       joined.catch(function (err) {
         showError(err && err.message ? err.message : FAILED)
         live = false
+        stopD03()
+        clearSensitive()
         applyHold('none')
         resetCall() // a failed start is not a call that ended: the timer goes back to 00:00, not frozen
         coreState = 'idle' // a failed start is not a call that ended
@@ -796,6 +1158,22 @@
     TESTIDS: TESTIDS,
     CALL_TOKEN_PATH: CALL_TOKEN_PATH,
     REASSURE_EVERY_MS: REASSURE_EVERY_MS,
+    RPC: RPC,
+    REQUEST: REQUEST,
+    D03_TICK_MS: D03_TICK_MS,
+    CODE_MAX: CODE_MAX,
+    VERIFY_COPY: VERIFY_COPY,
+    CONFIRM_COPY: CONFIRM_COPY,
+    CONFIRM_TITLE: CONFIRM_TITLE,
+    CONFIRM_FINAL: CONFIRM_FINAL,
+    CODE_ARRIVED: CODE_ARRIVED,
+    VERIFY_HINT: VERIFY_HINT,
+    readPending: readPending,
+    secondsLeft: secondsLeft,
+    codeEntry: codeEntry,
+    verifyCopy: verifyCopy,
+    confirmCopy: confirmCopy,
+    expiryText: expiryText,
   }
   AH.wrenCall = api
 
