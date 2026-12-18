@@ -24,6 +24,7 @@
   var CALL_TOKEN_PATH = '/azure-haven/api/call-token' // POST; the connected site's token endpoint (call-token-api.md section 1)
   var PAGE_PATTERN = /^\/[A-Za-z0-9\/_.-]*$/ // the schema's page pattern (call-token.request.schema.json)
   var PAGE_MAX = 200
+  var BODY_SAFE_BYTES = 60000 // the worker's body cap is 65536 bytes (call-token-api.md section 1); JSON escaping can double the chat
   var TOKEN_TIMEOUT_MS = 10000
   var REASSURE_EVERY_MS = 30000 // the pre-rendered reassurance and chime while the team member is being fetched
   var HOLD_LEVEL = 0.12 // hold music master gain
@@ -171,10 +172,47 @@
     return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s
   }
 
+  /** UTF-8 byte length of a string, counted without encoding it. JSON.stringify output is well-formed, so no lone surrogates. Pure. */
+  function utf8Bytes(s) {
+    var n = 0
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i)
+      if (c < 0x80) n += 1
+      else if (c < 0x800) n += 2
+      else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length && (s.charCodeAt(i + 1) & 0xfc00) === 0xdc00) { n += 4; i += 1 }
+      else n += 3
+    }
+    return n
+  }
+
+  /**
+   * The token request body as serialised JSON, at most BODY_SAFE_BYTES (UTF-8) when the chat allows it. While it is over, the
+   * oldest turn is dropped and dropped_turns is incremented, the same order the website accessor uses (chat-context.md section 2).
+   * The chat passed in is not changed. A chat with no turns array is sent as given.
+   */
+  function tokenRequestBody(chat, page, admission) {
+    function serialise(c) {
+      var b = { v: 1, chat: c, page: page }
+      if (typeof admission === 'string') b.admission = admission
+      return JSON.stringify(b)
+    }
+    var json = serialise(chat)
+    if (!chat || !Array.isArray(chat.turns) || utf8Bytes(json) <= BODY_SAFE_BYTES) return json
+    var turns = chat.turns.slice()
+    var dropped = Number(chat.dropped_turns) || 0
+    while (turns.length && utf8Bytes(json) > BODY_SAFE_BYTES) {
+      turns.shift()
+      dropped += 1
+      json = serialise(Object.assign({}, chat, { turns: turns, dropped_turns: dropped }))
+    }
+    return json
+  }
+
   /**
    * A request function for the token endpoint: fn(chat) resolves { url, token }. The body is exactly { v: 1, chat, page } (an
-   * admission is added only when opts.admission is a string). opts: send (a fetch-like function, for tests), page, AbortCtor
-   * and timeoutMs (for tests). Credentials are omitted. Only a 201 is a success. Never logs or stores the reply.
+   * admission is added only when opts.admission is a string), serialised and kept under BODY_SAFE_BYTES by tokenRequestBody.
+   * opts: send (a fetch-like function, for tests), page, AbortCtor and timeoutMs (for tests). Credentials are omitted. Only a 201
+   * is a success. Never logs or stores the reply.
    */
   function createTokenRequest(opts) {
     opts = opts || {}
@@ -184,8 +222,7 @@
     return function (chat) {
       return new Promise(function (resolve, reject) {
         if (typeof send !== 'function') { reject(new Error('this browser cannot start a call')); return }
-        var body = { v: 1, chat: chat, page: pagePath(opts.page) }
-        if (typeof opts.admission === 'string') body.admission = opts.admission
+        var body = tokenRequestBody(chat, pagePath(opts.page), opts.admission)
         var controller = Abort ? new Abort() : null
         var finished = false
         var timer = setTimeout(function () {
@@ -203,7 +240,7 @@
             cache: 'no-store',
             referrerPolicy: 'no-referrer',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify(body),
+            body: body,
             signal: controller ? controller.signal : undefined,
           }))
         } catch (e) { end(reject, new Error(FAILED)); return }
@@ -605,6 +642,9 @@
     roomFields: roomFields,
     formatMmSs: formatMmSs,
     createTokenRequest: createTokenRequest,
+    tokenRequestBody: tokenRequestBody,
+    utf8Bytes: utf8Bytes,
+    BODY_SAFE_BYTES: BODY_SAFE_BYTES,
     createHoldMusic: createHoldMusic,
     STATE_COPY: STATE_COPY,
     HOLD_COPY: HOLD_COPY,

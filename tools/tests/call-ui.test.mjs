@@ -341,6 +341,77 @@ describe('token reply and errors (call-token.response and call-token.error schem
   })
 })
 
+// ------------------------------------------------------------------ the token body size (call-token-api.md section 1: 65536-byte cap)
+
+describe('tokenRequestBody: the serialised request stays under the client limit by dropping the oldest turns', () => {
+  const LIMIT = 60000
+  // A quote- and newline-heavy turn: each " and \n doubles under JSON escaping.
+  const heavy = () => '"q"\nx'.repeat(1000).slice(0, 4000)
+  function history(total, textOf) {
+    const turns = []
+    let bytes = 0
+    for (let i = 0; i < total; i++) {
+      const text = textOf(i)
+      turns.push({ role: i % 2 === 0 ? 'guest' : 'wren', text })
+      bytes += Buffer.byteLength(text, 'utf8')
+    }
+    return { turns, bytes }
+  }
+
+  test('a 48 KiB history of quotes and newlines ends up under 60000 bytes, with the newest turns kept', () => {
+    // 12 turns of 4000 characters: 48000 bytes of raw turn text.
+    const { turns, bytes } = history(12, heavy)
+    assert.equal(bytes, 48000)
+    const chat = { v: 1, turns, dropped_turns: 0 }
+    const raw = JSON.stringify({ v: 1, chat, page: '/' })
+    assert.ok(Buffer.byteLength(raw, 'utf8') > 65536, 'the unfitted body is over the 65536-byte cap')
+
+    const json = wrenCall.tokenRequestBody(chat, '/', undefined)
+    const size = Buffer.byteLength(json, 'utf8')
+    assert.ok(size <= LIMIT, `body is ${size} bytes, under ${LIMIT}`)
+    assert.equal(wrenCall.utf8Bytes(json), size, 'utf8Bytes agrees with Buffer.byteLength')
+
+    const sent = JSON.parse(json).chat
+    const kept = sent.turns.length
+    assert.ok(kept > 0 && kept < turns.length, 'some oldest turns were dropped, not all')
+    assert.equal(sent.dropped_turns, turns.length - kept, 'dropped_turns counts exactly the dropped turns')
+    assert.deepEqual(sent.turns, turns.slice(turns.length - kept), 'the newest turns are the ones kept, in order')
+    assert.deepEqual(Object.keys(JSON.parse(json)), ['v', 'chat', 'page'])
+  })
+
+  test('dropped_turns adds to the count the website already gave', () => {
+    const { turns } = history(12, heavy)
+    const json = wrenCall.tokenRequestBody({ v: 1, turns, dropped_turns: 5 }, '/', undefined)
+    const sent = JSON.parse(json).chat
+    assert.equal(sent.dropped_turns, 5 + (turns.length - sent.turns.length))
+    assert.ok(Buffer.byteLength(json, 'utf8') <= LIMIT)
+  })
+
+  test('a chat already under the limit is sent unchanged, with dropped_turns as given', () => {
+    const chat = { v: 1, turns: [{ role: 'guest', text: 'Hi "there"\nfriend' }], dropped_turns: 2 }
+    const sent = JSON.parse(wrenCall.tokenRequestBody(chat, '/reserve.html', 'h.p.s')).chat
+    assert.deepEqual(sent, chat)
+  })
+
+  test('the caller\u2019s chat object is not changed by the trim', () => {
+    const { turns } = history(12, heavy)
+    const chat = { v: 1, turns, dropped_turns: 0 }
+    const before = JSON.stringify(chat)
+    wrenCall.tokenRequestBody(chat, '/', undefined)
+    assert.equal(JSON.stringify(chat), before)
+    assert.equal(chat.turns.length, turns.length)
+  })
+
+  test('the request function sends the trimmed body under the limit', async () => {
+    const calls = []
+    const send = (url, init) => { calls.push(init); return Promise.resolve({ status: 201, json: () => Promise.resolve({ server_url: 'wss://lk.livekit.cloud', participant_token: 'abcdefghijklmnop.qrstuvwx.yz012345', contract: 'acc-receptionist/1' }) }) }
+    const { turns } = history(12, heavy)
+    await wrenCall.createTokenRequest({ send, page: '/' })({ v: 1, turns, dropped_turns: 0 })
+    assert.ok(Buffer.byteLength(calls[0].body, 'utf8') <= LIMIT)
+    assert.ok(JSON.parse(calls[0].body).chat.dropped_turns > 0)
+  })
+})
+
 // ------------------------------------------------------------------ the token request (call-token-api.md sections 1 and 2)
 
 describe('createTokenRequest: POST { v: 1, chat, page } to the connected token endpoint', () => {
