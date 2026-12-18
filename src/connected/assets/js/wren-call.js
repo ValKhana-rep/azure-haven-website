@@ -53,6 +53,28 @@
     initial: 'Connecting you with a team member. Please hold.',
     staff: "You're on hold.",
   })
+  // Copy by room-metadata notice (dom-contract.md section 4, guest column). A notice with no copy here is announced as nothing.
+  var NOTICE_COPY = Object.freeze({
+    staff_joined: 'A team member has joined.',
+    staff_reconnecting: 'Reconnecting the team member...',
+    no_recipients: 'No one is free right now. The receptionist will help you.',
+    unanswered: 'No one could take the call. The receptionist will help you.',
+    staff_left: 'The receptionist is back with you.',
+    hold_limit: 'The receptionist is back with you.',
+    returning_to_ai: 'Returning you to the receptionist.',
+  })
+  // The panel's state label for each room-metadata state that is not ai_active (dom-contract.md section 4 copy where it has one).
+  var STATE_LABEL = Object.freeze({
+    connecting: STATE_COPY.connecting,
+    escalation_requested: HOLD_COPY.initial,
+    initial_hold: HOLD_COPY.initial,
+    staff_admitting: 'A team member is joining.',
+    transferred: NOTICE_COPY.staff_joined,
+    staff_hold: HOLD_COPY.staff,
+    ai_recovery: STATE_COPY.connecting,
+    returned_to_ai: NOTICE_COPY.returning_to_ai,
+    ended: STATE_COPY.ended,
+  })
   var REASSURE_TEXT = 'Still waiting for a team member. Thank you for holding.'
   var INTRO_TEXT = 'You are speaking to the AI receptionist. It is not a person, and it can bring in a member of the team.'
   var PANEL_TITLE = 'Call the AI receptionist'
@@ -153,19 +175,47 @@
     'ai_recovery', 'returned_to_ai', 'ended',
   ])
 
+  /** The room-metadata notice names (room-metadata.schema.json): a notice outside this list is treated as no notice. */
+  var METADATA_NOTICES = Object.freeze([
+    'no_recipients', 'unanswered', 'staff_joined', 'staff_reconnecting', 'staff_left', 'returning_to_ai', 'hold_soft_warning',
+    'hold_limit', 'guest_hangup', 'staff_hangup', 'guest_lost', 'max_duration', 'no_show', 'ai_unavailable', 'recovery_failed',
+    'floor_unverifiable',
+  ])
+  var AGENT_PHASES = Object.freeze(['starting', 'live', 'held', 'off'])
+
   /**
-   * The fields the panel reads from one room-metadata document (room-metadata.md): state, floor, end reason and the hold's
-   * elapsed time. Anything missing or of the wrong type gives the safe default ('connecting' before any metadata). Pure.
+   * The fields the panel reads from one room-metadata document (room-metadata.md): state, floor, end reason, the hold's and the
+   * call's elapsed time, the notice key and agent_phase. Anything missing or of the wrong type gives the safe default
+   * ('connecting' before any metadata; agent_phase 'starting', which is not live). Pure.
    */
   function fieldsOf(doc) {
-    var out = { state: 'connecting', floor: 'none', endReason: '', holdElapsedMs: 0 }
+    var out = { state: 'connecting', floor: 'none', endReason: '', holdElapsedMs: 0, callElapsedMs: 0, notice: null, agentPhase: 'starting' }
     if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return out
     if (METADATA_STATES.indexOf(doc.state) > -1) out.state = doc.state
     if (doc.floor === 'ai' || doc.floor === 'staff') out.floor = doc.floor
     if (doc.end && typeof doc.end.reason === 'string') out.endReason = doc.end.reason.slice(0, 40)
+    if (METADATA_NOTICES.indexOf(doc.notice) > -1) out.notice = doc.notice
+    if (AGENT_PHASES.indexOf(doc.agent_phase) > -1) out.agentPhase = doc.agent_phase
     var clock = doc.clock
     if (clock && Number.isInteger(clock.hold_elapsed_ms) && clock.hold_elapsed_ms >= 0) out.holdElapsedMs = clock.hold_elapsed_ms
+    if (clock && Number.isInteger(clock.call_elapsed_ms) && clock.call_elapsed_ms >= 0) out.callElapsedMs = clock.call_elapsed_ms
     return out
+  }
+
+  /**
+   * The state label for a room-metadata state. ai_active says whether the AI is speaking, and only a live agent_phase counts
+   * (aiSpeaking is the core's lk.agent.state, which can be stale once the model session is off). Other states take STATE_LABEL. Pure.
+   */
+  function stateLabel(state, agentPhase, aiSpeaking) {
+    if (state === 'ai_active') {
+      return agentPhase === 'live' && aiSpeaking === true ? STATE_COPY['ai-speaking'] : STATE_COPY['ai-listening']
+    }
+    return Object.prototype.hasOwnProperty.call(STATE_LABEL, state) ? STATE_LABEL[state] : STATE_COPY.connecting
+  }
+
+  /** The notice copy for a room-metadata notice key, or '' when the key has none (or is null). Pure. */
+  function noticeCopy(key) {
+    return typeof key === 'string' && Object.prototype.hasOwnProperty.call(NOTICE_COPY, key) ? NOTICE_COPY[key] : ''
   }
 
   /** fieldsOf for the raw document string (room.metadata). Pure. */
@@ -380,6 +430,11 @@
     var live = false // a call is up (not ended, not idle): beforeunload warns
     var currentState = 'idle' // the core's last state (or 'connecting' when a start is under way): decides whether Close shows
     var audioUnlocked = false
+    var coreState = 'idle' // the core's last state name (its connection and AI-speaking view); the label reads metadata first
+    var callBase = 0 // the call's elapsed time from the last accepted metadata (clock.call_elapsed_ms), and when it was read
+    var callAt = 0
+    var callTick = null // the 1 s interval that drives the call timer between metadata documents
+    var callFrozen = false // set at ended: the timer keeps its last value
 
     function build() {
       panel = el('section', {
@@ -506,9 +561,40 @@
         refs.holdTimer.textContent = formatMmSs(holdBase + nowMs() - holdAt)
       }, 1000)
       reassureTimer = setInterval(function () {
-        announceNotice(holdAnnouncement(holding, true))
+        if (!fields.notice) announceNotice(holdAnnouncement(holding, true)) // a metadata notice has its own copy
         if (hold) hold.chime()
       }, REASSURE_EVERY_MS)
+    }
+
+    /** Re-reads the call's elapsed time from the metadata clock (on every accepted metadata document). */
+    function rebaseCall() {
+      callBase = fields.callElapsedMs
+      callAt = nowMs()
+      refs.timer.textContent = formatMmSs(callBase)
+    }
+
+    /** Drives the call timer from the last metadata clock, once a second. Started by the first metadata, never by the core tick. */
+    function startCallClock() {
+      if (callTick !== null || callFrozen) return
+      callTick = setInterval(function () {
+        if (!callFrozen) refs.timer.textContent = formatMmSs(callBase + nowMs() - callAt)
+      }, 1000)
+    }
+
+    /** Freezes the call timer at its last shown value (the call has ended). */
+    function freezeCall() {
+      if (callTick !== null) clearInterval(callTick)
+      callTick = null
+      callFrozen = true
+    }
+
+    /** A new call: the timer back to 00:00 and running again from the next metadata. */
+    function resetCall() {
+      freezeCall()
+      callFrozen = false
+      callBase = 0
+      callAt = nowMs()
+      refs.timer.textContent = '00:00'
     }
 
     function stopHoldTimers() {
@@ -518,7 +604,10 @@
       reassureTimer = null
     }
 
-    /** Applies the hold kind from the core. The notice is announced only when the kind changes, not on every state event. */
+    /**
+     * Applies the hold kind from the core. The hold line is announced only when the kind changes, and only when the metadata
+     * carries no notice (a notice has its own copy, set by applyMetadata, and is never overwritten by a hold line).
+     */
     function applyHold(kind) {
       panel.setAttribute('data-hold', kind)
       if (kind === holding) return
@@ -527,7 +616,7 @@
       if (kind === 'none') {
         stopHoldTimers()
         refs.banner.hidden = true
-        announceNotice('')
+        if (!fields.notice) announceNotice('')
         if (hold) hold.stop()
         return
       }
@@ -536,7 +625,7 @@
         startHoldTimers()
         if (hold) hold.start()
       }
-      announceNotice(holdAnnouncement(kind, false))
+      if (!fields.notice) announceNotice(holdAnnouncement(kind, false))
     }
 
     /** Puts the metadata state and floor on the panel root. */
@@ -545,22 +634,43 @@
       panel.setAttribute('data-floor', fields.floor)
     }
 
-    /** One accepted metadata document (the core emits it on every higher epoch, and once more with the last one at the end). */
+    /** The state label: the core's connection states first (not started, ended, reconnecting), else the metadata state. */
+    function refreshLabel() {
+      var text
+      if (coreState === 'idle') text = STATE_COPY.idle
+      else if (coreState === 'ended' || fields.state === 'ended') text = STATE_COPY.ended
+      else if (coreState === 'reconnecting') text = STATE_COPY.reconnecting
+      else text = stateLabel(fields.state, fields.agentPhase, coreState === 'ai-speaking')
+      refs.label.textContent = text
+    }
+
+    /**
+     * One accepted metadata document (the core emits it on every higher epoch, and once more with the last one at the end).
+     * The state, floor, timer and notice all come from this document; the notice is announced when its key changes.
+     */
     function applyMetadata(doc) {
+      var previousNotice = fields.notice
       fields = fieldsOf(doc)
       applyFields()
       panel.setAttribute('data-epoch', String(doc.epoch))
+      if (fields.notice !== previousNotice) announceNotice(fields.notice ? noticeCopy(fields.notice) : holdAnnouncement(holding, false))
       if (holding !== 'none') rebaseHold()
+      rebaseCall()
+      if (fields.state === 'ended') freezeCall()
+      else startCallClock()
+      refreshLabel()
     }
 
     function render(snap) {
       var state = snap.state
       live = state !== 'idle' && state !== 'ended'
-      refs.label.textContent = STATE_COPY[state] || STATE_COPY.idle
+      coreState = state
       panel.setAttribute('data-epoch', String(snap.epoch || 0))
       syncClose(state)
       applyFields()
+      refreshLabel()
       if (state === 'ended') {
+        freezeCall()
         applyHold('none')
         setMuted(false)
         setVoice(0, false)
@@ -589,11 +699,12 @@
         panel.setAttribute('data-epoch', String(h.epoch || 0))
         applyHold(normaliseHold(h.holdKind))
       })
-      core.on('tick', function (text) { refs.timer.textContent = text })
+      // The call timer is not the core's tick: it runs on the metadata clock (applyMetadata, startCallClock).
       core.on('level', function (lv) {
         if (lv.key !== 'remote') return // the bars show the AI's voice, not the guest's microphone
         var bucket = levelBucket(lv.volume)
-        setVoice(bucket, bucket > 0)
+        var speaking = fields.agentPhase === 'live' && bucket > 0 // the AI's voice animates only while its session is live
+        setVoice(speaking ? bucket : 0, speaking)
       })
       core.on('audio', function (a) { refs.enable.hidden = a.canPlayback === true || audioUnlocked })
       core.on('participants', function (list) {
@@ -622,11 +733,12 @@
         refs.title.focus()
         return true // already in a call: show it
       }
-      refs.timer.textContent = '00:00'
+      resetCall()
       refs.ended.textContent = ''
-      refs.label.textContent = STATE_COPY.connecting
+      coreState = 'connecting'
       fields = fieldsOf(null) // a new call: no fields from the last one until its metadata arrives
       applyFields()
+      refreshLabel()
       syncClose('connecting') // a call is starting: no Close until it ends or fails
       var request = createTokenRequest({
         send: function (u, init) { return AH.wrenAi && AH.wrenAi.postCallToken ? AH.wrenAi.postCallToken(u, init) : Promise.reject(new Error('this browser cannot start a call')) },
@@ -638,7 +750,9 @@
         showError(err && err.message ? err.message : FAILED)
         live = false
         applyHold('none')
-        refs.label.textContent = STATE_COPY.idle // a failed start is not a call that ended
+        resetCall() // a failed start is not a call that ended: the timer goes back to 00:00, not frozen
+        coreState = 'idle' // a failed start is not a call that ended
+        refreshLabel()
         applyFields()
         syncClose('idle')
       })
@@ -666,6 +780,8 @@
     holdAnnouncement: holdAnnouncement,
     endCopy: endCopy,
     roomFields: roomFields,
+    stateLabel: stateLabel,
+    noticeCopy: noticeCopy,
     formatMmSs: formatMmSs,
     createTokenRequest: createTokenRequest,
     tokenRequestBody: tokenRequestBody,
@@ -674,6 +790,8 @@
     createHoldMusic: createHoldMusic,
     STATE_COPY: STATE_COPY,
     HOLD_COPY: HOLD_COPY,
+    NOTICE_COPY: NOTICE_COPY,
+    STATE_LABEL: STATE_LABEL,
     ERROR_COPY: ERROR_COPY,
     TESTIDS: TESTIDS,
     CALL_TOKEN_PATH: CALL_TOKEN_PATH,

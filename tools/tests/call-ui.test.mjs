@@ -601,14 +601,15 @@ describe('copy and test ids', () => {
     assert.match(CALL_SRC, /bring in a member of the team/)
   })
 
-  test('the metadata reads: state, floor, end reason and hold elapsed, with safe defaults for anything else', () => {
-    assert.deepEqual(plain(wrenCall.roomFields(JSON.stringify({ v: 1, epoch: 3, state: 'staff_hold', floor: 'staff', hold: 'staff', end: null, clock: { hold_elapsed_ms: 4500 } }))),
-      { state: 'staff_hold', floor: 'staff', endReason: '', holdElapsedMs: 4500 })
+  test('the metadata reads: state, floor, end reason, hold and call elapsed, notice and agent_phase, with safe defaults for anything else', () => {
+    assert.deepEqual(plain(wrenCall.roomFields(JSON.stringify({ v: 1, epoch: 3, state: 'staff_hold', floor: 'staff', hold: 'staff', end: null, notice: 'staff_left', agent_phase: 'off', clock: { hold_elapsed_ms: 4500, call_elapsed_ms: 9000 } }))),
+      { state: 'staff_hold', floor: 'staff', endReason: '', holdElapsedMs: 4500, callElapsedMs: 9000, notice: 'staff_left', agentPhase: 'off' })
     assert.deepEqual(plain(wrenCall.roomFields(JSON.stringify({ v: 1, state: 'ended', floor: 'ai', end: { reason: 'staff_hangup', by: 'staff' } }))),
-      { state: 'ended', floor: 'ai', endReason: 'staff_hangup', holdElapsedMs: 0 })
-    assert.deepEqual(plain(wrenCall.roomFields(JSON.stringify({ floor: 'guest', clock: { hold_elapsed_ms: -1 } }))), { state: 'connecting', floor: 'none', endReason: '', holdElapsedMs: 0 })
-    assert.deepEqual(plain(wrenCall.roomFields('not json')), { state: 'connecting', floor: 'none', endReason: '', holdElapsedMs: 0 })
-    assert.deepEqual(plain(wrenCall.roomFields(null)), { state: 'connecting', floor: 'none', endReason: '', holdElapsedMs: 0 })
+      { state: 'ended', floor: 'ai', endReason: 'staff_hangup', holdElapsedMs: 0, callElapsedMs: 0, notice: null, agentPhase: 'starting' })
+    assert.deepEqual(plain(wrenCall.roomFields(JSON.stringify({ floor: 'guest', notice: 'made_up', agent_phase: 'talking', clock: { hold_elapsed_ms: -1, call_elapsed_ms: 1.5 } }))),
+      { state: 'connecting', floor: 'none', endReason: '', holdElapsedMs: 0, callElapsedMs: 0, notice: null, agentPhase: 'starting' })
+    assert.deepEqual(plain(wrenCall.roomFields('not json')), { state: 'connecting', floor: 'none', endReason: '', holdElapsedMs: 0, callElapsedMs: 0, notice: null, agentPhase: 'starting' })
+    assert.deepEqual(plain(wrenCall.roomFields(null)), { state: 'connecting', floor: 'none', endReason: '', holdElapsedMs: 0, callElapsedMs: 0, notice: null, agentPhase: 'starting' })
   })
 
   test('the state is one of the room-metadata enum; anything else, or none, gives connecting', () => {
@@ -631,6 +632,58 @@ describe('copy and test ids', () => {
     assert.equal(wrenCall.formatMmSs(65000), '01:05')
     assert.equal(wrenCall.formatMmSs(3725000), '62:05')
     assert.equal(wrenCall.formatMmSs(-5), '00:00')
+  })
+})
+
+// ------------------------------------------------------------------ the copy the label and the notice show (dom-contract.md section 4)
+
+describe('the copy by room-metadata notice (one test per notice key)', () => {
+  test('staff_joined: "A team member has joined."', () => assert.equal(wrenCall.noticeCopy('staff_joined'), 'A team member has joined.'))
+  test('staff_reconnecting: "Reconnecting the team member..."', () => assert.equal(wrenCall.noticeCopy('staff_reconnecting'), 'Reconnecting the team member...'))
+  test('no_recipients: "No one is free right now. The receptionist will help you."', () =>
+    assert.equal(wrenCall.noticeCopy('no_recipients'), 'No one is free right now. The receptionist will help you.'))
+  test('unanswered: "No one could take the call. The receptionist will help you."', () =>
+    assert.equal(wrenCall.noticeCopy('unanswered'), 'No one could take the call. The receptionist will help you.'))
+  test('staff_left: "The receptionist is back with you."', () => assert.equal(wrenCall.noticeCopy('staff_left'), 'The receptionist is back with you.'))
+  test('hold_limit: "The receptionist is back with you."', () => assert.equal(wrenCall.noticeCopy('hold_limit'), 'The receptionist is back with you.'))
+  test('returning_to_ai: "Returning you to the receptionist."', () => assert.equal(wrenCall.noticeCopy('returning_to_ai'), 'Returning you to the receptionist.'))
+  test('hold_soft_warning, the guest copy is none, and so is every notice with no guest copy and a null notice', () => {
+    for (const key of ['hold_soft_warning', 'staff_hangup', 'guest_hangup', 'guest_lost', 'max_duration', 'no_show', 'ai_unavailable', 'recovery_failed', 'floor_unverifiable', null, undefined]) {
+      assert.equal(wrenCall.noticeCopy(key), '', String(key))
+    }
+  })
+})
+
+describe('the state label by room-metadata state (one test per state)', () => {
+  test('connecting: the connecting line', () => assert.equal(wrenCall.stateLabel('connecting', 'starting', false), 'Connecting to the AI receptionist…'))
+  test('escalation_requested and initial_hold: the initial hold line', () => {
+    assert.equal(wrenCall.stateLabel('escalation_requested', 'live', false), 'Connecting you with a team member. Please hold.')
+    assert.equal(wrenCall.stateLabel('initial_hold', 'held', false), 'Connecting you with a team member. Please hold.')
+  })
+  test('staff_admitting: "A team member is joining."', () => assert.equal(wrenCall.stateLabel('staff_admitting', 'off', false), 'A team member is joining.'))
+  test('transferred: "A team member has joined.", whatever lk.agent.state says (the AI has left)', () => {
+    assert.equal(wrenCall.stateLabel('transferred', 'off', true), 'A team member has joined.')
+    assert.equal(wrenCall.stateLabel('transferred', 'off', false), 'A team member has joined.')
+  })
+  test('staff_hold: "You\'re on hold."', () => assert.equal(wrenCall.stateLabel('staff_hold', 'off', false), "You're on hold."))
+  test('ai_recovery: the connecting line (the AI is taking the call back)', () => assert.equal(wrenCall.stateLabel('ai_recovery', 'starting', false), 'Connecting to the AI receptionist…'))
+  test('returned_to_ai: "Returning you to the receptionist."', () => assert.equal(wrenCall.stateLabel('returned_to_ai', 'starting', false), 'Returning you to the receptionist.'))
+  test('ended: "The call has ended."', () => assert.equal(wrenCall.stateLabel('ended', 'off', false), 'The call has ended.'))
+  test('ai_active: listening, and speaking only while agent_phase is live and the AI is speaking', () => {
+    assert.equal(wrenCall.stateLabel('ai_active', 'live', false), 'The AI receptionist is listening.')
+    assert.equal(wrenCall.stateLabel('ai_active', 'live', true), 'The AI receptionist is speaking.')
+    assert.equal(wrenCall.stateLabel('ai_active', 'starting', true), 'The AI receptionist is listening.')
+    assert.equal(wrenCall.stateLabel('ai_active', 'held', true), 'The AI receptionist is listening.')
+  })
+  test('every metadata state has a label, and an unknown state falls back to the connecting line', () => {
+    for (const state of ['connecting', 'ai_active', 'escalation_requested', 'initial_hold', 'staff_admitting', 'transferred', 'staff_hold', 'ai_recovery', 'returned_to_ai', 'ended']) {
+      assert.equal(typeof wrenCall.stateLabel(state, 'live', true), 'string', state)
+      assert.notEqual(wrenCall.stateLabel(state, 'live', true), '', state)
+    }
+    assert.equal(wrenCall.stateLabel('ON_HOLD', 'live', true), 'Connecting to the AI receptionist…')
+  })
+  test('the label copy names no "Wren" and no stale AI speaking line outside ai_active', () => {
+    for (const state of Object.keys(wrenCall.STATE_LABEL)) assert.doesNotMatch(wrenCall.STATE_LABEL[state], /Wren|speaking/, state)
   })
 })
 
@@ -968,9 +1021,21 @@ describe('the panel root carries the contract attributes, the voice is hidden fr
     assert.match(CALL_SRC, /function setMuted\(muted\) \{\s*refs\.mute\.setAttribute\('aria-pressed', muted \? 'true' : 'false'\)/)
   })
 
-  test('the hold and the call timers run on the metadata clock and the core tick, not on wall clocks', () => {
+  test('the hold and the call timers run on the metadata clock, not on wall clocks or the core tick', () => {
     assert.match(CALL_SRC, /clock\.hold_elapsed_ms/)
-    assert.match(CALL_SRC, /core\.on\('tick', function \(text\) \{ refs\.timer\.textContent = text \}\)/)
+    assert.match(CALL_SRC, /clock\.call_elapsed_ms/)
+    assert.doesNotMatch(CALL_SRC, /core\.on\('tick'/)
+  })
+
+  test('the state label and the notice come from the metadata: no label is written from the core state name', () => {
+    assert.doesNotMatch(CALL_SRC, /STATE_COPY\[state\]/)
+    assert.match(CALL_SRC, /refs\.label\.textContent = text/)
+    assert.match(CALL_SRC, /stateLabel\(fields\.state, fields\.agentPhase, coreState === 'ai-speaking'\)/)
+  })
+
+  test('the notice is announced on a change of its key, and a hold line never overwrites a metadata notice', () => {
+    assert.match(CALL_SRC, /if \(fields\.notice !== previousNotice\) announceNotice\(/)
+    assert.match(CALL_SRC, /if \(!fields\.notice\) announceNotice\(holdAnnouncement\(kind, false\)\)/)
   })
 })
 
@@ -1049,7 +1114,14 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
     }
     const lk = fakeLivekit()
     lk.shared.metadata = metadata
-    const ctx = { performance: { now: () => 0 }, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {}, AbortController, Promise, isSecureContext: true, module: undefined }
+    // A fake clock (opts.clock.t, in ms) and fake intervals that the test runs by hand with env.tick().
+    const clock = opts.clock || { t: 0 }
+    const timers = []
+    const ctx = {
+      performance: { now: () => clock.t }, setTimeout, clearTimeout, AbortController, Promise, isSecureContext: true, module: undefined,
+      setInterval: (fn) => { timers.push({ fn, cleared: false }); return timers.length - 1 },
+      clearInterval: (id) => { if (timers[id]) timers[id].cleared = true },
+    }
     ctx.window = ctx
     ctx.addEventListener = () => {}
     ctx.location = { pathname: '/azure-haven/' }
@@ -1069,7 +1141,7 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
       for (const c of node.children) { const hit = find(c, testid); if (hit) return hit }
       return null
     }
-    const env = { ctx, lk, core: stub, panel: null, find: (id) => find(ctx.document.body, id) }
+    const env = { ctx, lk, core: stub, panel: null, find: (id) => find(ctx.document.body, id), timers, tick: () => { for (const t of timers) if (!t.cleared) t.fn() } }
     // The panel is built on the first start (wren-call.js build), so it is looked up then.
     env.start = async () => { ctx.handler.start({ chat: { v: 1, turns: [], dropped_turns: 0 } }); await flush(); env.panel = env.find('wren-call-panel') }
     return env
@@ -1109,6 +1181,71 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
 
   test('no removed function is referenced: refreshFields is gone from the source', () => {
     assert.doesNotMatch(CALL_SRC, /refreshFields/)
+  })
+
+  test('the call timer follows the metadata clock: it re-syncs on every accepted document, ticks on its own, and freezes at ended', async () => {
+    const clock = { t: 1000 }
+    const env = mountPanel(metaDoc(1, {}), { stubCore: true, clock })
+    await env.start()
+    const timer = () => env.find('wren-call-timer').textContent
+    const doc = (epoch, state, callMs, extra) => ({ v: 1, epoch, state, floor: 'ai', agent_phase: 'live', hold: null, notice: null, end: null, clock: { call_elapsed_ms: callMs, hold_elapsed_ms: 0 }, ...extra })
+    env.core.fire('metadata', doc(1, 'ai_active', 5000))
+    assert.equal(timer(), '00:05')
+    clock.t = 3000
+    env.tick()
+    assert.equal(timer(), '00:07', 'the local tick adds the time since the document was read')
+    env.core.fire('metadata', doc(2, 'ai_active', 60000))
+    assert.equal(timer(), '01:00', 'a new document re-syncs the timer to its clock')
+    clock.t = 4000
+    env.tick()
+    assert.equal(timer(), '01:01')
+    env.core.fire('metadata', doc(3, 'ended', 70000, { end: { reason: 'staff_hangup', by: 'staff' } }))
+    env.core.fire('state', { state: 'ended', previous: 'ai-listening', hold: false, holdKind: null, epoch: 3 })
+    assert.equal(timer(), '01:10')
+    clock.t = 9000
+    env.tick()
+    assert.equal(timer(), '01:10', 'the timer is frozen at ended')
+    assert.ok(env.timers.every((t) => t.cleared), 'the interval is cleared at ended')
+  })
+
+  test('the label follows the metadata: transferred reads "A team member has joined." even with a stale speaking state from the core', async () => {
+    const env = mountPanel(metaDoc(1, {}), { stubCore: true })
+    await env.start()
+    env.core.fire('metadata', { v: 1, epoch: 5, state: 'transferred', floor: 'staff', agent_phase: 'off', hold: null, notice: 'staff_joined', end: null, clock: { call_elapsed_ms: 0, hold_elapsed_ms: 0 } })
+    env.core.fire('state', { state: 'ai-speaking', previous: 'connected', hold: false, holdKind: null, epoch: 5 })
+    assert.equal(env.find('wren-call-state').children[0].textContent, 'A team member has joined.')
+    assert.equal(env.panel.attrs['data-call-state'], 'transferred')
+  })
+
+  test('the AI speaking line shows only while agent_phase is live; a stale speaking state with the session off shows listening', async () => {
+    const env = mountPanel(metaDoc(1, {}), { stubCore: true })
+    await env.start()
+    const label = () => env.find('wren-call-state').children[0].textContent
+    const doc = (epoch, phase) => ({ v: 1, epoch, state: 'ai_active', floor: 'ai', agent_phase: phase, hold: null, notice: null, end: null, clock: { call_elapsed_ms: 0, hold_elapsed_ms: 0 } })
+    env.core.fire('metadata', doc(1, 'off'))
+    env.core.fire('state', { state: 'ai-speaking', previous: 'connected', hold: false, holdKind: null, epoch: 1 })
+    assert.equal(label(), 'The AI receptionist is listening.')
+    env.core.fire('metadata', doc(2, 'live'))
+    assert.equal(label(), 'The AI receptionist is speaking.')
+  })
+
+  test('a notice is announced on its key change, and a hold line in the same document never overwrites it', async () => {
+    const settle = () => new Promise((r) => setTimeout(r, 150)) // the notice is set on a later tick (announceNotice)
+    const env = mountPanel(metaDoc(1, {}), { stubCore: true })
+    await env.start()
+    const notice = () => env.find('wren-call-notice').textContent
+    const doc = (epoch, extra) => ({ v: 1, epoch, state: 'transferred', floor: 'staff', agent_phase: 'off', hold: null, notice: null, end: null, clock: { call_elapsed_ms: 0, hold_elapsed_ms: 0 }, ...extra })
+    env.core.fire('metadata', doc(1, { state: 'staff_hold', hold: 'staff', notice: 'staff_left' }))
+    env.core.fire('hold', { hold: true, holdKind: 'staff', epoch: 1 })
+    await settle()
+    assert.equal(notice(), 'The receptionist is back with you.')
+    env.core.fire('metadata', doc(2, { notice: 'staff_joined' }))
+    env.core.fire('hold', { hold: false, holdKind: null, epoch: 2 })
+    await settle()
+    assert.equal(notice(), 'A team member has joined.')
+    env.core.fire('metadata', doc(3, {}))
+    await settle()
+    assert.equal(notice(), '', 'a notice key that goes away clears the line')
   })
 })
 
