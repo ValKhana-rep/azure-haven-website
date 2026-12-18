@@ -610,7 +610,7 @@
     }
 
     // Topics the site publishes nothing about. If the data ever gains one, it is in the vocabulary and this guard steps aside.
-    var UNPUBLISHED = { pet: 1, park: 1, parking: 1, wheelchair: 1, accessible: 1, accessibility: 1, gym: 1, visa: 1, passport: 1, insurance: 1, smoking: 1, smoke: 1, laundry: 1, tax: 1, taxes: 1, deposit: 1, payment: 1, pay: 1, card: 1, visa2: 1, disabled: 1, disability: 1, allergy: 1, allergies: 1, gluten: 1, halal: 1, kosher: 1, casino: 1, nightclub: 1, conditioning: 1, aircon: 1, ac: 1 }
+    var UNPUBLISHED = { pet: 1, park: 1, parking: 1, wheelchair: 1, accessible: 1, accessibility: 1, gym: 1, visa: 1, passport: 1, insurance: 1, smoking: 1, smoke: 1, laundry: 1, tax: 1, taxes: 1, deposit: 1, payment: 1, pay: 1, card: 1, visa2: 1, disabled: 1, disability: 1, allergy: 1, allergies: 1, allergic: 1, diet: 1, dietary: 1, dairy: 1, celiac: 1, coeliac: 1, lactose: 1, gluten: 1, halal: 1, kosher: 1, casino: 1, nightclub: 1, conditioning: 1, aircon: 1, ac: 1 }
 
     // Topics with no published answer, and what to tell the guest about each.
     var UNKNOWN_TOPICS = [
@@ -850,6 +850,20 @@
       }
       // "Room for 4 people" asks for the stays that fit. Packages come only when the guest asks about them.
       // "The Cascade for four": a named restaurant, treatment, experience or package with a bare number is about that thing.
+      // Before any party-size return below: an unpublished topic (an allergy, a diet, parking) is the front desk's answer,
+      // whatever the headcount, named entry or outlet in the same question.
+      var earlyToks = analyze(q)
+      if (earlyToks.some(function (x) { return !x.known && UNPUBLISHED[x.t] })) return { type: 'none', tokens: earlyToks }
+      // A meal asked about or booked, checked before the party-size returns. A named outlet is resolved first (mealRoute), so
+      // a meal it does not serve is never silently sent to another outlet. Any other named treatment, package or stay leaves
+      // the question to its own answer.
+      var meal = MEAL_RE.exec(lower0)
+      // A booking of a meal is kept apart from rooms, events and other services; a question about meal times is not.
+      var mealBook = MEAL_BOOK_RE.test(lower0) && !asksRoom && !EVENT_RE.test(lower0) && !MEAL_OTHER_RE.test(lower0)
+      if (meal && (MEAL_ASK_RE.test(lower0) || mealBook) && !PACKAGE_RE.test(lower0) && !/\binclud/.test(lower0)) {
+        var namedMeal = namedEntry(q)
+        if (!namedMeal || namedMeal.kind === 'outlet') return { type: 'answer', entry: mealRoute(meal[1], namedMeal), score: 99, cov: 1, alts: [], tokens: [] }
+      }
       var forN = /\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/.test(lower0) && !ROOM_RE.test(lower0) && namedEntry(q)
       if (forN) return { type: 'answer', entry: forN, score: 99, cov: 1, alts: [], tokens: [] }
       var party = partySize(lower0, asksRoom)
@@ -864,18 +878,6 @@
         if (NOT_ROOM_RE.test(lower0)) { party = null; q = withoutParty(lower0) } // the number is not what it is about
       }
       if (party && !PACKAGE_RE.test(lower0) && !PRICE_RE.test(lower0)) return { type: 'answer', entry: partyAnswer(party, q), score: 99, cov: 1, alts: [], tokens: [] }
-      // A meal asked about or booked. A named outlet is resolved first (mealRoute), so a meal it does not serve is never
-      // silently sent to another outlet. Any other named treatment, package or stay leaves the question to its own answer.
-      var meal = MEAL_RE.exec(lower0)
-      // A booking of a meal is kept apart from rooms, events and other services; a question about meal times is not.
-      var mealBook = MEAL_BOOK_RE.test(lower0) && !asksRoom && !EVENT_RE.test(lower0) && !MEAL_OTHER_RE.test(lower0)
-      if (meal && (MEAL_ASK_RE.test(lower0) || mealBook) && !PACKAGE_RE.test(lower0) && !/\binclud/.test(lower0)) {
-        // An allergy, diet or other unpublished topic is checked before any outlet is returned: the front desk answers it.
-        var mealToks = analyze(q)
-        if (mealToks.some(function (x) { return !x.known && UNPUBLISHED[x.t] })) return { type: 'none', tokens: mealToks }
-        var namedMeal = namedEntry(q)
-        if (!namedMeal || namedMeal.kind === 'outlet') return { type: 'answer', entry: mealRoute(meal[1], namedMeal), score: 99, cov: 1, alts: [], tokens: [] }
-      }
       // Questions the site publishes no answer to, checked on the raw words so a near-spelling (weather -> whether) or an
       // unrelated mention (reef-safe sunscreen) cannot produce a confident but wrong answer.
       var lower = q.toLowerCase()

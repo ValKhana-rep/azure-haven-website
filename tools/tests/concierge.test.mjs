@@ -329,6 +329,18 @@ const cases = [
   ['Can I book breakfast if I have a nut allergy?', 'none'],
   ['Can I book lunch at Firefly Beach Kitchen with a gluten allergy?', 'none'],
   ['Can I book dinner at The Cascade with a nut allergy?', 'none'],
+  // S2-6 review 3: a party size does not bypass the meal routing or the unpublished check
+  ['Can I book lunch at The Cascade for 4 people?', 'the-cascade'],
+  ['Can I book brunch at Sorrel for 2 people?', 'sorrel-and-sea-moss'],
+  ['Can I book dinner at The Cascade for 4 people with a nut allergy?', 'none'],
+  ['Can I book dinner for 4 people with a nut allergy?', 'none'],
+  ['Can I book dinner if I am allergic to nuts?', 'none'],
+  ['Can I book dinner if I have dietary restrictions?', 'none'],
+  ['Can I book dinner if I have a dairy allergy?', 'none'],
+  ['Can I book lunch if I have coeliac disease?', 'none'],
+  ['Can I book dinner if I am lactose intolerant?', 'none'],
+  ['Can I book dinner with a diet restriction?', 'none'],
+  // vegan and vegetarian are not in UNPUBLISHED: the published copy calls the kitchen plant-forward, so 'are you vegan friendly' stays with dining
 ]
 
 let failed = 0
@@ -429,6 +441,19 @@ check('S2-6 review: lunch at The Cascade offers Firefly and the front desk, neve
 check('S2-6 review: lunch at Firefly with a gluten allergy is a front desk answer, not a reservation', (() => {
   const r = wren.search('Can I book lunch at Firefly Beach Kitchen with a gluten allergy?')
   return r.type === 'none' && !r.entry
+})())
+check('S2-6 review 3: a party-size lunch at The Cascade links Firefly Beach Kitchen, not a Cascade reservation', (() => {
+  const r = wren.search('Can I book lunch at The Cascade for 4 people?')
+  return r.type === 'answer' && r.entry.links.some((l) => l.href === 'reserve.html?item=firefly-beach-kitchen') && !r.entry.links.some((l) => /item=the-cascade/.test(l.href) || /Request The Cascade/.test(l.label))
+})())
+check('S2-6 review 3: a party-size brunch at Sorrel says the site does not list brunch there, with no Sorrel reservation link', (() => {
+  const r = wren.search('Can I book brunch at Sorrel for 2 people?')
+  return r.type === 'answer' && r.entry.id === 'sorrel-and-sea-moss' && r.entry.lines.join(' ').includes('does not list brunch at') && !r.entry.links.some((l) => /item=sorrel-and-sea-moss/.test(l.href))
+})())
+check('S2-6 review 3: a party-size booking with an allergy at an outlet gets the front desk, with no outlet reservation link', (() => {
+  const r = wren.search('Can I book dinner at The Cascade for 4 people with a nut allergy?')
+  const a = wren.noAnswer(r.topic)
+  return r.type === 'none' && !r.entry && a.lines.join(' ').includes(data.contact.phone) && !a.links.some((l) => /item=the-cascade/.test(l.href))
 })())
 check('S2-6 review: allergy and diet questions about meals reach the front desk, with its phone and email', ['Can I book dinner if I have a nut allergy?', 'Can I book dinner if I have a gluten allergy?', 'Can I book breakfast if I have a nut allergy?'].every((q) => {
   const r = wren.search(q)
