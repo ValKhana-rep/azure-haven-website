@@ -107,10 +107,14 @@ describe('scanTree on fixture folders', () => {
   }
   // A connected folder must hold wren-ai.js and wren-knowledge.json, and each page one wren-endpoint meta: the smallest
   // complete build, so each test below adds only the problem it is about. A null file is left out.
-  const META = '<meta name="wren-endpoint" content="/azure-haven/api/wren">'
+  const META = '<meta name="wren-endpoint" content="/azure-haven/api/wren"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'">'
   const connected = (name, files) => dir(name, Object.fromEntries(Object.entries({
     'assets/js/wren-ai.js': 'fetch("/azure-haven/api/wren")',
     'assets/data/wren-knowledge.json': '{"facts": []}',
+    'assets/js/wren-call.js': '// call panel',
+    'assets/js/vendor/acc-call-core.js': '// core',
+    'assets/js/vendor/livekit-client.umd.js': '// sdk',
+    '_headers': '/*\n  Content-Security-Policy: default-src \'self\'\n',
     ...files,
   }).filter(([, text]) => text !== null)))
 
@@ -309,6 +313,10 @@ describe('the command line', () => {
     fs.writeFileSync(path.join(ok, 'assets/js/wren-ai.js'), 'fetch("/azure-haven/api/wren")')
     fs.mkdirSync(path.join(ok, 'assets/data'), { recursive: true })
     fs.writeFileSync(path.join(ok, 'assets/data/wren-knowledge.json'), '{"facts": []}')
+    // The call panel's files (S2-4) are required in the connected build too.
+    fs.mkdirSync(path.join(ok, 'assets/js/vendor'), { recursive: true })
+    for (const f of ['wren-call.js', 'vendor/acc-call-core.js', 'vendor/livekit-client.umd.js']) fs.writeFileSync(path.join(ok, 'assets/js', f), '// call')
+    fs.writeFileSync(path.join(ok, '_headers'), '/*\n  Content-Security-Policy: default-src \'self\'\n')
     assert.equal(spawnSync(process.execPath, [GUARD, 'connected', ok], { encoding: 'utf8' }).status, 0)
     fs.rmSync(path.join(ok, 'assets/js/wren-ai.js'))
     const gone = spawnSync(process.execPath, [GUARD, 'connected', ok], { encoding: 'utf8' })

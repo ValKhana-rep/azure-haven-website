@@ -155,10 +155,150 @@ export const EDITS = [
             : ${GREETING}])
 `),
   replace('exports', '  var api = { createEngine: createEngine, buildEntries: buildEntries, mount: mount }\n',
-    String.raw`  var api = {
-    createEngine: createEngine, buildEntries: buildEntries, mount: mount,
-    setRemote: setRemote, safeSources: safeSources, askRemote: askRemote, SOURCE_HREF: SOURCE_HREF, AI_NOTE: AI_NOTE
+    String.raw`  // The call hook (wren-call.js, connected build only): AH.concierge.setCall(handler) shows the "Call front desk" chips and
+  // turns on the typed-intent trigger. handler = { isCallRequest(question), start({ chat }) }, chat = the history snapshot. Without a handler, nothing changes.
+  var CALL_REPLY = "I can connect you to the AI receptionist. It can also bring in a member of the team."
+  var callHandler = null
+  var onCallChange = null
+  function setCall(handler) {
+    callHandler = handler && typeof handler.start === 'function' && typeof handler.isCallRequest === 'function' ? handler : null
+    if (onCallChange) onCallChange()
   }
+
+  var api = {
+    createEngine: createEngine, buildEntries: buildEntries, mount: mount,
+    setRemote: setRemote, safeSources: safeSources, askRemote: askRemote, SOURCE_HREF: SOURCE_HREF, AI_NOTE: AI_NOTE,
+    setCall: setCall, createChatHistory: createChatHistory, chatText: chatText, normaliseTurn: normaliseTurn
+  }
+`),
+  // The chat history helpers (module scope, pure): what the call sends, turn by turn, under the caps of chat-context.md section 2.
+  before('chat history helpers', '  function mount() {\n',
+    String.raw`  /* ---------------------------------------------------------------- the chat history for the call (window.AccWrenHistory) */
+  // chat-context.md section 2: the guest's and Wren's turns as text, in memory only. A turn is at most 4000 characters; the history
+  // keeps the newest 200 turns and at most 48 KiB of turn text (UTF-8), and counts the turns it dropped (dropped_turns).
+  var HISTORY_MAX_TURNS = 200
+  var HISTORY_MAX_BYTES = 48 * 1024
+  var TURN_MAX_CHARS = 4000
+  var BLOCK_TAG = /^(P|DIV|H[1-6]|LI|UL|OL|BLOCKQUOTE|ARTICLE|SECTION|HEADER|FOOTER|NAV|ASIDE|TR|DT|DD)$/
+
+  /** The text a reader sees in a node: its text nodes (the textContent, never markup), with a line break at each block edge and at <br>. */
+  function chatText(node) {
+    var parts = []
+    function walk(n) {
+      if (n.nodeType === 3) { parts.push(n.nodeValue); return }
+      if (n.nodeType !== 1) return
+      var tag = String(n.tagName).toUpperCase()
+      if (tag === 'BR') { parts.push('\n'); return }
+      var block = BLOCK_TAG.test(tag)
+      if (block) parts.push('\n')
+      for (var c = n.firstChild; c; c = c.nextSibling) walk(c)
+      if (block) parts.push('\n')
+    }
+    walk(node)
+    return parts.join('')
+  }
+
+  /** Space runs collapsed, one line per paragraph (a paragraph break is a single "\n"), blank lines dropped, lone surrogates replaced. Pure. */
+  function normaliseTurn(raw) {
+    var text = String(raw == null ? '' : raw).replace(/\r\n?/g, '\n')
+      .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, function (m) { return m.length === 2 ? m : '\uFFFD' })
+    return text.split('\n').map(function (line) { return line.replace(/\s+/g, ' ').trim() }).filter(Boolean).join('\n')
+  }
+
+  /** The UTF-8 length of a string, counted without encoding it (a lone surrogate counts as U+FFFD). Pure. */
+  function utf8Length(s) {
+    var n = 0
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i)
+      if (c < 0x80) n += 1
+      else if (c < 0x800) n += 2
+      else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length && (s.charCodeAt(i + 1) & 0xfc00) === 0xdc00) { n += 4; i += 1 }
+      else n += 3
+    }
+    return n
+  }
+
+  /** At most max characters (code points), cut on a code point boundary. Pure. */
+  function capChars(s, max) {
+    if (s.length <= max) return s
+    var cps = Array.from(s)
+    return cps.length > max ? cps.slice(0, max).join('') : s
+  }
+
+  /**
+   * The history. record(role, rawText) keeps one turn (role 'guest' or 'wren'; a turn with no text is not kept and not counted).
+   * snapshot() gives { v: 1, turns: [{ role, text }], dropped_turns }: the newest turns within 200 turns and 48 KiB of UTF-8, with
+   * every older turn dropped and counted. Pure apart from its own closure.
+   */
+  function createChatHistory() {
+    var turns = []
+    var bytes = 0
+    var dropped = 0
+    return {
+      record: function (role, raw) {
+        if (role !== 'guest' && role !== 'wren') return false
+        var text = capChars(normaliseTurn(raw), TURN_MAX_CHARS)
+        // A turn of only spaces and format characters (zero-width marks) carries nothing; the worker would drop it too.
+        if (!/[^\s\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/.test(text)) return false
+        var size = utf8Length(text)
+        turns.push({ role: role, text: text, bytes: size })
+        bytes += size
+        while (turns.length > HISTORY_MAX_TURNS || bytes > HISTORY_MAX_BYTES) {
+          bytes -= turns.shift().bytes
+          dropped += 1
+        }
+        return true
+      },
+      snapshot: function () {
+        return { v: 1, turns: turns.map(function (t) { return { role: t.role, text: t.text } }), dropped_turns: dropped }
+      },
+    }
+  }
+
+`),
+
+  // "Call front desk": one chip beside the launcher (visible with Wren closed or open), one in the panel under the suggestions.
+  after('call chip beside the launcher', '    host.appendChild(launcher)\n',
+    String.raw`    var callChip = el('button', { type: 'button', class: 'wren__chip wren__chip--call', 'data-testid': 'wren-call-start', hidden: '' }, 'Call front desk')
+    host.appendChild(callChip)
+    // Both chips start the call with the chat so far (the snapshot is taken once, at start). They stay hidden until a call handler is set.
+    function startCall() { if (callHandler) callHandler.start({ chat: history.snapshot() }) }
+    function syncCallChips() { var on = !!callHandler; callChip.hidden = !on; callWrap.hidden = !on }
+    onCallChange = syncCallChips
+    syncCallChips()
+    callChip.addEventListener('click', startCall)
+    callChipInPanel.addEventListener('click', startCall)
+`),
+  after('call chip in the panel', '    dlg.appendChild(suggestWrap)\n',
+    String.raw`    var callWrap = el('div', { class: 'wren__call', hidden: '' })
+    var callChipInPanel = el('button', { type: 'button', class: 'wren__chip wren__chip--call' }, 'Call front desk')
+    callWrap.appendChild(callChipInPanel)
+    dlg.appendChild(callWrap)
+`),
+  // The chat history for the call: window.AccWrenHistory.snapshot() (chat-context.md section 2). In memory only.
+  before('turn history', '    function addMessage(who, build) {\n',
+    String.raw`    var history = createChatHistory()
+    if (typeof window !== 'undefined') window.AccWrenHistory = { snapshot: function () { return history.snapshot() } }
+`),
+  after('record each turn', '      log.appendChild(m)\n',
+    String.raw`      // Recorded once the message is in the log. The transient "Thinking…" (data-wren-thinking) is not part of the chat.
+      if (!m.hasAttribute('data-wren-thinking') && !m.querySelector('[data-wren-thinking]')) history.record(who === 'You' ? 'guest' : 'wren', chatText(body))
+`),
+  // Typed intent: "can I speak to someone" starts the call with the chat so far, and no AI or local answer is given.
+  // Inserted after the trim, so isCallRequest gets the trimmed query (the public ask() trims q first).
+  after('typed call intent', "      q = String(q || '').trim()\n",
+    String.raw`      // Typed intent ("can I speak to someone"): the call starts with the chat so far, and no AI or local answer is given.
+      if (callHandler && q && callHandler.isCallRequest(q)) {
+        if (busy) return
+        if (!dlg.open) openPanel()
+        addMessage('You', function (b) { paragraphs(b, [q]) })
+        suggestWrap.hidden = true
+        input.value = ''
+        addMessage('Wren', function (b) { paragraphs(b, [CALL_REPLY]) })
+        callHandler.start({ chat: history.snapshot() })
+        input.focus()
+        return
+      }
 `),
 ]
 
