@@ -32,6 +32,11 @@ export const TEST_EMAIL = /@example\.test/
 export const WREN_AI_JS = 'assets/js/wren-ai.js'
 export const WREN_KNOWLEDGE = 'assets/data/wren-knowledge.json'
 export const WREN_ENDPOINT = '/azure-haven/api/wren'
+// Level 2 (S3-9): the connected reserve form creates a Helpdesk ticket through the native API. Connected build only.
+export const RESERVE_TICKET_JS = 'assets/js/reserve-ticket.js'
+export const HELPDESK_API = /\/api\/method\//
+// A string that names a host or an absolute URL: forbidden in reserve-ticket.js (same-origin paths only).
+export const ABSOLUTE_URL_IN_STRING = /(["'`])(?:https?:)?\/\/[^"'`]*/
 
 // The call panel (S2-4), connected build only. The token request goes through wren-ai.js (the one script that makes network
 // requests); the vendored livekit-client UMD contains one fetch( of its own. Nothing else may. The vendor files are pinned
@@ -117,13 +122,14 @@ export const RULES = {
     { name: 'no 100.x.x.x IPv4 address', re: IPV4 },
     { name: 'no :809x port', re: PORT_809 },
     { name: 'no fetch( in a script', re: FETCH_CALL, kinds: ['js'] },
+    { name: 'no Helpdesk API call in the public site', re: HELPDESK_API },
     { name: 'no call panel, chip, token path, LiveKit origin or SDK in the public site', re: CALL_UI },
     { name: 'no Content-Security-Policy meta in the public site (connected build only)', re: CSP_META },
   ],
   connected: [
     { name: 'no 100.x.x.x IPv4 address', re: IPV4 },
     { name: 'no :809x port', re: PORT_809 },
-    { name: 'no fetch( in a script or page', re: FETCH_CALL, kinds: ['js', 'html'], allow: [WREN_AI_JS, VENDOR_LIVEKIT] },
+    { name: 'no fetch( in a script or page', re: FETCH_CALL, kinds: ['js', 'html'], allow: [WREN_AI_JS, RESERVE_TICKET_JS, VENDOR_LIVEKIT] },
     { name: 'no XMLHttpRequest in a script or page', re: XHR, kinds: ['js', 'html'] },
   ],
 }
@@ -168,6 +174,7 @@ function wrenProblems(rel, text, target) {
     }
     if (rel === WREN_AI_JS) problems.push({ line: 1, rule: 'no wren-ai.js in the public site', match: rel })
     if (rel === WREN_KNOWLEDGE) problems.push({ line: 1, rule: 'no wren-knowledge.json in the public site', match: rel })
+    if (rel === RESERVE_TICKET_JS) problems.push({ line: 1, rule: 'no reserve-ticket.js in the public site', match: rel })
     if (isHtml) {
       for (const m of wrenEndpointMetas(text)) {
         problems.push({ line: m.line, rule: 'no wren-endpoint meta in the public site', match: m.content ?? '' })
@@ -180,6 +187,10 @@ function wrenProblems(rel, text, target) {
       if (csp.length !== 1) problems.push({ line: 1, rule: 'every connected page must have exactly one Content-Security-Policy meta', match: `found ${csp.length}` })
     }
     if (rel === WREN_KNOWLEDGE) problems.push(...checkWrenKnowledge(Buffer.from(text, 'latin1').toString('utf8')))
+    if (rel === RESERVE_TICKET_JS) {
+      // the request goes to a same-origin path only: no host, no protocol-relative URL, in the script's strings
+      problems.push(...scanText(RESERVE_TICKET_JS, text, [{ name: 'no absolute URL in reserve-ticket.js', re: ABSOLUTE_URL_IN_STRING, kinds: ['js'] }]))
+    }
     if (isHtml) {
       const live = wrenEndpointMetas(text.replace(/<!--[\s\S]*?-->/g, blank))
       if (live.length !== 1) {
@@ -209,7 +220,7 @@ export function scanTree(dir, target) {
   }
   if (target === 'connected') {
     const have = new Set(files.map((abs) => path.relative(dir, abs).split(path.sep).join('/')))
-    for (const file of [WREN_AI_JS, WREN_KNOWLEDGE, WREN_CALL_JS, VENDOR_CORE, VENDOR_LIVEKIT, CONNECTED_HEADERS]) {
+    for (const file of [WREN_AI_JS, WREN_KNOWLEDGE, RESERVE_TICKET_JS, WREN_CALL_JS, VENDOR_CORE, VENDOR_LIVEKIT, CONNECTED_HEADERS]) {
       if (!have.has(file)) problems.push({ file, line: 1, rule: `${path.posix.basename(file)} must exist in the connected build`, match: 'missing' })
     }
   }

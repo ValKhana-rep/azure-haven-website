@@ -1,0 +1,12 @@
+/* Connected build only: src/connected/assets/css is copied into dist-connected/ and never into site/ (the public build does not
+   link this file). S3-9 privacy, default-deny: the reserve saved view shows no request details until reserve-ticket.js has
+   decided that this viewer may see them. That decision sets data-reserve-owner-ok on the saved view; it is dropped on every
+   hash, user or storage change. */
+[data-reserve-saved]:not([data-reserve-owner-ok]) .reserve-saved__summary,
+[data-reserve-saved]:not([data-reserve-owner-ok]) .reserve-saved__ref,
+[data-reserve-saved]:not([data-reserve-owner-ok]) [data-reserve-mailto],
+[data-reserve-saved]:not([data-reserve-owner-ok]) [data-reserve-copy-details],
+[data-reserve-saved]:not([data-reserve-owner-ok]) [data-reserve-copy-fallback],
+[data-reserve-saved]:not([data-reserve-owner-ok]) [data-reserve-copy-text] {
+  display: none !important;
+}

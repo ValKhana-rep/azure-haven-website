@@ -105,12 +105,14 @@ describe('scanTree on fixture folders', () => {
     }
     return d
   }
-  // A connected folder must hold wren-ai.js and wren-knowledge.json, and each page one wren-endpoint meta: the smallest
-  // complete build, so each test below adds only the problem it is about. A null file is left out.
+  // A connected folder must hold wren-ai.js, wren-knowledge.json, reserve-ticket.js, the call panel's files and _headers,
+  // and each page one wren-endpoint meta and one CSP meta (for a full page): the smallest complete build, so each test
+  // below adds only the problem it is about. A null file is left out.
   const META = '<meta name="wren-endpoint" content="/azure-haven/api/wren"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'">'
   const connected = (name, files) => dir(name, Object.fromEntries(Object.entries({
     'assets/js/wren-ai.js': 'fetch("/azure-haven/api/wren")',
     'assets/data/wren-knowledge.json': '{"facts": []}',
+    'assets/js/reserve-ticket.js': 'function ticket() {}',
     'assets/js/wren-call.js': '// call panel',
     'assets/js/vendor/acc-call-core.js': '// core',
     'assets/js/vendor/livekit-client.umd.js': '// sdk',
@@ -313,6 +315,7 @@ describe('the command line', () => {
     fs.writeFileSync(path.join(ok, 'assets/js/wren-ai.js'), 'fetch("/azure-haven/api/wren")')
     fs.mkdirSync(path.join(ok, 'assets/data'), { recursive: true })
     fs.writeFileSync(path.join(ok, 'assets/data/wren-knowledge.json'), '{"facts": []}')
+    fs.writeFileSync(path.join(ok, 'assets/js/reserve-ticket.js'), 'function ticket() {}')
     // The call panel's files (S2-4) are required in the connected build too.
     fs.mkdirSync(path.join(ok, 'assets/js/vendor'), { recursive: true })
     for (const f of ['wren-call.js', 'vendor/acc-call-core.js', 'vendor/livekit-client.umd.js']) fs.writeFileSync(path.join(ok, 'assets/js', f), '// call')
@@ -327,5 +330,68 @@ describe('the command line', () => {
   test('an unknown target or a missing folder exits 2', () => {
     assert.equal(spawnSync(process.execPath, [GUARD, 'nope', tmp], { encoding: 'utf8' }).status, 2)
     assert.equal(spawnSync(process.execPath, [GUARD, 'public', path.join(tmp, 'missing')], { encoding: 'utf8' }).status, 2)
+  })
+})
+
+describe('reserve-ticket.js (S3-9): the Level 2 script is connected-only and uses same-origin paths only', () => {
+  const put = (name, files) => {
+    const d = path.join(tmp, name)
+    for (const [file, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(d, file)), { recursive: true })
+      fs.writeFileSync(path.join(d, file), text)
+    }
+    return d
+  }
+  // The smallest complete connected build: each test adds only the problem it is about.
+  const CONNECTED_BASE = {
+    'x.html': '<meta name="wren-endpoint" content="/azure-haven/api/wren">',
+    'assets/js/wren-ai.js': 'fetch("/azure-haven/api/wren")',
+    'assets/data/wren-knowledge.json': '{"facts": []}',
+    'assets/js/reserve-ticket.js': 'function ticket() {}',
+    'assets/js/wren-call.js': '// call panel',
+    'assets/js/vendor/acc-call-core.js': '// core',
+    'assets/js/vendor/livekit-client.umd.js': '// sdk',
+    '_headers': '/*\n  Content-Security-Policy: default-src \'self\'\n',
+  }
+  const connectedWith = (name, files) => put(name, { ...CONNECTED_BASE, ...files })
+
+  test('public: reserve-ticket.js and a Helpdesk API path are each reported', () => {
+    const d = put('rt-public-bad', {
+      'index.html': '<p>ok</p>',
+      'assets/js/reserve-ticket.js': 'function ticket() {}',
+      'assets/js/x.js': 'const u = "/api/method/helpdesk.helpdesk.doctype.hd_ticket.api.new"',
+    })
+    const rules = scanTree(d, 'public').problems.map((p) => p.rule).sort()
+    assert.deepEqual(rules, ['no Helpdesk API call in the public site', 'no reserve-ticket.js in the public site'])
+  })
+
+  test('connected: reserve-ticket.js may fetch, and may call the same-origin Helpdesk API path', () => {
+    const d = connectedWith('rt-connected-ok', {
+      'assets/js/reserve-ticket.js': 'const NEW = "/api/method/helpdesk.helpdesk.doctype.hd_ticket.api.new"\nfetch(NEW, { method: "POST" })',
+    })
+    assert.deepEqual(scanTree(d, 'connected').problems, [])
+  })
+
+  test('connected: a copy of reserve-ticket.js under another name may not fetch', () => {
+    const d = connectedWith('rt-connected-copy', { 'assets/js/other/reserve-ticket.js': 'fetch("/api/method/x")' })
+    const files = scanTree(d, 'connected').problems.map((p) => `${p.file} ${p.rule}`)
+    assert.deepEqual(files, ['assets/js/other/reserve-ticket.js no fetch( in a script or page'])
+  })
+
+  test('connected: an absolute or protocol-relative URL in reserve-ticket.js is reported; a comment is not', () => {
+    const d = connectedWith('rt-connected-host', {
+      'assets/js/reserve-ticket.js': '// see https://example.org in a comment is fine\nconst a = "https://ticket.example.org/api"\nconst b = \'//host.example/x\'',
+    })
+    const problems = scanTree(d, 'connected').problems.filter((p) => p.file === 'assets/js/reserve-ticket.js')
+    assert.deepEqual(problems.map((p) => p.rule), ['no absolute URL in reserve-ticket.js', 'no absolute URL in reserve-ticket.js'])
+    assert.deepEqual(problems.map((p) => p.line), [2, 3])
+  })
+
+  test('connected: the build must contain reserve-ticket.js', () => {
+    const { 'assets/js/reserve-ticket.js': _drop, ...rest } = CONNECTED_BASE
+    const d = put('rt-connected-missing', rest)
+    assert.deepEqual(scanTree(d, 'connected').problems.map((p) => `${p.file} ${p.rule}`), [
+      'assets/js/reserve-ticket.js reserve-ticket.js must exist in the connected build',
+    ])
   })
 })
