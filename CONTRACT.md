@@ -118,7 +118,7 @@ an owner that is not the current user, so nothing is sent or shown for it).
 - Two tabs: the reference is re-read at each step; a second tab reuses the stored reference for the same request.
   A duplicate refusal is resolved by the owner lookup, so the result is one ticket. Two tabs that miss each other's
   fingerprint lease within a few milliseconds can save two references; the server cannot deduplicate across references
-  (a limitation, L-17).
+  (a limitation, L-18).
 
 ### Copy (connected build only)
 The status copy of each state is in `COPY` in the script and is shown as plain text nodes on the reserve saved view and My stays.
