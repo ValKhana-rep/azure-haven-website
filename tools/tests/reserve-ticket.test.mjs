@@ -1,0 +1,188 @@
+// The connected reservation form's Helpdesk ticket (S3-9, src/connected/assets/js/reserve-ticket.js): the payload builder,
+// the dedupe lookup, the idempotent submit (in-flight lock, retry reuses the saved record) and the failure state.
+// Run: node --test tools/tests/reserve-ticket.test.mjs
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import vm from 'node:vm'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const root = path.resolve(here, '../..')
+const source = fs.readFileSync(path.join(root, 'src/connected/assets/js/reserve-ticket.js'), 'utf8')
+
+// Classic script, no window and no document here: the browser wiring does not run, and module.exports carries the API.
+function load() {
+  const sandbox = { module: { exports: {} }, setTimeout, clearTimeout, Promise }
+  vm.runInNewContext(source, sandbox, { filename: 'reserve-ticket.js' })
+  return sandbox.module.exports
+}
+const T = load()
+// The sandbox has its own Array and Object: copy results into this realm before a strict deepEqual.
+const plain = (x) => JSON.parse(JSON.stringify(x))
+
+const REC = {
+  ref: 'AH-7K3M9Q', kind: 'stay', itemId: 'sea-grape-suite', itemName: 'Sea Grape Suite',
+  arrive: '2027-01-10', depart: '2027-01-13', guests: 2, transfer: true, staying: null,
+  name: 'Test Guest', email: 'guest@example.test', phone: '+1 555 0100', notes: 'Late <b>flight</b> & "quiet" room',
+  quote: { total: 645, estimate: false },
+}
+
+test('subject carries the booking reference and the item; the ticket type is Booking', () => {
+  assert.equal(T.subjectFor(REC), 'Booking request AH-7K3M9Q: Sea Grape Suite')
+  const body = T.buildTicketPayload(REC)
+  assert.equal(body.doc.subject, 'Booking request AH-7K3M9Q: Sea Grape Suite')
+  assert.equal(body.doc.ticket_type, 'Booking')
+  assert.deepEqual(plain(body.attachments), [])
+})
+
+test('description: one paragraph per fact, every value escaped, empty facts left out', () => {
+  const html = T.descriptionFor(REC)
+  assert.match(html, /<p><strong>Booking reference:<\/strong> AH-7K3M9Q<\/p>/)
+  assert.match(html, /Late &lt;b&gt;flight&lt;\/b&gt; &amp; &quot;quiet&quot; room/)
+  assert.doesNotMatch(html, /<b>/)
+  assert.match(html, /Airport transfer requested:<\/strong> Yes/)
+  assert.match(html, /US\$645/)
+  assert.doesNotMatch(html, /Start time|Date:|undefined|null/)
+})
+
+test('the payload builder does not depend on a missing field', () => {
+  const sparse = { ref: 'AH-222222', kind: 'experience', itemName: 'Yard cooking class', guests: 1 }
+  const html = T.descriptionFor(sparse)
+  assert.match(html, /Guests:<\/strong> 1/)
+  assert.doesNotMatch(html, /undefined|null|Name:/)
+  assert.equal(T.subjectFor({ ref: 'AH-222222', kind: 'experience' }), 'Booking request AH-222222: experience')
+})
+
+test('a reference that is not AH-plus-six capitals or digits is refused before anything is sent', () => {
+  for (const bad of ['', 'AH-7K3M9', 'AH-7K3M9Q%', 'AH-7K3M9Q_', 'ah-7k3m9q x', "AH-7K3M9Q' OR 1=1"]) {
+    assert.throws(() => T.buildLookupPayload(bad), (e) => e.code === 'bad-ref', bad)
+    assert.throws(() => T.subjectFor({ ref: bad, kind: 'stay' }), (e) => e.code === 'bad-ref', bad)
+  }
+  assert.equal(T.normRef(' ah-7k3m9q '), 'AH-7K3M9Q')
+})
+
+test('the dedupe lookup searches the subject for the reference, one row', () => {
+  assert.deepEqual(plain(T.buildLookupPayload('ah-7k3m9q')), {
+    doctype: 'HD Ticket',
+    fields: ['name'],
+    filters: [['HD Ticket', 'subject', 'like', '%AH-7K3M9Q%']],
+    limit_page_length: 1,
+  })
+})
+
+test('every endpoint is a same-origin path: no host, no protocol-relative URL', () => {
+  for (const url of [T.NEW_URL, T.LIST_URL]) {
+    assert.ok(url.startsWith('/api/method/'), url)
+    assert.ok(!url.startsWith('//'), url)
+    assert.doesNotMatch(url, /^https?:|\/\/[a-z0-9.-]+\./i, url)
+  }
+  assert.equal(T.NEW_URL, '/api/method/helpdesk.helpdesk.doctype.hd_ticket.api.new')
+})
+
+/** A fake io that records calls. replies: array of replies in order, or a function(path, body). */
+function fakeIo(replies) {
+  const calls = []
+  let i = 0
+  return {
+    calls,
+    post(path, body) {
+      calls.push({ path, body })
+      const r = typeof replies === 'function' ? replies(path, body) : replies[i++]
+      return r instanceof Error ? Promise.reject(r) : Promise.resolve(r)
+    },
+  }
+}
+
+test('sendTicket: an existing ticket with the reference is reused, nothing is created', async () => {
+  const io = fakeIo([{ message: [{ name: 'HD-TKT-0001' }] }])
+  assert.equal(await T.sendTicket(REC, io), 'HD-TKT-0001')
+  assert.equal(io.calls.length, 1)
+  assert.equal(io.calls[0].path, T.LIST_URL)
+})
+
+test('sendTicket: no ticket yet, so one is created with the payload', async () => {
+  const io = fakeIo([{ message: [] }, { message: { name: 'HD-TKT-0002' } }])
+  assert.equal(await T.sendTicket(REC, io), 'HD-TKT-0002')
+  assert.deepEqual(io.calls.map((c) => c.path), [T.LIST_URL, T.NEW_URL])
+  assert.deepEqual(io.calls[1].body, T.buildTicketPayload(REC))
+})
+
+test('sendTicket: a create that returns no ticket name is a failure, with the fallback message', async () => {
+  const io = fakeIo([{ message: [] }, { message: {} }])
+  await assert.rejects(T.sendTicket(REC, io), (e) => e.code === 'no-ticket' && e.message === T.FAILED)
+})
+
+/** deps for makeSubmit: a save that counts, a send that replays a script of outcomes, and a markSent log. */
+function deps({ saveError = null, sendOutcomes = ['ok'] } = {}) {
+  const log = { saves: 0, sends: 0, marks: [] }
+  let s = 0
+  return {
+    log,
+    save(record) {
+      log.saves++
+      if (saveError) return Promise.reject(saveError)
+      return Promise.resolve({ ...record, ref: 'AH-7K3M9Q', status: 'requested', delivery: 'local' })
+    },
+    send(saved) {
+      log.sends++
+      const outcome = sendOutcomes[Math.min(s++, sendOutcomes.length - 1)]
+      if (outcome === 'ok') return Promise.resolve('HD-TKT-0003')
+      return Promise.reject(new Error('Traceback: internal server detail must not reach the guest'))
+    },
+    markSent(ref, name) { log.marks.push([ref, name]) },
+  }
+}
+
+test('a double press while the send is in flight saves once and sends once', async () => {
+  const d = deps()
+  const submit = T.makeSubmit(d)
+  const a = submit(REC)
+  const b = submit(REC)
+  assert.equal(a, b, 'the second press gets the same promise')
+  const [ra, rb] = await Promise.all([a, b])
+  assert.equal(ra.ref, 'AH-7K3M9Q')
+  assert.equal(rb.ticket, 'HD-TKT-0003')
+  assert.equal(ra.delivery, 'sent')
+  assert.deepEqual(d.log, { saves: 1, sends: 1, marks: [['AH-7K3M9Q', 'HD-TKT-0003']] })
+})
+
+test('a failed send keeps the saved record: the retry sends again without saving a second copy', async () => {
+  const d = deps({ sendOutcomes: ['fail', 'ok'] })
+  const submit = T.makeSubmit(d)
+  await assert.rejects(submit(REC), (e) => e.code === 'send-failed')
+  const out = await submit(REC)
+  assert.equal(out.ticket, 'HD-TKT-0003')
+  assert.deepEqual(d.log, { saves: 1, sends: 2, marks: [['AH-7K3M9Q', 'HD-TKT-0003']] })
+})
+
+test('the failure the guest sees is the fallback message, never the server text', async () => {
+  const d = deps({ sendOutcomes: ['fail'] })
+  const submit = T.makeSubmit(d)
+  await assert.rejects(submit(REC), (e) => {
+    assert.equal(e.message, T.FAILED)
+    assert.match(e.message, /My tickets/)
+    assert.match(e.message, /phone the front desk/)
+    assert.doesNotMatch(e.message, /Traceback|internal/)
+    return true
+  })
+  assert.deepEqual(d.log.marks, [])
+})
+
+test('a local save that cannot happen (blocked storage) is passed through, so reserve.js shows its own state', async () => {
+  const storage = Object.assign(new Error('blocked'), { code: 'storage-unavailable' })
+  const d = deps({ saveError: storage })
+  const submit = T.makeSubmit(d)
+  await assert.rejects(submit(REC), (e) => e === storage)
+  assert.equal(d.log.sends, 0)
+})
+
+test('after a settled attempt the lock is released: a later press is a new attempt', async () => {
+  const d = deps({ sendOutcomes: ['fail', 'fail'] })
+  const submit = T.makeSubmit(d)
+  await assert.rejects(submit(REC))
+  await assert.rejects(submit(REC))
+  assert.equal(d.log.sends, 2)
+  assert.equal(d.log.saves, 1)
+})

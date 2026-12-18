@@ -231,11 +231,12 @@ describe('connected target', () => {
     }
   })
 
-  test('the reserve copy says both things: saved here, and not sent until raised in My tickets', () => {
+  test('the reserve copy says saving sends the request (Level 2), and that a request not yet sent says so', () => {
     const html = read(out, 'reserve.html')
-    assert.match(html, /saved only in this browser until you raise it in My tickets/)
+    assert.match(html, /Sent to the Haven when you save\./)
+    assert.match(html, /Saving sends your request to the Haven/)
     assert.match(html, /Saved here, not yet sent\./)
-    assert.match(html, /It is not sent to the Haven until you raise it in/)
+    assert.doesNotMatch(html, /saved only in this browser until you raise it in My tickets/)
   })
 
   test('the connected output has no Hub address, no :809x port, no fetch( and no XMLHttpRequest', () => {

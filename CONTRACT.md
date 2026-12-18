@@ -51,5 +51,20 @@ The build inlines the public data as `<script type="application/json" id="ah-dat
 No backend exists. Say before personal details are entered, and again on confirmation, that the request is saved only in this browser
 and nothing has been sent to the hotel. The contact form opens the guest's own email app (mailto:) rather than pretending to send.
 
+## Exception: connected reservation request (S3-9, Level 2)
+The connected build only (`src/connected/assets/js/reserve-ticket.js`, added to the reserve page by `connectedScripts`) sends the
+reserve form to the Haven's Helpdesk as a ticket of type Booking, through the native portal endpoint
+`/api/method/helpdesk.helpdesk.doctype.hd_ticket.api.new` (pinned Helpdesk 16.3.0, `hd_ticket/api.py`). The request is still saved
+in this browser first; the booking reference (`AH-` plus six) is in the ticket subject, and a lookup for that reference runs before
+any create (double press and retry are idempotent).
+- The public site is unchanged and has none of it: guard.mjs refuses `reserve-ticket.js` and `/api/method/` in the public folder,
+  and tools/tests/build-targets.test.mjs checks the public reserve copy.
+- The only fetch( allowed in the connected build besides wren-ai.js is this file. Every URL in it is a same-origin path.
+- Honesty on the connected build: when the send succeeds the saved view says "Sent to the Haven" and nothing is confirmed; when it
+  fails the guest sees the fallback (sign in and send from My tickets, or phone the front desk). Blocked browser storage still
+  means nothing is sent, and the form says so.
+- Open on the Hub (follow-up, not built here): the sign-in token is read from the portal page (`window.csrf_token` or the page
+  boot); the Booking ticket type must exist; the Helpdesk API path must be reachable through the Hub proxy at the root.
+
 ## Definition of done
 You ran it, you looked at it, and you report what you verified and what you could not. Never claim a check you did not run.
