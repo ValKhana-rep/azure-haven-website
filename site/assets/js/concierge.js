@@ -305,7 +305,7 @@
       'spa-day-guests': { keys: 'spa bathhouse dayguest visitor outside guest non guest appointment', links: [{ label: 'See the Bath House', href: 'spa.html' }], related: ['spa', 'hours'] },
       children: { keys: 'children kids family little turtle program villa age', links: [{ label: 'See the family villa', href: 'stay.html' }, reserveLink('mango-walk-villa', 'Request Mango Walk Villa')], related: ['mango-walk-villa', 'festive-family-escape'] },
       'cancellation-policy': { keys: 'cancel cancellation refund policy free seven days week within inside retained', links: [{ label: 'Read the policies', href: 'policies.html' }].concat(frontDeskLinks(contact)), related: ['reserve', 'contact'] },
-      'events-and-weddings': { keys: 'event wedding reception conference meeting boardroom function corporate retreat offsite business capacity brochure pack send information', links: frontDeskLinks(contact).filter(function (l) { return l.href.indexOf('mailto:') !== 0 }), related: ['blue-mahoe-house', 'contact'] },
+      'events-and-weddings': { keys: 'event wedding reception conference meeting boardroom function corporate retreat offsite business capacity', links: frontDeskLinks(contact).filter(function (l) { return l.href.indexOf('mailto:') !== 0 }), related: ['blue-mahoe-house', 'contact'] },
       'wifi-and-work': { keys: 'wifi internet fiber work desk library laptop throughout rooms', links: [{ label: 'See Blue Mahoe House', href: 'stay.html' }], related: ['blue-mahoe-house'] },
       'what-to-pack': { keys: 'pack bring wear dress clothes sunscreen towel hat sandals linen shirt', links: [], related: ['check-in-and-check-out'] }
     }
