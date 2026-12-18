@@ -182,7 +182,7 @@ describe('connected target', () => {
         if (target === 'connected') assert.doesNotMatch(html, /Requests are not monitored/, f)
         // every printed address is marked as an example
         const text = withoutScripts(html).split('<').map((s, i) => (i === 0 ? s : s.slice(s.indexOf('>') + 1))).join('') // the text between tags
-        for (const after of text.split(/@azurehaven\.example/).slice(1)) assert.match(after, /^ \(example address\)/, `${target} ${f}: an unmarked address`)
+        for (const after of text.split(/@azurehaven\.example/).slice(1)) assert.match(after, /^ \(example address\)|^ is an example address/, `${target} ${f}: an unmarked address`)
       }
     }
   })

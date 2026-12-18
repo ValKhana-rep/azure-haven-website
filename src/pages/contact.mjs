@@ -34,7 +34,6 @@ export default {
     const mailBody = encodeURIComponent('Hello,\n\n')
     // "holds twenty for a boardroom day and sixty for a reception": the two numbers, as the original words them.
     const [, boardroom = '', reception = ''] = events.answer.match(/holds (\w+) for a boardroom day and (\w+) for a reception/) || []
-    const eventsPack = events.answer.replace(/^[^.]*\.\s*/, '').replace(c.eventsEmail, '')
 
     // The other way in sits beside the form on wide screens and below it on narrow ones. Focus must follow what is seen
     // (WCAG 2.4.3), so it is in the markup at both places and 50-contact.css displays exactly one of them.
@@ -101,7 +100,7 @@ export default {
   <div class="contact-events__text">
     <h2 class="contact-events__title" id="events-title">Weddings, boardroom days and events at ${house.name}</h2>
     <p>${house.description}</p>
-    <p>Write to <a href="mailto:${c.eventsEmail}">${c.eventsEmail}</a>${eventsPack.replace(/^Write to\s*/, ' ')}</p>
+    <p>For the events pack, phone the front desk on <a href="${c.phoneHref}">${c.phone}</a> and we will send it to you. <a href="mailto:${c.eventsEmail}">${c.eventsEmail}</a> is an example address in this demo.</p>
     <p>${house.name} is also a private residence to stay in, sleeping up to ${house.guests}, from ${price(house.price)} ${house.priceUnit}. We do not publish event prices, so ask for one in your message. ${data.priceNotice}</p>
     <p><a class="link" href="${href('stay', 'blue-mahoe-house')}">See ${house.name}</a></p>
   </div>

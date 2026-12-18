@@ -36,7 +36,7 @@ export default {
       'spa-day-guests': { label: 'See the Bath House treatments', href: href('spa') },
       'children': { label: `See ${villa.name}`, href: href('stay', villa.id) },
       'cancellation-policy': { label: 'Read the full policy', href: href('policies') },
-      'events-and-weddings': { label: `Write to ${data.contact.eventsEmail} ${data.contact.emailNote}`, href: `mailto:${data.contact.eventsEmail}` },
+      'events-and-weddings': { label: 'Phone the front desk', href: data.contact.phoneHref },
       'wifi-and-work': { label: `See ${mahoe.name}`, href: href('stay', mahoe.id) },
     }
 

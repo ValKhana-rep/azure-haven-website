@@ -470,7 +470,7 @@ const siteData = {
         id: "events-and-weddings",
         question: "Can I host a business function or a wedding?",
         answer:
-          "Blue Mahoe House holds twenty for a boardroom day and sixty for a reception. Write to events@azurehaven.example (example address) and we will send the pack.",
+          "Blue Mahoe House holds twenty for a boardroom day and sixty for a reception. For the events pack, phone the front desk on +1 (876) 899-5492 and we will send it to you. events@azurehaven.example is an example address in this demo.",
         // Event pricing not stated.
       },
       {
