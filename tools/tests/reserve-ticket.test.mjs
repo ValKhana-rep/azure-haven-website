@@ -1,5 +1,6 @@
 // The connected reservation form's Helpdesk ticket (S3-9, src/connected/assets/js/reserve-ticket.js): the payload builder,
-// the dedupe lookup, the idempotent submit (in-flight lock, retry reuses the saved record) and the failure state.
+// the owner lookup (by reference, never by subject), the idempotent submit (in-flight lock, retry reuses the saved record),
+// the unknown-delivery resolution on a later visit, and the one status line on the saved view.
 // Run: node --test tools/tests/reserve-ticket.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -57,23 +58,20 @@ test('the payload builder does not depend on a missing field', () => {
 
 test('a reference that is not AH-plus-six capitals or digits is refused before anything is sent', () => {
   for (const bad of ['', 'AH-7K3M9', 'AH-7K3M9Q%', 'AH-7K3M9Q_', 'ah-7k3m9q x', "AH-7K3M9Q' OR 1=1"]) {
-    assert.throws(() => T.buildLookupPayload(bad), (e) => e.code === 'bad-ref', bad)
+    assert.throws(() => T.buildLookupUrl(bad), (e) => e.code === 'bad-ref', bad)
     assert.throws(() => T.subjectFor({ ref: bad, kind: 'stay' }), (e) => e.code === 'bad-ref', bad)
   }
   assert.equal(T.normRef(' ah-7k3m9q '), 'AH-7K3M9Q')
 })
 
-test('the dedupe lookup searches the subject for the reference, one row', () => {
-  assert.deepEqual(plain(T.buildLookupPayload('ah-7k3m9q')), {
-    doctype: 'HD Ticket',
-    fields: ['name'],
-    filters: [['HD Ticket', 'subject', 'like', '%AH-7K3M9Q%']],
-    limit_page_length: 1,
-  })
+test('the owner lookup is the ACC find_my_ticket endpoint with the reference as its only argument', () => {
+  assert.equal(T.FIND_URL, '/api/method/ai_call_center.api.ticket_ref.find_my_ticket')
+  assert.equal(T.buildLookupUrl('ah-7k3m9q'), T.FIND_URL + '?ref=AH-7K3M9Q')
+  assert.doesNotMatch(T.buildLookupUrl('AH-7K3M9Q'), /subject|filters|frappe\.client/)
 })
 
 test('every endpoint is a same-origin path: no host, no protocol-relative URL', () => {
-  for (const url of [T.NEW_URL, T.LIST_URL]) {
+  for (const url of [T.NEW_URL, T.FIND_URL]) {
     assert.ok(url.startsWith('/api/method/'), url)
     assert.ok(!url.startsWith('//'), url)
     assert.doesNotMatch(url, /^https?:|\/\/[a-z0-9.-]+\./i, url)
@@ -81,37 +79,77 @@ test('every endpoint is a same-origin path: no host, no protocol-relative URL', 
   assert.equal(T.NEW_URL, '/api/method/helpdesk.helpdesk.doctype.hd_ticket.api.new')
 })
 
-/** A fake io that records calls. replies: array of replies in order, or a function(path, body). */
-function fakeIo(replies) {
+// ---- fakes -------------------------------------------------------------------------------------------------------------
+
+const settle = (r) => (r instanceof Error ? Promise.reject(r) : Promise.resolve(r))
+const NONE = { message: { ticket: null } }
+const FOUND = (name) => ({ message: { ticket: name } })
+const CREATED = (name) => ({ message: { name } })
+const DUP = () => Object.assign(new Error('exists'), { code: 'http-417', excType: 'UniqueValidationError' })
+const TIMEOUT = () => Object.assign(new Error('timeout'), { code: 'timeout' })
+const REFUSED = (status, exc) => Object.assign(new Error('refused'), { code: 'http-' + status, excType: exc })
+const refOf = (url) => new URL(url, 'http://fake.invalid').searchParams.get('ref')
+
+/** A fake io. handler(method, pathOrUrl, body) returns a reply or an Error. calls: the path of each request (query dropped). */
+function fakeIo(handler) {
   const calls = []
-  let i = 0
   return {
     calls,
-    post(path, body) {
-      calls.push({ path, body })
-      const r = typeof replies === 'function' ? replies(path, body) : replies[i++]
-      return r instanceof Error ? Promise.reject(r) : Promise.resolve(r)
-    },
+    get(url) { calls.push(url.split('?')[0]); return settle(handler('GET', url)) },
+    post(p, body) { calls.push(p); return settle(handler('POST', p, body)) },
   }
 }
+/** A handler that answers the calls in order, whatever the method. */
+function seq(...replies) {
+  let i = 0
+  return () => replies[Math.min(i++, replies.length - 1)]
+}
 
-test('sendTicket: an existing ticket with the reference is reused, nothing is created', async () => {
-  const io = fakeIo([{ message: [{ name: 'HD-TKT-0001' }] }])
+test('sendTicket: this guest already has a ticket for the reference, so it is reused and nothing is created', async () => {
+  const io = fakeIo((method) => (method === 'GET' ? FOUND('HD-TKT-0001') : assert.fail('no create')))
   assert.equal(await T.sendTicket(REC, io), 'HD-TKT-0001')
-  assert.equal(io.calls.length, 1)
-  assert.equal(io.calls[0].path, T.LIST_URL)
+  assert.deepEqual(io.calls, [T.FIND_URL])
 })
 
 test('sendTicket: no ticket yet, so one is created with the payload', async () => {
-  const io = fakeIo([{ message: [] }, { message: { name: 'HD-TKT-0002' } }])
+  const io = fakeIo(seq(NONE, CREATED('HD-TKT-0002')))
   assert.equal(await T.sendTicket(REC, io), 'HD-TKT-0002')
-  assert.deepEqual(io.calls.map((c) => c.path), [T.LIST_URL, T.NEW_URL])
-  assert.deepEqual(io.calls[1].body, T.buildTicketPayload(REC))
+  assert.deepEqual(io.calls, [T.FIND_URL, T.NEW_URL])
 })
 
 test('sendTicket: a create that returns no ticket name is a failure, with the fallback message', async () => {
-  const io = fakeIo([{ message: [] }, { message: {} }])
+  const io = fakeIo(seq(NONE, { message: {} }))
   await assert.rejects(T.sendTicket(REC, io), (e) => e.code === 'no-ticket' && e.message === T.FAILED)
+})
+
+test('lookup by endpoint after the subject is edited: the ticket is still found, and no second ticket is made', async () => {
+  // The ticket's subject was edited (the reference is gone from it). The owner lookup matches acc_request_ref for the
+  // signed-in guest only, so the edit does not matter.
+  const server = { session: 'guest-a', rows: [{ ref: 'AH-7K3M9Q', owner: 'guest-a', name: 'HD-TKT-0040', subject: 'Please call me about my stay' }], creates: 0 }
+  const io = fakeIo((method, p) => {
+    if (method === 'GET') {
+      const row = server.rows.find((r) => r.ref === refOf(p) && r.owner === server.session)
+      return row ? FOUND(row.name) : NONE
+    }
+    server.creates++
+    return CREATED('HD-TKT-9999')
+  })
+  assert.equal(await T.sendTicket(REC, io), 'HD-TKT-0040')
+  assert.deepEqual(io.calls, [T.FIND_URL], 'the subject is never searched and no create is sent')
+  assert.equal(server.creates, 0)
+})
+
+test('the owner lookup never returns another guest\'s ticket: a ticket owned by someone else is not reused', async () => {
+  const server = { session: 'guest-b', rows: [{ ref: 'AH-7K3M9Q', owner: 'guest-a', name: 'HD-TKT-0041' }] }
+  const io = fakeIo((method, p) => {
+    if (method === 'GET') {
+      const row = server.rows.find((r) => r.ref === refOf(p) && r.owner === server.session)
+      return row ? FOUND(row.name) : NONE
+    }
+    return CREATED('HD-TKT-0042')
+  })
+  assert.equal(await T.sendTicket(REC, io), 'HD-TKT-0042')
+  assert.deepEqual(io.calls, [T.FIND_URL, T.NEW_URL])
 })
 
 /** deps for makeSubmit: a save that counts, a send that replays a script of outcomes, and a markSent log. */
@@ -253,32 +291,28 @@ test('a retry after a page reload reuses the pending reference: no second saved 
   assert.deepEqual(b.store.pending, {}, 'the pending reference is cleared once the ticket exists')
 })
 
-test('after a reload the lookup finds the ticket a lost reply left behind: one ticket in total', async () => {
+test('after a reload the owner lookup finds the ticket a lost reply left behind: one ticket in total', async () => {
   const b = browserStore()
-  const server = { tickets: [], lookups: [], creates: 0, loseNextReply: true }
-  const io = {
-    post(path, body) {
-      if (path === T.LIST_URL) {
-        const ref = body.filters[0][3].slice(1, -1)
-        server.lookups.push(body.filters[0][3])
-        const hit = server.tickets.find((t) => t.subject.includes(ref))
-        return Promise.resolve({ message: hit ? [{ name: hit.name }] : [] })
-      }
-      server.creates++
-      const name = 'HD-TKT-' + server.creates
-      server.tickets.push({ name, subject: body.doc.subject })
-      if (server.loseNextReply) { server.loseNextReply = false; return Promise.reject(new Error('reply lost')) }
-      return Promise.resolve({ message: { name } })
-    },
-  }
+  const server = { tickets: [], creates: 0, loseNextReply: true }
+  const io = fakeIo((method, p, body) => {
+    if (method === 'GET') {
+      const hit = server.tickets.find((t) => t.ref === refOf(p))
+      return hit ? FOUND(hit.name) : NONE
+    }
+    server.creates++
+    const name = 'HD-TKT-' + server.creates
+    server.tickets.push({ name, ref: body.doc.acc_request_ref })
+    if (server.loseNextReply) { server.loseNextReply = false; return TIMEOUT() }
+    return CREATED(name)
+  })
   const send = (saved) => T.sendTicket(saved, io)
   const first = T.makeSubmit({ ...b, send, markSent() {} })
-  await assert.rejects(first(REC), (e) => e.code === 'send-failed')
+  await assert.rejects(first(REC), (e) => e.code === 'unknown')
   const second = T.makeSubmit({ ...b, send, markSent() {} })
   const out = await second(REC)
   assert.equal(server.creates, 1, 'the server holds one ticket')
   assert.equal(out.ticket, 'HD-TKT-1')
-  assert.deepEqual(server.lookups, ['%AH-7K3M9Q%', '%AH-7K3M9Q%'], 'both attempts search for the same reference')
+  assert.deepEqual(io.calls, [T.FIND_URL, T.NEW_URL, T.FIND_URL], 'the retry looks first and finds the ticket: no second create')
 })
 
 test('a withdrawn or deleted saved record is not reused: the retry saves a new one', async () => {
@@ -369,33 +403,6 @@ test('My stays state per saved request: sent, not yet sent, or none when withdra
 
 // --- S3-9 atomic reference: the create carries the reference, a duplicate is a lookup, an unclear reply is "checking" ---
 
-/** A Helpdesk stand-in with the server's rules: one ticket per reference (the ACC unique key), and an insert that can
-    still be processing when the client gives up. The lookup sees committed tickets only. */
-function slowInsertServer() {
-  const io = { calls: [], rows: [], finishers: {} }
-  const inFlight = {}
-  let n = 0
-  const duplicate = () => Promise.reject(Object.assign(new Error('exists'), { code: 'http-417', excType: 'UniqueValidationError' }))
-  io.post = (path, body) => {
-    io.calls.push(path)
-    if (path === T.LIST_URL) {
-      const ref = body.filters[0][3].slice(1, -1)
-      const hit = io.rows.find((r) => r.subject.includes(ref))
-      return Promise.resolve({ message: hit ? [{ name: hit.name }] : [] })
-    }
-    const ref = body.doc.acc_request_ref
-    if (io.rows.some((r) => r.ref === ref)) return duplicate()
-    if (inFlight[ref]) return inFlight[ref].then(duplicate) // waits for the insert in progress, as the unique index does
-    const name = 'HD-TKT-' + ++n
-    const insert = new Promise((resolve) => { io.finishers[ref] = () => resolve() })
-    inFlight[ref] = insert
-    insert.then(() => io.rows.push({ ref, name, subject: body.doc.subject }))
-    // the client gives up with no reply; the insert itself carries on in the server
-    return Promise.reject(Object.assign(new Error('timeout'), { code: 'timeout' }))
-  }
-  return io
-}
-
 test('the create carries the plain reference in acc_request_ref, and the subject still carries it', () => {
   const body = T.buildTicketPayload({ ...REC, ref: ' ah-7k3m9q ' })
   assert.equal(body.doc.acc_request_ref, 'AH-7K3M9Q')
@@ -403,43 +410,59 @@ test('the create carries the plain reference in acc_request_ref, and the subject
 })
 
 test('a create refused as a duplicate reference is a lookup: the existing ticket is returned, nothing is thrown', async () => {
-  const io = fakeIo((path) => (path === T.LIST_URL
-    ? { message: [] }
-    : Promise.reject(Object.assign(new Error('x'), { code: 'http-417', excType: 'UniqueValidationError' }))))
-  let lookups = 0
-  const origPost = io.post
-  io.post = (path, body) => {
-    if (path === T.LIST_URL && ++lookups === 2) { io.calls.push({ path, body }); return Promise.resolve({ message: [{ name: 'HD-TKT-0010' }] }) }
-    return origPost(path, body)
-  }
+  const io = fakeIo(seq(NONE, DUP(), FOUND('HD-TKT-0010')))
   assert.equal(await T.sendTicket(REC, io), 'HD-TKT-0010')
-  assert.deepEqual(io.calls.map((c) => c.path), [T.LIST_URL, T.NEW_URL, T.LIST_URL])
+  assert.deepEqual(io.calls, [T.FIND_URL, T.NEW_URL, T.FIND_URL])
 })
 
 test('a duplicate refusal with no ticket found after it is an unknown delivery, not a failed one', async () => {
-  const io = fakeIo((path) => (path === T.LIST_URL
-    ? { message: [] }
-    : Promise.reject(Object.assign(new Error('x'), { code: 'http-417', excType: 'UniqueValidationError' }))))
+  const io = fakeIo((method) => (method === 'GET' ? NONE : DUP()))
   await assert.rejects(T.sendTicket(REC, io), (e) => e.code === 'unknown' && e.message === T.UNKNOWN)
 })
 
 test('a validation refusal (not a duplicate) is a plain failure: the create did not happen', async () => {
-  const io = fakeIo((path) => (path === T.LIST_URL
-    ? { message: [] }
-    : Promise.reject(Object.assign(new Error('bad'), { code: 'http-417', excType: 'ValidationError' }))))
+  const io = fakeIo((method) => (method === 'GET' ? NONE : REFUSED(417, 'ValidationError')))
   await assert.rejects(T.sendTicket(REC, io), (e) => e.code === 'http-417')
 })
 
 test('a create with no reply (timeout, dropped connection or 5xx) is unknown; a 4xx refusal is not', async () => {
   for (const code of ['timeout', 'network', 'http-502', 'http-504']) {
     assert.equal(T.isAmbiguous({ code }), true, code)
-    const io = fakeIo((path) => (path === T.LIST_URL ? { message: [] } : Promise.reject(Object.assign(new Error('x'), { code }))))
+    const io = fakeIo((method) => (method === 'GET' ? NONE : Object.assign(new Error('x'), { code })))
     await assert.rejects(T.sendTicket(REC, io), (e) => e.code === 'unknown' && e.message === T.UNKNOWN, code)
   }
   for (const code of ['http-403', 'http-417', 'no-session']) {
     assert.equal(T.isAmbiguous({ code }), false, code)
   }
 })
+
+/** A Helpdesk stand-in with the server's rules: one ticket per reference (the ACC unique key), and an insert that can
+    still be processing when the client gives up. The owner lookup sees committed tickets only. */
+function slowInsertServer() {
+  const io = { calls: [], rows: [], finishers: {} }
+  const inFlight = {}
+  let n = 0
+  const duplicate = () => Promise.reject(DUP())
+  io.get = (url) => {
+    io.calls.push(url.split('?')[0])
+    const ref = refOf(url)
+    const hit = io.rows.find((r) => r.ref === ref)
+    return Promise.resolve(hit ? FOUND(hit.name) : NONE)
+  }
+  io.post = (p, body) => {
+    io.calls.push(p)
+    const ref = body.doc.acc_request_ref
+    if (io.rows.some((r) => r.ref === ref)) return duplicate()
+    if (inFlight[ref]) return inFlight[ref].then(duplicate) // waits for the insert in progress, as the unique index does
+    const name = 'HD-TKT-' + ++n
+    const insert = new Promise((resolve) => { io.finishers[ref] = () => resolve() })
+    inFlight[ref] = insert
+    insert.then(() => io.rows.push({ ref, name }))
+    // the client gives up with no reply; the insert itself carries on in the server
+    return Promise.reject(TIMEOUT())
+  }
+  return io
+}
 
 test('Sol scenario: a create still processing when the client gives up, then a retry, gives ONE ticket', async () => {
   const io = slowInsertServer()
@@ -452,7 +475,7 @@ test('Sol scenario: a create still processing when the client gives up, then a r
   io.finishers['AH-7K3M9Q']() // the first insert commits now
   assert.equal(await retry, 'HD-TKT-1')
   assert.equal(io.rows.length, 1, 'the server holds one ticket')
-  assert.deepEqual(io.calls, [T.LIST_URL, T.NEW_URL, T.LIST_URL, T.NEW_URL, T.LIST_URL])
+  assert.deepEqual(io.calls, [T.FIND_URL, T.NEW_URL, T.FIND_URL, T.NEW_URL, T.FIND_URL])
 })
 
 test('Sol scenario through the submit: the timed-out attempt is checking, the retry marks it sent, one ticket in total', async () => {
@@ -479,18 +502,65 @@ test('Sol scenario through the submit: the timed-out attempt is checking, the re
   assert.equal(io.rows.length, 1)
 })
 
-test('checkUnknown on a later visit: a found ticket is sent, a missing one is cleared, a failed lookup stays unknown', async () => {
-  const io = {
-    post(path, body) {
-      const ref = body.filters[0][3].slice(1, -1)
-      if (ref === 'AH-7K3M9Q') return Promise.resolve({ message: [{ name: 'HD-TKT-0020' }] })
-      if (ref === 'AH-2B4C6D') return Promise.resolve({ message: [] })
-      return Promise.reject(Object.assign(new Error('down'), { code: 'network' }))
-    },
-  }
-  const res = await T.checkUnknown(['AH-7K3M9Q', 'AH-2B4C6D', 'AH-3C5D7E'], io)
-  assert.deepEqual(plain(res.found), { 'AH-7K3M9Q': 'HD-TKT-0020' })
-  assert.deepEqual(plain(res.cleared), ['AH-2B4C6D'])
+// --- unknown delivery on a later visit: the create is sent again; an empty lookup never clears it ---
+
+test('an empty lookup does not clear an unknown delivery: the create is sent again, times out, and the ref stays unknown', async () => {
+  const io = fakeIo((method) => (method === 'GET' ? NONE : TIMEOUT()))
+  const res = await T.checkUnknown([REC], io)
+  assert.deepEqual(plain(res.found), {})
+  assert.deepEqual(plain(res.settled), [], 'not settled: the unknown flag must stay')
+  assert.deepEqual(io.calls, [T.FIND_URL, T.NEW_URL])
+})
+
+test('unknown resolves by resend: the same create (same reference) succeeds, so the ticket is found and recorded', async () => {
+  const io = fakeIo((method) => (method === 'GET' ? NONE : CREATED('HD-TKT-0050')))
+  const res = await T.checkUnknown([REC], io)
+  assert.deepEqual(plain(res.found), { 'AH-7K3M9Q': 'HD-TKT-0050' })
+  assert.deepEqual(plain(res.settled), [])
+  assert.equal(io.calls.at(-1), T.NEW_URL)
+  assert.equal(io.calls.length, 2, 'lookup then the resend, no further request')
+})
+
+test('unknown resolves by resend: a duplicate refusal is followed by the owner lookup, which finds the ticket', async () => {
+  const io = fakeIo(seq(NONE, DUP(), FOUND('HD-TKT-0051')))
+  const res = await T.checkUnknown([REC], io)
+  assert.deepEqual(plain(res.found), { 'AH-7K3M9Q': 'HD-TKT-0051' })
+  assert.deepEqual(io.calls, [T.FIND_URL, T.NEW_URL, T.FIND_URL])
+})
+
+test('unknown resolves by resend: a refused create (not a duplicate) settles the request as not sent; it is not found', async () => {
+  const io = fakeIo((method) => (method === 'GET' ? NONE : REFUSED(403, 'PermissionError')))
+  const res = await T.checkUnknown([REC], io)
+  assert.deepEqual(plain(res.found), {})
+  assert.deepEqual(plain(res.settled), ['AH-7K3M9Q'], 'the unknown flag may clear; the request stays pending for a retry')
+})
+
+test('unknown resolves by resend: an unclear reply to the resend leaves the reference unknown', async () => {
+  const io = fakeIo((method) => (method === 'GET' ? NONE : Object.assign(new Error('x'), { code: 'http-502' })))
+  const res = await T.checkUnknown([REC], io)
+  assert.deepEqual(plain(res.found), {})
+  assert.deepEqual(plain(res.settled), [])
+})
+
+test('the unknown check handles several saved requests, each on its own reference', async () => {
+  const second = { ...REC, ref: 'AH-2B4C6D', itemName: 'Yard cooking class' }
+  const io = fakeIo((method, p, body) => {
+    if (method === 'GET') return NONE
+    return body.doc.acc_request_ref === 'AH-2B4C6D' ? CREATED('HD-TKT-0061') : TIMEOUT()
+  })
+  const res = await T.checkUnknown([REC, second], io)
+  assert.deepEqual(plain(res.found), { 'AH-2B4C6D': 'HD-TKT-0061' })
+  assert.deepEqual(plain(res.settled), [])
+})
+
+// --- the one status line on the saved view ---
+
+test('the saved view gets one status: sent wins over unknown, so the view never shows both', () => {
+  const ref = 'AH-7K3M9Q'
+  assert.equal(T.savedStatus('ah-7k3m9q', { [ref]: 'HD-TKT-0070' }, [ref]), 'sent', 'sent and unknown together: sent only')
+  assert.equal(T.savedStatus(ref, {}, [ref]), 'checking')
+  assert.equal(T.savedStatus(ref, {}, []), null, 'neither: no status line')
+  assert.equal(T.savedStatus('AH-2B4C6D', { [ref]: 'HD-TKT-0070' }, [ref]), null, 'another reference is neither sent nor unknown by this one')
 })
 
 test('My stays: a delivery with no clear reply shows checking, not not-sent; a sent one still shows sent', () => {

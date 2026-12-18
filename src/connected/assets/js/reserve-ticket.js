@@ -4,18 +4,21 @@
    It wraps AH.booking.submitReservation (booking-core.js must load first): the request is still saved in this browser
    first, then a Helpdesk ticket is created through the native portal endpoint, with the booking reference in the subject.
    Idempotent: a second press while a send is in flight returns the same promise; a retry after a failed send reuses the
-   saved record; before a create, the server is asked for a ticket that already carries the reference.
+   saved record; before a create, the server is asked (the owner lookup, by reference) for this guest's ticket for it. The
+   create carries the reference as acc_request_ref, and the server keeps one ticket per reference.
    The pending reference (the saved record whose ticket is not created yet) is kept in this browser under PENDING_KEY as
    reference -> fingerprint of the request, so a retry after a page reload reuses the same record and reference. No name,
    email, phone or note is kept there, and no code or token.
    My stays (connected): the page gets a "sent" or "not yet sent" line per saved request (decorateStays).
-   Every URL is a same-origin path. No host, no XMLHttpRequest. The one fetch( here is the sign-in token read (see notes). */
+   Every URL is a same-origin path. No host, no XMLHttpRequest. The fetch( calls here are the owner lookup, the create and
+   the sign-in token read (see notes). */
 (function () {
   'use strict'
 
   var TICKET_TYPE = 'Booking' // the Helpdesk ticket type for booking-category requests (C2)
   var NEW_URL = '/api/method/helpdesk.helpdesk.doctype.hd_ticket.api.new'
-  var LIST_URL = '/api/method/frappe.client.get_list'
+  // The owner lookup (ACC whitelisted GET): {"ticket": name} or {"ticket": null} for the signed-in guest's own ticket only.
+  var FIND_URL = '/api/method/ai_call_center.api.ticket_ref.find_my_ticket'
   var PORTAL_URL = '/help/my-tickets' // read once for the sign-in token when the page has none
   var MY_TICKETS = '/help/my-tickets'
   var SENT_KEY = 'azurehaven.sent.v1'
@@ -65,7 +68,7 @@
     return rows.filter(function (r) { return r[1] !== '' && r[1] !== undefined && r[1] !== null })
   }
 
-  /** Subject: "Booking request AH-7K3M9Q: Sea Grape Suite". The reference is what the lookup searches for. */
+  /** Subject: "Booking request AH-7K3M9Q: Sea Grape Suite". The subject is for staff reading; recovery never searches it. */
   function subjectFor(rec) {
     var ref = validRef(normRef(rec.ref))
     var item = String(rec.itemName || rec.kind || 'Request').slice(0, 80)
@@ -89,29 +92,27 @@
     }
   }
 
-  /** The dedupe lookup: a ticket this guest can read whose subject already carries the reference. */
-  function buildLookupPayload(ref) {
-    return {
-      doctype: 'HD Ticket',
-      fields: ['name'],
-      filters: [['HD Ticket', 'subject', 'like', '%' + validRef(normRef(ref)) + '%']],
-      limit_page_length: 1,
-    }
+  /** The owner lookup URL for a reference. The server matches acc_request_ref for the signed-in guest only, so the
+      subject text (which a guest or staff member may edit) plays no part. */
+  function buildLookupUrl(ref) {
+    return FIND_URL + '?ref=' + encodeURIComponent(validRef(normRef(ref)))
   }
 
-  /** The ticket name for a reference, or null when none exists yet. */
+  /** The ticket name for a reference, or null when this guest has none for it yet. Only a reply that names a ticket
+      counts: an empty or unclear reply is null, and a null never settles an unknown delivery by itself. */
   function lookupTicket(ref, io) {
-    return io.post(LIST_URL, buildLookupPayload(ref)).then(function (found) {
-      var hit = found && found.message && found.message[0]
-      return hit && hit.name ? hit.name : null
+    return io.get(buildLookupUrl(ref)).then(function (reply) {
+      var m = reply && reply.message
+      return m && typeof m.ticket === 'string' && m.ticket ? m.ticket : null
     })
   }
 
   /**
-   * Creates the ticket, unless one with the reference already exists. io.post(path, body) returns a Promise of the JSON
-   * reply (it rejects with err.code, and err.excType from the server's exc_type on an error reply). Resolves to the
-   * ticket name. A duplicate-reference refusal means an earlier create holds the reference (still processing, or done),
-   * so the ticket is looked up. A failure with no clear reply rejects with code 'unknown': the create may have happened.
+   * Creates the ticket, unless this guest already has one for the reference. io.get(url) and io.post(path, body) return a
+   * Promise of the JSON reply (they reject with err.code, and err.excType from the server's exc_type on an error reply).
+   * Resolves to the ticket name. A duplicate-reference refusal means an earlier create holds the reference (still
+   * processing, or done), so the owner lookup is asked again. A failure with no clear reply rejects with code 'unknown':
+   * the create may have happened. A refusal (4xx, not a duplicate) rejects as itself: no ticket was made.
    */
   function sendTicket(rec, io) {
     var ref = validRef(normRef(rec.ref))
@@ -138,17 +139,20 @@
   }
 
   /**
-   * On a later visit: asks the Helpdesk about each reference whose delivery was unknown. Resolves to { found: { ref: name },
-   * cleared: [ref] }. A reference with no ticket is cleared (it stays saved and pending, so a retry is safe). A failed
-   * lookup is neither: it stays unknown.
+   * On a later visit: resolves each saved request whose delivery was unknown by sending its create again (sendTicket, the
+   * same reference, so the server's one-ticket rule decides). Resolves to { found: { ref: name }, settled: [ref] }.
+   * found: the ticket exists now. settled: the create was refused (not a duplicate), so no ticket was made; the request
+   * stays saved and pending for a retry. Anything else stays unknown. An empty lookup never clears an unknown delivery.
    */
-  function checkUnknown(refs, io) {
-    var out = { found: {}, cleared: [] }
-    return Promise.all(refs.map(function (ref) {
-      return lookupTicket(ref, io).then(function (name) {
-        if (name) out.found[ref] = name
-        else out.cleared.push(ref)
-      }, function () { /* still unknown */ })
+  function checkUnknown(records, io) {
+    var out = { found: {}, settled: [] }
+    return Promise.all(records.map(function (rec) {
+      var ref = normRef(rec.ref)
+      return Promise.resolve().then(function () { return sendTicket(rec, io) }).then(function (name) {
+        out.found[ref] = name
+      }, function (err) {
+        if (err && err.code !== 'unknown') out.settled.push(ref)
+      })
     })).then(function () { return out })
   }
 
@@ -176,6 +180,12 @@
     if (withdrawn) return 'none'
     if (sent && Object.prototype.hasOwnProperty.call(sent, normRef(ref))) return 'sent'
     return unknown && unknown.indexOf(normRef(ref)) !== -1 ? 'checking' : 'unsent'
+  }
+  /** The one status line of a saved request on the reserve page: 'sent', 'checking', or null for none. Sent wins over
+      unknown, so the page never shows both. */
+  function savedStatus(ref, sent, unknown) {
+    var s = stayState(ref, sent, false, unknown)
+    return s === 'sent' || s === 'checking' ? s : null
   }
 
   /**
@@ -257,10 +267,11 @@
   }
 
   var api = {
-    TICKET_TYPE: TICKET_TYPE, NEW_URL: NEW_URL, LIST_URL: LIST_URL, FAILED: FAILED, PENDING_KEY: PENDING_KEY,
+    TICKET_TYPE: TICKET_TYPE, NEW_URL: NEW_URL, FIND_URL: FIND_URL, FAILED: FAILED, PENDING_KEY: PENDING_KEY,
     subjectFor: subjectFor, descriptionFor: descriptionFor, buildTicketPayload: buildTicketPayload,
-    buildLookupPayload: buildLookupPayload, sendTicket: sendTicket, checkUnknown: checkUnknown, makeSubmit: makeSubmit,
-    normRef: normRef, fingerprint: fingerprint, stayState: stayState, isAmbiguous: isAmbiguous, UNKNOWN: UNKNOWN,
+    buildLookupUrl: buildLookupUrl, sendTicket: sendTicket, checkUnknown: checkUnknown, makeSubmit: makeSubmit,
+    normRef: normRef, fingerprint: fingerprint, stayState: stayState, savedStatus: savedStatus,
+    isAmbiguous: isAmbiguous, UNKNOWN: UNKNOWN,
   }
 
   /* ---------------- browser wiring (not reached in Node) ---------------- */
@@ -283,31 +294,43 @@
     return tokenPromise
   }
 
-  function post(path, body) {
-    return token().then(function (csrf) {
-      var ctrl = typeof AbortController === 'function' ? new AbortController() : null
-      var timer = ctrl ? setTimeout(function () { ctrl.abort() }, TIMEOUT_MS) : null
-      return fetch(path, {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Frappe-CSRF-Token': csrf },
-        body: JSON.stringify(body),
-        signal: ctrl ? ctrl.signal : undefined,
-      }).then(function (r) {
-        if (r.ok) return r.json()
-        // an error reply: keep the server's exception class (exc_type), e.g. UniqueValidationError, never its text
-        return r.json().catch(function () { return {} }).then(function (body) {
-          var e = coded('http-' + r.status, FAILED)
-          e.excType = body && typeof body.exc_type === 'string' ? body.exc_type : ''
-          throw e
-        })
-      }).finally(function () { if (timer) clearTimeout(timer) })
-    }).catch(function (err) {
+  /** One same-origin request with a timeout. An error reply keeps the server's exception class (exc_type, e.g.
+      UniqueValidationError), never its text. */
+  function call(url, init) {
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null
+    var timer = ctrl ? setTimeout(function () { ctrl.abort() }, TIMEOUT_MS) : null
+    init.credentials = 'same-origin'
+    init.cache = 'no-store'
+    if (ctrl) init.signal = ctrl.signal
+    return fetch(url, init).then(function (r) {
+      if (r.ok) return r.json()
+      return r.json().catch(function () { return {} }).then(function (body) {
+        var e = coded('http-' + r.status, FAILED)
+        e.excType = body && typeof body.exc_type === 'string' ? body.exc_type : ''
+        throw e
+      })
+    }).finally(function () { if (timer) clearTimeout(timer) })
+  }
+  /** Maps a transport failure to a code: an aborted request got no reply, so the server may still have processed it. */
+  function transport(p) {
+    return p.catch(function (err) {
       if (err && err.code) throw err
-      // an aborted request got no reply: the server may still have processed it
       throw err && err.name === 'AbortError' ? coded('timeout', FAILED) : coded('network', FAILED)
     })
+  }
+  /** The owner lookup: GET, no token needed (the session cookie identifies the guest). */
+  function getJson(url) {
+    return transport(call(url, { method: 'GET', headers: { Accept: 'application/json' } }))
+  }
+  /** The create: POST with the sign-in token. */
+  function postJson(path, body) {
+    return transport(token().then(function (csrf) {
+      return call(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Frappe-CSRF-Token': csrf },
+        body: JSON.stringify(body),
+      })
+    }))
   }
 
   function readSent() { try { return JSON.parse(window.localStorage.getItem(SENT_KEY) || '{}') || {} } catch (e) { return {} } }
@@ -338,20 +361,31 @@
     if (on) list.push(r)
     writeUnknown(list)
   }
-  /** On a visit: resolves each unknown delivery by lookup. Found: the ticket is recorded as sent. Not found or the lookup
-      failed: the reference stays saved and pending, and a retry sends it (the server refuses a second ticket for it). */
+  /** The saved record in this browser for a reference (through AH.booking), or null when there is none. */
+  function findSaved(ref) {
+    var b = window.AH && window.AH.booking
+    if (!b || typeof b.get !== 'function') return null
+    try { return b.get(ref) || null } catch (e) { return null }
+  }
+  /** On a visit: resends the create of each unknown delivery (see checkUnknown). A ticket found is recorded as sent and its
+      pending entry is cleared. A refused create clears the unknown flag and leaves the request pending for a retry. A
+      reference with no saved record here, or with an unclear reply, stays unknown. */
   function resolveUnknownOnVisit(onDone) {
     var refs = readUnknown()
     if (!refs.length) return
-    checkUnknown(refs, { post: post }).then(function (res) {
+    var records = refs.map(findSaved).filter(function (r) { return r && r.ref && r.status !== 'withdrawn' })
+    if (!records.length) return
+    checkUnknown(records, { get: getJson, post: postJson }).then(function (res) {
       var found = Object.keys(res.found)
       if (found.length) {
         var sent = readSent()
-        found.forEach(function (ref) { sent[ref] = res.found[ref] })
+        var pend = readPending()
+        found.forEach(function (ref) { sent[ref] = res.found[ref]; delete pend[ref] })
         writeSent(sent)
+        try { writePending(pend) } catch (e) { /* a stale pending entry only means a retry reuses it: the lookup finds the ticket */ }
       }
-      var done = found.concat(res.cleared)
-      writeUnknown(refs.filter(function (r) { return done.indexOf(r) === -1 }))
+      var done = found.concat(res.settled.map(normRef))
+      writeUnknown(readUnknown().filter(function (r) { return done.indexOf(r) === -1 }))
       if (onDone) onDone()
     }).catch(function () { /* nothing changes: the references stay unknown */ })
   }
@@ -426,11 +460,11 @@
       save: function (record) { return save.call(booking, record) },
       send: function (saved) {
         if (announce) announce.textContent = 'Sending your request to the Haven.'
-        return sendTicket(saved, { post: post })
+        return sendTicket(saved, { get: getJson, post: postJson })
       },
       loadPending: readPending,
       storePending: writePending,
-      // The saved record a retry after a reload reuses (its reference is the one the lookup searches for).
+      // The saved record a retry after a reload reuses.
       find: function (ref) { return get.call(booking, ref) },
       setUnknown: setUnknown,
       markSent: function (ref, name) {
@@ -447,38 +481,35 @@
       return name ? Object.assign({}, r, { delivery: 'sent', ticket: name }) : r
     }
 
-    /* The saved view is built by reserve.js, which shows the "send" link and the "not yet sent" lines. For a sent request
-       this hides them and adds one line of confirmation; for an unknown delivery it adds the checking line. It runs after
-       reserve.js has drawn the view. */
+    /* The saved view is built by reserve.js, which shows the "send" link. This adds exactly one status line for the request
+       (sent, or delivery unknown; none when neither) and removes any status line an earlier run added, so the view never
+       shows two. For a sent request it also hides the "send" links. It runs after reserve.js has drawn the view. */
     function markSentView() {
       var saved = document.querySelector('[data-reserve-saved]')
       var refEl = document.querySelector('[data-reserve-reference]')
       if (!saved || saved.hidden || !refEl) return
-      var ref = normRef(refEl.textContent)
-      var title = saved.querySelector('[data-reserve-saved-title]')
-      var line = null
-      if (readSent()[ref]) {
+      var status = savedStatus(refEl.textContent, readSent(), readUnknown())
+      Array.prototype.forEach.call(saved.querySelectorAll('[data-reserve-sent], [data-reserve-checking]'), function (el) {
+        if (el.parentNode) el.parentNode.removeChild(el)
+      })
+      if (!status) return
+      var line = document.createElement('p')
+      line.className = 'reserve-saved__sent'
+      line.setAttribute('role', 'status')
+      if (status === 'sent') {
         saved.querySelectorAll('a[href="' + MY_TICKETS + '/new"], .reserve-saved__hub').forEach(function (el) { el.hidden = true })
-        if (!saved.querySelector('[data-reserve-sent]')) {
-          line = document.createElement('p')
-          line.className = 'reserve-saved__sent'
-          line.setAttribute('data-reserve-sent', '')
-          line.setAttribute('role', 'status')
-          line.appendChild(document.createTextNode('Sent to the Haven. Your request is in '))
-          var a = document.createElement('a')
-          a.href = MY_TICKETS
-          a.textContent = 'My tickets'
-          line.appendChild(a)
-          line.appendChild(document.createTextNode(' under your Haven guest login. Nothing is confirmed until the front desk replies.'))
-        }
-      } else if (readUnknown().indexOf(ref) !== -1 && !saved.querySelector('[data-reserve-checking]')) {
-        line = document.createElement('p')
-        line.className = 'reserve-saved__sent'
+        line.setAttribute('data-reserve-sent', '')
+        line.appendChild(document.createTextNode('Sent to the Haven. Your request is in '))
+        var a = document.createElement('a')
+        a.href = MY_TICKETS
+        a.textContent = 'My tickets'
+        line.appendChild(a)
+        line.appendChild(document.createTextNode(' under your Haven guest login. Nothing is confirmed until the front desk replies.'))
+      } else {
         line.setAttribute('data-reserve-checking', '')
-        line.setAttribute('role', 'status')
         line.appendChild(document.createTextNode('Delivery unknown, checking. The Haven has not confirmed this request yet; it is checked again on your next visit.'))
       }
-      if (!line) return
+      var title = saved.querySelector('[data-reserve-saved-title]')
       if (title && title.parentNode) title.parentNode.insertBefore(line, title.nextSibling)
       else saved.insertBefore(line, saved.firstChild)
     }
