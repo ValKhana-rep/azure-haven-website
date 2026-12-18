@@ -6,6 +6,8 @@
 //   node tools/qa/a11y.mjs --file=path/to/x.html   any html file (comma separated), e.g. a fixture
 //   --widths=390,1440   --motion=normal,reduce   --no-states   --skip=axe,headings,focus,traps,order,target
 //   --impact=minor|moderate|serious|critical   minimum axe impact that counts (default minor)
+//   --fail-on=serious,critical   exit 1 only for axe violations at these impacts (and runs that could not complete);
+//                                other findings are still printed. Without it every finding exits 1.
 //   --max-tabs=300   --json=report.json   --quiet   --help
 //
 // Checks per page, width and motion mode:
@@ -28,6 +30,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromiumLaunchOptions } from './chromium.mjs'
 import { inNextColumn, orderIssue } from './reading-order.mjs'
+import { parseFailOn, blockingFindings } from './a11y-gate.mjs'
 
 process.env.DISABLE_TELEMETRY = '1'
 process.env.DO_NOT_TRACK = '1'
@@ -51,6 +54,8 @@ const impactOrder = ['minor', 'moderate', 'serious', 'critical']
 const minImpact = impactOrder.indexOf(String(args.impact || 'minor'))
 const withStates = !args['no-states']
 const quiet = !!args.quiet
+let failOn = null
+try { failOn = args['fail-on'] === undefined ? null : parseFailOn(args['fail-on'] === true ? '' : args['fail-on']) } catch (e) { console.error(e.message); process.exit(2) }
 
 // ---------- pages ----------
 let pages
@@ -75,7 +80,7 @@ function launch() {
 
 // ---------- findings ----------
 const findings = []
-const add = (ctx, check, message, detail) => findings.push({ ...ctx, check, message, detail })
+const add = (ctx, check, message, detail, extra) => findings.push({ ...ctx, check, message, detail, ...extra })
 const ctxLabel = c => `${c.page} @${c.width} ${c.motion === 'reduce' ? 'reduced-motion' : 'normal'} [${c.state}]`
 
 // ---------- in-page helpers (serialised into the page) ----------
@@ -145,7 +150,7 @@ async function runAxe(page, ctx) {
   for (const v of res) {
     if (impactOrder.indexOf(v.impact || 'minor') < minImpact) continue
     const shown = v.nodes.slice(0, 4).map(n => `${n.t} -> ${n.s}`)
-    add(ctx, 'axe:' + v.id, `${v.help} (${v.impact}, ${v.nodes.length} node${v.nodes.length === 1 ? '' : 's'})`, shown.join('\n') + (v.nodes.length > 4 ? `\n... ${v.nodes.length - 4} more` : ''))
+    add(ctx, 'axe:' + v.id, `${v.help} (${v.impact}, ${v.nodes.length} node${v.nodes.length === 1 ? '' : 's'})`, shown.join('\n') + (v.nodes.length > 4 ? `\n... ${v.nodes.length - 4} more` : ''), { impact: v.impact })
   }
 }
 
@@ -501,6 +506,7 @@ for (const f of findings) {
   { const w = `@${f.width} ${f.motion === "reduce" ? "reduced" : "normal"} [${f.state}]`; const g = grouped.get(key); if (!g.where.includes(w)) g.where.push(w) }
 }
 console.log('\n' + '='.repeat(72))
+const blocking = blockingFindings(findings, failOn)
 if (!grouped.size) {
   console.log(`A11Y PASS: ${pages.length} page(s), ${runs} runs (widths ${widths.join('/')}, motion ${motions.join('/')}), ${((Date.now() - started) / 1000).toFixed(0)}s`)
 } else {
@@ -513,9 +519,11 @@ if (!grouped.size) {
   }
   const byCheck = {}
   for (const g of grouped.values()) byCheck[g.check.split(':')[0]] = (byCheck[g.check.split(':')[0]] || 0) + 1
-  console.log(`\nA11Y FAIL: ${grouped.size} distinct finding(s) on ${new Set([...grouped.values()].map(g => g.page)).size}/${pages.length} page(s). By check: ` +
-    Object.entries(byCheck).map(([k, v]) => `${k}=${v}`).join(', '))
+  const summary = `${grouped.size} distinct finding(s) on ${new Set([...grouped.values()].map(g => g.page)).size}/${pages.length} page(s). By check: ` +
+    Object.entries(byCheck).map(([k, v]) => `${k}=${v}`).join(', ')
+  if (failOn) console.log(`\nA11Y ${blocking.length ? 'FAIL' : 'PASS'} for --fail-on=${failOn.join(',')}: ${blocking.length} blocking finding(s); ${summary}`)
+  else console.log(`\nA11Y FAIL: ${summary}`)
 }
 if (notes.length && !quiet) console.log('\nnotes (states not present on these pages):\n' + [...new Set(notes)].map(n => '  ' + n).join('\n'))
 if (args.json) fs.writeFileSync(path.resolve(String(args.json)), JSON.stringify({ pages: pages.map(p => p.name), findings }, null, 2))
-process.exit(grouped.size ? 1 : 0)
+process.exit(blocking.length ? 1 : 0)
