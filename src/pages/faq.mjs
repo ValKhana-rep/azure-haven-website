@@ -95,7 +95,7 @@ ${GROUPS.map((g) => html`
 
 <section class="closing faq-help" aria-labelledby="faq-help-title">
   <h2 class="faq-help__title" id="faq-help-title">Not answered here</h2>
-  <p>Ask Wren, which ${target === 'connected' ? 'answers with AI help from this site’s published information' : 'searches the answers on this site'}, or write to the front desk. To book, send a reservation request.</p>
+  <p>Ask Wren, which ${target === 'connected' ? 'answers with AI help from this site’s published information' : 'searches the answers on this site'}, or write to the front desk. To request a stay, use the reserve page.</p>
   <ul class="faq-help__links">
     <li><a class="button button--primary faq-help__primary" href="${reserveHref()}">Request a reservation</a></li>
     <li><a class="link" href="${href('contact')}">Contact the front desk</a></li>

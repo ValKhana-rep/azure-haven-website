@@ -33,6 +33,7 @@ import { minifyCss } from './minify-css.mjs'
 import { connectedConcierge } from '../src/lib/connected-concierge.mjs'
 import { dataForTarget } from '../src/lib/demo-notice.mjs'
 import { wrenKnowledge, WREN_KNOWLEDGE_FILE } from '../src/lib/wren-knowledge.mjs'
+import { REDIRECTS, redirectPage } from '../src/lib/redirect.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = Object.fromEntries(
@@ -506,6 +507,10 @@ for (const b of built) {
   } catch (e) {
     fail(b.where, `could not write ${b.slug}.html: ${e.message}`)
   }
+}
+for (const r of REDIRECTS) {
+  if (builtSlugs.has(r.from)) fail(rel(OUT_DIR), `redirect ${r.from}.html would overwrite a built page`)
+  else fs.writeFileSync(path.join(OUT_DIR, `${r.from}.html`), redirectPage({ to: r.to, label: r.label, connected: CONNECTED }))
 }
 
 // ---------------------------------------------------------------- report

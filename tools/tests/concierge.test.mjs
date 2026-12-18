@@ -309,6 +309,38 @@ const cases = [
   // the owner's figures of 2026-12-17
   ['How far is it from Montego Bay?', 'airport-transfers'],
   ['How long is the cooking class?', 'yard-cooking-class'],
+  // S2-6: no published breakfast or brunch venue, so the front desk; no outlet is preselected
+  ['Can I book breakfast?', 'meal-breakfast'],
+  ['Can I reserve brunch?', 'meal-brunch'],
+  ['Can I book a table for breakfast?', 'meal-breakfast'],
+  ['Can I reserve brunch at Sorrel & Sea Moss?', 'sorrel-and-sea-moss'],
+  // S2-6: a named outlet that does not serve the meal keeps its own answer; the outlet that does is offered, never switched to
+  ['Can I book lunch at The Cascade?', 'the-cascade'],
+  ['Can I book dinner at Firefly Beach Kitchen?', 'firefly-beach-kitchen'],
+  ['Can I book dinner?', 'the-cascade'],
+  ['Can I book lunch?', 'firefly-beach-kitchen'],
+  ['Can I book a table for dinner?', 'the-cascade'],
+  // S2-6 review: a meal the site does not publish at a named outlet keeps that outlet's answer, with no reservation link for it
+  ['Can I reserve breakfast at Sorrel & Sea Moss?', 'sorrel-and-sea-moss'],
+  ['Can I book brunch at Sorrel?', 'sorrel-and-sea-moss'],
+  // S2-6 review: an allergy or diet question about a meal is the front desk's, never an outlet's reservation
+  ['Can I book dinner if I have a nut allergy?', 'none'],
+  ['Can I book dinner if I have a gluten allergy?', 'none'],
+  ['Can I book breakfast if I have a nut allergy?', 'none'],
+  ['Can I book lunch at Firefly Beach Kitchen with a gluten allergy?', 'none'],
+  ['Can I book dinner at The Cascade with a nut allergy?', 'none'],
+  // S2-6 review 3: a party size does not bypass the meal routing or the unpublished check
+  ['Can I book lunch at The Cascade for 4 people?', 'the-cascade'],
+  ['Can I book brunch at Sorrel for 2 people?', 'sorrel-and-sea-moss'],
+  ['Can I book dinner at The Cascade for 4 people with a nut allergy?', 'none'],
+  ['Can I book dinner for 4 people with a nut allergy?', 'none'],
+  ['Can I book dinner if I am allergic to nuts?', 'none'],
+  ['Can I book dinner if I have dietary restrictions?', 'none'],
+  ['Can I book dinner if I have a dairy allergy?', 'none'],
+  ['Can I book lunch if I have coeliac disease?', 'none'],
+  ['Can I book dinner if I am lactose intolerant?', 'none'],
+  ['Can I book dinner with a diet restriction?', 'none'],
+  // vegan and vegetarian are not in UNPUBLISHED: the published copy calls the kitchen plant-forward, so 'are you vegan friendly' stays with dining
 ]
 
 let failed = 0
@@ -353,10 +385,184 @@ check('Hydrogen c785f27: any question about ages at the spa is unanswered', ['Wh
 check('Neon c785f27: answers main gave are kept', [["We have 4 people in our party, can we book a table at The Cascade?","the-cascade"],["Our party has 4 people, can we book a massage?","spa"],["Can 4 people in our party do the yard cooking class?","yard-cooking-class"],["I can't make my stay reservation, how do I book?","reserve"],["I can't make my massage appointment, how do I book?","spa"],["I can't make my booking today, can I call tomorrow?","reserve"],["Can we arrive early for our stay? We are a family of 4.","check-in-and-check-out"],["Does Mango Walk Villa have a plunge pool? We are a family of 4.","mango-walk-villa"],["Is there wifi in Blue Mahoe House for a family of 6?","blue-mahoe-house"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }))
 check('Sol 4f40df6: answers main gave are kept', [["Can I book Bamboo Deep Tissue for my parents and their friends? They are two couples.","bamboo-deep-tissue"],["I can't make my dinner reservation before I find out when dinner starts.","the-cascade"],["For a wedding party of 8 guests, what time do you serve dinner?","the-cascade"],["Can 4 guests fit in our room? We also need an airport transfer.","party-4"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }))
 check('Hydrogen 3f07119: fitting on a boat or at a table is not a room search', [["does an airport transfer fit 4 people?","airport-transfers"],["does the catamaran fit 8 people?","sunrise-catamaran"],["can The Cascade fit 6 people?","the-cascade"],["does the cooking class fit 6 people?","yard-cooking-class"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }) && wren.search('we are 2 adults and 2 kids, is the spa fit for kids?').type === 'none')
-check('Sol 3f07119: answers main gave are kept', [["We need a room for 5 guests: 3 adults, 2 kids (a 5-year-old and a 7-year-old).","party-5"],["Where can 6 of us spend the night after the wedding?","party-6"],["Will you have space for 6 of us overnight before our airport pickup?","party-6"],["I can't make my spa reservation over the phone. Is the spa open to day guests?","spa-day-guests"],["Where do you serve dinner? Is it safe to walk there after dark?","the-cascade"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }) && wren.search('Can my adult daughter and her child book a Bamboo Deep Tissue massage?').type === 'none' && wren.search('Will we get picked up at the hotel for the cooking class?').entry?.id !== 'airport-transfers')
+// Sol r2: the five bypasses, with link-level checks. Precedence: guards, then room, then meal and outlet, then party size.
+check('Sol r2 1: dairy-free is guarded, and the repair keeps the word (it is not read as "daily")', (() => {
+  const dairy = wren.analyze('dairy')
+  return dairy.length === 1 && dairy[0].t === 'dairy' && !dairy[0].known && wren.search('Can I book dinner at The Cascade for 4 people, dairy-free?').type === 'none' && wren.search('Can I book dinner if I am dairy-free?').type === 'none'
+})())
+check('Sol r2 2: a vegetarian dinner booking at The Cascade for 4 goes to the front desk, with no Cascade reservation link', (() => {
+  const r = wren.search('Can I book a vegetarian dinner at The Cascade for 4 people?')
+  const a = wren.noAnswer(r.topic)
+  return r.type === 'none' && !r.entry && a.links.some((l) => l.href === data.contact.phoneHref) && !a.links.some((l) => /item=the-cascade/.test(l.href))
+})())
+check('Sol r2 3: safety at dinner outside after dark goes to the front desk', wren.search('Is it safe for 4 people to eat dinner outside after dark?').type === 'none')
+check('Sol r2 4: a room for 4 near where lunch is served is the room answer, not a meal', (() => {
+  const r = wren.search('Can I get a room for 4 people near where lunch is served?')
+  return r.type === 'answer' && r.entry.id === 'party-4' && !r.entry.links.some((l) => /item=(firefly|the-cascade|sorrel)/.test(l.href))
+})())
+check('Sol r2 5: lunch for 4 at The Cascade, please, is served at Firefly, with no Cascade reservation link', (() => {
+  const r = wren.search('Lunch for 4 people at The Cascade, please')
+  return r.type === 'answer' && r.entry.links.some((l) => l.href === 'reserve.html?item=firefly-beach-kitchen') && !r.entry.links.some((l) => /item=the-cascade/.test(l.href) || /Request The Cascade/.test(l.label))
+})())
+check('Sol r2: dinner at Sorrel for 2 people is routed to the outlet that serves dinner, with no Sorrel reservation link', (() => {
+  const r = wren.search('Dinner at Sorrel for 2 people')
+  return r.type === 'answer' && r.entry.id === 'sorrel-and-sea-moss' && !r.entry.links.some((l) => /item=sorrel/.test(l.href)) && r.entry.links.some((l) => l.href === 'reserve.html?item=the-cascade')
+})())
+
+// Sol r2 matrix: every safety, diet and allergy word, with each of room, meal, outlet and party size, reaches the guard.
+const MX = []
+for (const ctx of ['a room for 4 people', 'dinner', 'at The Cascade', 'for 4 people']) {
+  for (const w of ['safe', 'unsafe', 'dangerous']) MX.push(['Is it ' + w + ' to book ' + ctx + '?', 'safety ' + w + ' / ' + ctx])
+  for (const w of ['vegan', 'vegetarian', 'plant-based', 'dairy-free', 'gluten-free']) MX.push(['Can I book ' + ctx + ' if I am ' + w + '?', 'diet ' + w + ' / ' + ctx])
+  for (const w of ['a nut allergy', 'allergic to shellfish', 'an intolerance to lactose', 'celiac disease']) MX.push(['Can I book ' + ctx + ' if I have ' + w + '?', 'allergy ' + w + ' / ' + ctx])
+}
+MX.forEach(([q, name]) => check('Sol r2 matrix (reaches the guard): ' + name, (() => { const r = wren.search(q); return r.type === 'none' && !r.entry })()))
+
+// Sol r2 adversarial: mixed intents, each routed as the precedence says. 'none' is the front desk; otherwise the entry id.
+const ADV = [
+  ['I want lunch and a room for 4 people', 'party-4'],
+  ['Can I get a room for 4 people near where lunch is served?', 'party-4'],
+  ['Is the room safe for 4 guests?', 'none'],
+  ['Lunch for 4 people at Sorrel, dairy-free', 'none'],
+  ['Dinner at Sorrel for 2 people', 'sorrel-and-sea-moss'],
+  ['Lunch for four at The Cascade please', 'the-cascade'],
+  ['Can I book a room for 4 people if I am dairy-free?', 'none'],
+  ['Brunch for 6 people, we are vegetarian', 'none'],
+  ['Can I book lunch at Firefly for 4 people, is it dangerous?', 'none'],
+  ['I have a nut allergy, can I book a room for 2?', 'none'],
+  ['Can a wedding party of 8 guests have lunch?', 'dining'],
+  ['Can I book a plant-based lunch for 3 people?', 'none'],
+  ['Can I get a vegan room for 4 people?', 'none'],
+  ['What time is lunch at The Cascade for 4 people?', 'the-cascade'],
+  ['Is there parking for 4 people for dinner?', 'none'],
+  ['What is the dinner menu like for vegetarians?', 'dining'],
+  ['Can I book a vegan massage for 2?', 'none'],
+  ['Do you sell reef-safe sunscreen?', 'what-to-pack'],
+  ['Are you vegan friendly?', 'dining'],
+  ['Can I book a table for 2 at The Cascade, I am allergic to nuts?', 'none'],
+]
+ADV.forEach(([q, want]) => check('Sol r2 adversarial: ' + q, (() => {
+  const r = wren.search(q)
+  return want === 'none' ? r.type === 'none' && !r.entry : r.type === 'answer' && r.entry.id === want
+})()))
+
+// Hydrogen r3: headcounts, booking verbs, allergens, and the fuzzy repair. Each misroute class is one shared rule, not a phrase.
+const R3 = [
+  ['Lunch for 4', 'firefly-beach-kitchen'],
+  ['Dinner for 4', 'the-cascade'],
+  ['Dinner for two', 'the-cascade'],
+  ['Breakfast for 2', 'meal-breakfast'],
+  ['party of 6 for lunch', 'firefly-beach-kitchen'],
+  ['6 of us for dinner', 'the-cascade'],
+  ['table for 4 at lunch', 'firefly-beach-kitchen'],
+  ['Save a table for breakfast', 'meal-breakfast'],
+  ['Can we dine at Firefly for lunch?', 'firefly-beach-kitchen'],
+  ['I would like to request dinner at The Cascade', 'the-cascade'],
+  ['Can we have dinner at The Cascade?', 'the-cascade'],
+  ['Can I get a table for lunch?', 'firefly-beach-kitchen'],
+  ['Can I save a table for lunch for 4 at Firefly?', 'firefly-beach-kitchen'],
+  ['Are there taxis?', 'airport-transfers'],
+  ['What taxis cost?', 'airport-transfers'],
+  ['Any tips for packing?', 'what-to-pack'],
+  ['Any tips for packing for dinner?', 'what-to-pack'],
+  ['What time is dinner', 'the-cascade'],
+  ['What do vegans eat for dinner?', 'the-cascade'],
+]
+R3.forEach(([q, want]) => check('Hydrogen r3 routes: ' + q, (() => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want })()))
+// Over-block: a plain menu or dining question with an allergen word is not the front desk.
+;['Do you serve fish?', 'Is there egg on the breakfast menu?', 'do you have vegan options', 'Can a wedding party of 8 guests have lunch?'].forEach((q) =>
+  check('Hydrogen r3 not blocked: ' + q, wren.search(q).type !== 'none'))
+// Allergen rule: an allergen word is a guard with allergy, sensitivity, intolerance, avoid, -free, or a booking or headcount.
+;['Can I book dinner with a fish allergy?', 'I am sensitive to nuts, what can I eat for lunch?', 'Do you have sesame-free dishes?', 'Can I book a table for 2, sesame-free please?', 'Do you serve fish at dinner for 4?', 'Dinner for 4, vegan', 'Lunch for 2 and do you have egg-free options?', 'I avoid shellfish, what is for lunch?', 'I have a mustard intolerance, is there a dinner menu?', 'Can I book lunch for 2 with a sulphite sensitivity?'].forEach((q) =>
+  check('Hydrogen r3 guard: ' + q, wren.search(q).type === 'none' && !wren.search(q).entry))
+// Fuzzy repair: a near-miss of a guard word is that guard word; a word the site knows in another form is not.
+check('Hydrogen r3 repair: "day" stays day, so it is not pay', wren.analyze('day')[0].t === 'day')
+check('Hydrogen r3 repair: "taxis" is not guarded', wren.analyze('taxis')[0].t !== 'taxes' && wren.search('Are there taxis?').type === 'answer')
+check('Hydrogen r3 guard: a near-miss diet word still reaches the guard', wren.search('Can I book dinner if I am dairi-free?').type === 'none')
+
+// Sol r2 adversarial round 2: 20 mixed intents, each routed by the precedence. 'none' is the front desk.
+const ADV2 = [
+  ['Can we get a table for 4 at The Cascade for dinner?', 'the-cascade'],
+  ['Breakfast for 2 with a nut allergy', 'none'],
+  ['Lunch for 6 people, one of us is a vegetarian', 'none'],
+  ['What time does breakfast start for 2 guests?', 'meal-breakfast'],
+  ['Is it safe to have lunch for 4 on the beach?', 'none'],
+  ['Room for 4 near the restaurant, we are gluten-free', 'none'],
+  ['Can I book the spa for 2 people?', 'spa-day-guests'],
+  ['Dinner at Firefly for 2', 'firefly-beach-kitchen'],
+  ['Breakfast at The Cascade for 2', 'the-cascade'],
+  ['What do vegans eat for dinner?', 'the-cascade'],
+  ['Do you serve fish at dinner for 4?', 'none'],
+  ['I have a shellfish allergy, what is for lunch?', 'none'],
+  ['Taxis for 4 people from the airport', 'airport-transfers'],
+  ['Any tips for packing for dinner?', 'what-to-pack'],
+  ['Can I book a sunrise catamaran for 4 people?', 'sunrise-catamaran'],
+  ['My dairy-free friend wants lunch for 2', 'none'],
+  ['Can I save a table for lunch for 4 at Firefly?', 'firefly-beach-kitchen'],
+  ['Brunch for two at Sorrel, can I request it?', 'sorrel-and-sea-moss'],
+  ['Is there parking for 2 for lunch?', 'none'],
+  ['Lunch for 2 and do you have egg-free options?', 'none'],
+]
+ADV2.forEach(([q, want]) => check('Sol r2 adversarial round 2: ' + q, (() => {
+  const r = wren.search(q)
+  return want === 'none' ? r.type === 'none' && !r.entry : r.type === 'answer' && r.entry.id === want
+})()))
+
+// Hydrogen r3 exact phrases, with the expected route for each. 'none' is the front desk.
+const HYDROGEN_R3 = [
+  ['Lunch for 4', 'firefly-beach-kitchen'],
+  ['Dinner for 4', 'the-cascade'],
+  ['Breakfast for 2', 'meal-breakfast'],
+  ['Dinner for two', 'the-cascade'],
+  ['Dinner for 4, vegan', 'none'],
+  ['Lunch for 2, vegetarian', 'none'],
+  ['Can I request dinner tonight, I am vegan?', 'none'],
+  ['Can I request dinner for 2, I am vegan?', 'none'],
+  ['I would like to dine at The Cascade tonight, I am vegetarian', 'none'],
+  ['I have a peanut sensitivity, can I book dinner?', 'none'],
+  ['I have a shellfish sensitivity, can I book a table?', 'none'],
+  ['Can I book a dairi-free dinner?', 'none'],
+  ['what time is dinner', 'the-cascade'],
+  ['do you have vegan options', 'dining'],
+  ['what time is dinner and do you have vegan options?', 'the-cascade'],
+  ['I am vegetarian, what time is breakfast?', 'meal-breakfast'],
+  ['do you sell reef-safe sunscreen?', 'what-to-pack'],
+  ['is there a kids club or children menu?', 'children'],
+  ['Do you have a safe in the room?', 'none'],
+]
+HYDROGEN_R3.forEach(([q, want]) => check('Hydrogen r3 exact: ' + q, (() => {
+  const r = wren.search(q)
+  return want === 'none' ? r.type === 'none' && !r.entry : r.type === 'answer' && r.entry.id === want
+})()))
+
+// Hydrogen r4: a near-miss of a guard word stays as typed. The fuzzy mapping is gone, so 'spoke', 'prime', 'smoky', 'dancer',
+// 'fairy', 'ranger', 'tales', 'safely' are never read as smoke, crime, danger, dairy, taxes or safety.
+check('Hydrogen r4 repair: "dairi" and "alergy" stay as typed, and "dairi-free" still reaches the front desk', (() => {
+  const d = wren.analyze('dairi')[0], a = wren.analyze('alergy')[0]
+  return d.t === 'dairi' && !d.known && a.t === 'alergy' && !a.known && wren.search('Can I book a dairi-free dinner?').type === 'none'
+})())
+;['fairy', 'hairy', 'diary', 'ranger', 'grime', 'tales', 'tapes', 'safely', 'spoke', 'prime', 'smoky', 'dancer'].forEach((w) =>
+  check('Hydrogen r4 repair: "' + w + '" is kept as typed, never a guard word', (() => { const t = wren.analyze(w)[0]; return t.t === w && !t.known })()))
+const HYDROGEN_R4 = [
+  ['I spoke to someone about airport transfers', 'airport-transfers'],
+  ['what is the prime time for dinner', 'the-cascade'],
+  ['do you have a smoky snapper dish at The Cascade', 'the-cascade'],
+  ['can we hire a dancer for our wedding', 'events-and-weddings'],
+  ['Can I book a dairi-free dinner?', 'none'],
+  ['Dinner for twenty', 'the-cascade'],
+  ['Can I book a wedding for 50 guests?', 'events-and-weddings'],
+]
+HYDROGEN_R4.forEach(([q, want]) => check('Hydrogen r4 exact: ' + q, (() => {
+  const r = wren.search(q)
+  return want === 'none' ? r.type === 'none' && !r.entry : r.type === 'answer' && r.entry.id === want
+})()))
+
+check('Sol 3f07119 (safety wins over dinner): a safety question about a meal goes to the front desk', wren.search('Where do you serve dinner? Is it safe to walk there after dark?').type === 'none')
+check('Sol 3f07119: answers main gave are kept', [["We need a room for 5 guests: 3 adults, 2 kids (a 5-year-old and a 7-year-old).","party-5"],["Where can 6 of us spend the night after the wedding?","party-6"],["Will you have space for 6 of us overnight before our airport pickup?","party-6"],["I can't make my spa reservation over the phone. Is the spa open to day guests?","spa-day-guests"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }) && wren.search('Can my adult daughter and her child book a Bamboo Deep Tissue massage?').type === 'none' && wren.search('Will we get picked up at the hotel for the cooking class?').entry?.id !== 'airport-transfers')
 check('Neon 3f07119: answers main gave are kept', [["Can we book massages for a wedding party of 6 people?","spa"],["Can a wedding party of 8 guests have lunch?","dining"],["Can our birthday party of 6 people book a catamaran tour?","sunrise-catamaran"],["What is included in Mango Walk Villa for a family of 4?","mango-walk-villa"],["I can't make my booking today, what time is check-in?","check-in-and-check-out"],["I can't make my dinner reservation yet, when is dinner?","the-cascade"],["Room for 8 people and 2 are kids","party-8"],["Villa for 5 people and one is a baby","party-5"],["Room for 4 adults and a 2-week-old newborn","party-5"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }) && wren.search('Do you have wheelchair accessible rooms for a family of 4?').type === 'none')
 check('Council R3 (Sol): booking questions get the reserve page or what a saved request is', [["Can I book online?","reserve"],["Is my booking confirmed?","request-status"],["Where is my booking?","request-status"],["Has my reservation been received?","request-status"],["How do I reserve the cooking class?","yard-cooking-class"],["Can I book a massage?","spa"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }))
-check('Hydrogen PR #22: specific booking questions keep their answers', [["How do I book a wedding?","events-and-weddings"],["How do I book Mango Walk Villa?","mango-walk-villa"],["How do I book a holiday package?","offers"],["How do I book a room for 4 people?","party-4"],["How do I request a reservation?","reserve"],["Can I book dinner online?","sorrel-and-sea-moss"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }))
+check('Hydrogen PR #22: specific booking questions keep their answers', [["How do I book a wedding?","events-and-weddings"],["How do I book Mango Walk Villa?","mango-walk-villa"],["How do I book a holiday package?","offers"],["How do I book a room for 4 people?","party-4"],["How do I request a reservation?","reserve"],["Can I book dinner online?","the-cascade"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }))
+check('dinner table questions find The Cascade, not the all-day kitchen', ["Can I book a table for dinner?","Where can I eat dinner?","Can I book dinner online?"].every((q) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === 'the-cascade' && r.entry.links.some((l) => l.href === 'reserve.html?item=the-cascade') }) && wren.search('Can I book a table for lunch?').entry?.id === 'firefly-beach-kitchen')
 check('Sol PR #22: a booking mentioned in passing keeps the real question', [["How do I book a room for 10 people?","party-10"],["I have my reservation confirmation. What time do we check out?","check-in-and-check-out"],["What details do I need to make a reservation request?","reserve"],["Can you confirm the price of a room?","stay"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }))
 check('Hydrogen PR #22: only the whole question "can I book online?" is the reserve answer', wren.search('Can I book a room online for 4 people?').entry?.id === 'party-4' && wren.search('Can I book online with my dog?').type === 'none' && wren.search('Can I book a stay online and check in early?').entry?.id === 'check-in-and-check-out' && wren.search('Can I book a room online?').entry?.id === 'reserve')
 check('Neon R3: a place to stay counts adults and children', wren.search('Where can 2 adults and 2 kids stay?').entry?.id === 'party-4' && wren.search('We are 2 adults and 2 kids looking for a place to stay').entry?.id === 'party-4')
@@ -372,6 +578,68 @@ check('the cooking class takes 5 hours', /\b5 hours\b/.test(wren.byId['yard-cook
 check('taxes, tips and all-inclusive: Wren says what the site does not say, with the front desk', [['Are taxes included?', /taxes, service charges or other fees/], ['Should I tip?', /tips are included/], ['Are you all inclusive?', /all-inclusive/]].every(([q, re]) => { const a = wren.noAnswer(wren.search(q).topic); return re.test(a.lines[0]) && /front desk/.test(a.lines[0]) && a.lines.join(' ').includes(data.contact.phone) }))
 check('the demo answer is the notice with the phone number, and the emails are marked as examples', wren.byId.demo.lines[0] === data.demoNotice && data.demoNotice.includes(data.contact.phone) && all0().split(data.contact.email).slice(1).every((t) => t.startsWith(' (example address)')))
 check('empty and too-long input are handled', wren.search('   ').type === 'empty' && wren.search('x'.repeat(501)).type === 'toolong')
+// S2-6 structural checks
+const preselects = (e) => e.links.filter((l) => /^reserve\.html\?item=/.test(l.href)).map((l) => l.href)
+check('S2-6: breakfast and brunch name no outlet and preselect none', ['Can I book breakfast?', 'Can I reserve brunch?', 'Can I book a table for breakfast?'].every((q) => {
+  const e = wren.search(q).entry
+  return preselects(e).length === 0 && !/Sorrel|Cascade|Firefly/.test(e.lines.join(' ')) && /front desk is open 24 hours/.test(e.lines.join(' ')) && !/Sorrel|Cascade|Firefly/.test(e.links.map((l) => l.label).join(' '))
+}))
+check('S2-6: Sorrel & Sea Moss is found by its published all-day menu only', (() => {
+  const words = (x) => wren.search(x).type === 'answer' && wren.search(x).entry.id === 'sorrel-and-sea-moss'
+  return words('Can I book an all-day menu item at Sorrel?') && !wren.byId['sorrel-and-sea-moss'].keys.split(' ').some((w) => /^(breakfast|brunch)$/.test(w))
+})())
+check('S2-6: lunch at The Cascade gives its real evening hours and offers Firefly, with no silent switch', (() => {
+  const e = wren.search('Can I book lunch at The Cascade?').entry
+  const t = e.lines.join(' ')
+  return e.id === 'the-cascade' && t.includes('6:00 pm – 10:30 pm') && /does not list lunch at The Cascade/.test(t) &&
+    /Firefly Beach Kitchen serves lunch/.test(t) && preselects(e).includes('reserve.html?item=firefly-beach-kitchen')
+})())
+check('S2-6: dinner at Firefly gives its lunch-only answer and offers The Cascade for dinner', (() => {
+  const e = wren.search('Can I book dinner at Firefly Beach Kitchen?').entry
+  const t = e.lines.join(' ')
+  return e.id === 'firefly-beach-kitchen' && /does not list dinner at Firefly Beach Kitchen/.test(t) && /The Cascade serves dinner: 6:00 pm – 10:30 pm/.test(t)
+})())
+check('S2-6 review: brunch or breakfast at Sorrel offers no Sorrel reservation link, only the front desk', ['Can I reserve brunch at Sorrel & Sea Moss?', 'Can I reserve breakfast at Sorrel & Sea Moss?', 'Can I book brunch at Sorrel?'].every((q) => {
+  const e = wren.search(q).entry
+  return e.id === 'sorrel-and-sea-moss' && preselects(e).length === 0 && !e.links.some((l) => /sorrel/i.test(l.href) || /Request Sorrel/.test(l.label)) &&
+    /The site does not list (brunch|breakfast) at Sorrel/.test(e.lines.join(' ')) && /front desk is open 24 hours/.test(e.lines.join(' ')) &&
+    e.links.some((l) => l.href === data.contact.phoneHref) && e.links.some((l) => l.href === 'contact.html')
+}))
+check('S2-6 review: lunch at The Cascade offers Firefly and the front desk, never The Cascade', (() => {
+  const e = wren.search('Can I book lunch at The Cascade?').entry
+  return e.id === 'the-cascade' && JSON.stringify(preselects(e)) === JSON.stringify(['reserve.html?item=firefly-beach-kitchen']) &&
+    !e.links.some((l) => /the-cascade/.test(l.href) || /Request The Cascade/.test(l.label)) &&
+    e.links[0].label !== 'Request The Cascade' && e.links.some((l) => l.href === data.contact.phoneHref) && e.links.some((l) => l.href === 'contact.html')
+})())
+check('S2-6 review: lunch at Firefly with a gluten allergy is a front desk answer, not a reservation', (() => {
+  const r = wren.search('Can I book lunch at Firefly Beach Kitchen with a gluten allergy?')
+  return r.type === 'none' && !r.entry
+})())
+check('S2-6 review 3: a party-size lunch at The Cascade links Firefly Beach Kitchen, not a Cascade reservation', (() => {
+  const r = wren.search('Can I book lunch at The Cascade for 4 people?')
+  return r.type === 'answer' && r.entry.links.some((l) => l.href === 'reserve.html?item=firefly-beach-kitchen') && !r.entry.links.some((l) => /item=the-cascade/.test(l.href) || /Request The Cascade/.test(l.label))
+})())
+check('S2-6 review 3: a party-size brunch at Sorrel says the site does not list brunch there, with no Sorrel reservation link', (() => {
+  const r = wren.search('Can I book brunch at Sorrel for 2 people?')
+  return r.type === 'answer' && r.entry.id === 'sorrel-and-sea-moss' && r.entry.lines.join(' ').includes('does not list brunch at') && !r.entry.links.some((l) => /item=sorrel-and-sea-moss/.test(l.href))
+})())
+check('S2-6 review 3: a party-size booking with an allergy at an outlet gets the front desk, with no outlet reservation link', (() => {
+  const r = wren.search('Can I book dinner at The Cascade for 4 people with a nut allergy?')
+  const a = wren.noAnswer(r.topic)
+  return r.type === 'none' && !r.entry && a.lines.join(' ').includes(data.contact.phone) && !a.links.some((l) => /item=the-cascade/.test(l.href))
+})())
+check('S2-6 review: allergy and diet questions about meals reach the front desk, with its phone and email', ['Can I book dinner if I have a nut allergy?', 'Can I book dinner if I have a gluten allergy?', 'Can I book breakfast if I have a nut allergy?'].every((q) => {
+  const r = wren.search(q)
+  const a = wren.noAnswer(r.topic)
+  return r.type === 'none' && a.lines.join(' ').includes(data.contact.phone) && a.lines.join(' ').includes(data.contact.email) && a.links.some((l) => l.href === data.contact.phoneHref)
+}))
+check('S2-6: the FAQ check-in answer gives the Stay page phone wording, in every copy of it', (() => {
+  const t = wren.search('What time is check-in?').entry.lines.join(' ')
+  const faq = data.faq.items.find((f) => f.id === 'check-in-and-check-out')
+  return t.includes('Phone the front desk the day before you travel.') && !/write to the front desk/i.test(t) &&
+    faq.answer.includes('Phone the front desk the day before you travel.') && !/write to/i.test(faq.answer) &&
+    !wren.entries.some((e) => /write to the front desk the day before/i.test(e.lines.join(' ')))
+})())
 const none = wren.noAnswer()
 const noneText = none.lines.join(' ') + none.links.map((l) => l.href).join(' ')
 check('no-answer gives the front desk phone and email', noneText.includes(data.contact.phone) && noneText.includes(data.contact.email))
