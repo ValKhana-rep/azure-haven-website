@@ -34,7 +34,7 @@ import { connectedConcierge } from '../src/lib/connected-concierge.mjs'
 import { dataForTarget } from '../src/lib/demo-notice.mjs'
 import { wrenKnowledge, WREN_KNOWLEDGE_FILE } from '../src/lib/wren-knowledge.mjs'
 import { verifyVendor } from '../src/lib/call-vendor.mjs'
-import { inlineScriptHashes, connectedPolicy, headersFile } from '../src/lib/connected-csp.mjs'
+import { inlineScriptHashes, connectedPolicy, headersFile, cspMeta } from '../src/lib/connected-csp.mjs'
 import { REDIRECTS, redirectPage } from '../src/lib/redirect.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -513,9 +513,9 @@ for (const b of built) {
   }
 }
 // Connected build: the response headers for the Hub web server (the same policy the pages carry as a meta tag).
+const connectedCsp = CONNECTED ? connectedPolicy([...new Set(built.flatMap((b) => inlineScriptHashes(b.doc)))]) : null
 if (CONNECTED) {
-  const hashes = [...new Set(built.flatMap((b) => inlineScriptHashes(b.doc)))]
-  const policy = connectedPolicy(hashes)
+  const policy = connectedCsp
   try {
     fs.writeFileSync(path.join(OUT_DIR, '_headers'), headersFile(policy))
   } catch (e) {
@@ -524,7 +524,12 @@ if (CONNECTED) {
 }
 for (const r of REDIRECTS) {
   if (builtSlugs.has(r.from)) fail(rel(OUT_DIR), `redirect ${r.from}.html would overwrite a built page`)
-  else fs.writeFileSync(path.join(OUT_DIR, `${r.from}.html`), redirectPage({ to: r.to, label: r.label, connected: CONNECTED }))
+  else {
+    // Connected pages each carry exactly one CSP meta (the same policy as _headers); the redirect page has no inline script.
+    const html = redirectPage({ to: r.to, label: r.label, connected: CONNECTED })
+    const page = CONNECTED ? html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n    ' + cspMeta(connectedCsp)) : html
+    fs.writeFileSync(path.join(OUT_DIR, `${r.from}.html`), page)
+  }
 }
 
 // ---------------------------------------------------------------- report
