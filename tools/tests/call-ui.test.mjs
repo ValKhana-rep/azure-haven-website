@@ -528,3 +528,113 @@ describe('guards: the public site stays free of the call panel; the connected bu
     assert.deepEqual(scanTree(path.join(ROOT, 'site'), 'public').problems, [])
   })
 })
+
+// ------------------------------------------------------------------ S2-4 gaps: Close after the call, the hold live region, the connected stylesheet
+
+describe('Close: the panel is dismissable only when no call is up', () => {
+  test('canDismiss is true for idle and ended, and false for every state of a call', () => {
+    assert.equal(wrenCall.canDismiss('idle'), true)
+    assert.equal(wrenCall.canDismiss('ended'), true)
+    for (const state of Object.values(core.STATES)) {
+      if (state === 'idle' || state === 'ended') continue
+      assert.equal(wrenCall.canDismiss(state), false, `${state} must not be dismissable`)
+    }
+    assert.equal(wrenCall.canDismiss(undefined), false)
+  })
+
+  test('the Close button is shown only through syncClose, and the panel is hidden only by dismiss()', () => {
+    assert.equal((CALL_SRC.match(/panel\.hidden = true/g) || []).length, 1, 'one place hides the panel: dismiss()')
+    assert.equal((CALL_SRC.match(/refs\.close\.hidden = /g) || []).length, 2, 'Close is toggled in syncClose and dismiss only')
+    assert.match(CALL_SRC, /function syncClose\(state\) \{\s*currentState = state\s*refs\.close\.hidden = !canDismiss\(state\)/)
+    assert.match(CALL_SRC, /render\(snap\)[\s\S]*?syncClose\(state\)/)
+  })
+
+  test('the Close click is guarded by canDismiss, so it does nothing mid-call', () => {
+    assert.match(CALL_SRC, /refs\.close\.addEventListener\('click'[\s\S]*?if \(!canDismiss\(currentState\)\) return\s*dismiss\(\)/)
+  })
+
+  test('dismiss() returns focus to the Call front desk chip, with Wren\'s launcher as the fallback', () => {
+    assert.match(CALL_SRC, /function dismiss\(\)[\s\S]*?querySelector\('\[data-testid="' \+ TESTIDS\.chip \+ '"\]'\)[\s\S]*?chip\.focus\(\)/)
+    assert.match(CALL_SRC, /function dismiss\(\)[\s\S]*?\.wren__launcher/)
+    assert.equal(wrenCall.TESTIDS.chip, 'wren-call', 'the chip the focus goes back to is the one with data-testid wren-call')
+  })
+
+  test('a call that is starting, or a start that failed, sets Close correctly (connecting hides it, idle shows it)', () => {
+    assert.match(CALL_SRC, /syncClose\('connecting'\)/)
+    assert.match(CALL_SRC, /syncClose\('idle'\)[\s\S]*?showError|showError[\s\S]*?syncClose\('idle'\)/)
+    assert.equal(wrenCall.TESTIDS.close, 'call-close')
+  })
+})
+
+describe('hold live region: always in the page, its text changes', () => {
+  test('the announcement is the hold line, the reassurance line, or nothing', () => {
+    assert.equal(wrenCall.holdAnnouncement(true, false), 'The front desk has been asked to join. Please stay on the line.')
+    assert.equal(wrenCall.holdAnnouncement(true, true), 'Still waiting for a team member. Thank you for holding.')
+    assert.equal(wrenCall.holdAnnouncement(false, false), '')
+    assert.equal(wrenCall.holdAnnouncement(false, true), '')
+  })
+
+  test('one polite live region is created in build(), and it is never hidden or toggled', () => {
+    assert.match(CALL_SRC, /refs\.live = el\('p', \{[^}]*'aria-live': 'polite'/)
+    assert.equal((CALL_SRC.match(/'aria-live': 'polite'/g) || []).length, 2, 'the state line and the hold line, nothing more')
+    assert.doesNotMatch(CALL_SRC, /refs\.live\.hidden/)
+    assert.doesNotMatch(CALL_SRC, /refs\.live\s*\)?\s*\.hidden/)
+  })
+
+  test('the hold banner is no longer a role=status wrapper (its visibility toggles, the live region does not)', () => {
+    assert.doesNotMatch(CALL_SRC, /role: 'status'/)
+    assert.match(CALL_SRC, /refs\.hold = el\('div', \{ class: 'wren-call__hold', 'data-testid': TESTIDS\.hold, hidden: '' \}\)/)
+  })
+
+  test('setHold changes the live region text through announce(), on hold, on each reassurance and on release', () => {
+    assert.match(CALL_SRC, /announce\(holdAnnouncement\(true, false\)\)/)
+    assert.match(CALL_SRC, /announce\(holdAnnouncement\(true, true\)\)/)
+    assert.match(CALL_SRC, /announce\(holdAnnouncement\(false, false\)\)/)
+  })
+})
+
+describe('the connected stylesheet: loaded only by the connected pages, on the site tokens', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/connected/assets/css/call.css'), 'utf8')
+
+  test('the connected pages link call.css after site.css; the public pages do not', () => {
+    const html = fs.readFileSync(path.join(connectedOut, 'index.html'), 'utf8')
+    const site = html.indexOf('assets/css/site.css')
+    const call = html.indexOf('assets/css/call.css')
+    assert.ok(site > -1 && call > site, 'call.css follows site.css')
+    for (const f of fs.readdirSync(path.join(ROOT, 'site')).filter((x) => x.endsWith('.html'))) {
+      assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'site', f), 'utf8'), /call\.css/, f)
+    }
+    assert.equal(fs.existsSync(path.join(ROOT, 'site/assets/css/call.css')), false)
+  })
+
+  test('the connected output carries the stylesheet, with the layer it declares', () => {
+    assert.equal(fs.existsSync(path.join(connectedOut, 'assets/css/call.css')), true)
+    assert.match(css, /@layer chrome \{/)
+  })
+
+  test('it covers the panel parts, the focus rings and reduced motion', () => {
+    for (const sel of ['.wren-call {', '.wren-call__bar', '.wren-call__dot', '.wren-call__hold', '.wren-call__hangup', '.wren-call__close', ':focus-visible', 'prefers-reduced-motion: reduce']) {
+      assert.ok(css.includes(sel), sel)
+    }
+  })
+
+  test('it names no colour: every colour comes from a site token (DESIGN.md section 2)', () => {
+    assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/)
+    assert.doesNotMatch(css, /\b(?:red|green|blue|white|black)\b\s*[;)]/)
+  })
+
+  test('the headers file carries the frame-ancestors directive that a meta tag cannot (CSP and Permissions-Policy)', () => {
+    const headers = fs.readFileSync(path.join(connectedOut, '_headers'), 'utf8')
+    assert.match(headers, /frame-ancestors 'self'/)
+    assert.match(headers, /^\/\*$/m)
+  })
+})
+
+describe('typed intent gets the trimmed query', () => {
+  test('the trim comes before the intent check in the connected ask()', () => {
+    const trim = CONNECTED_CONCIERGE.indexOf("q = String(q || '').trim()")
+    const intent = CONNECTED_CONCIERGE.indexOf('callHandler.isCallRequest(q)')
+    assert.ok(trim > 0 && intent > trim, 'the query is trimmed before isCallRequest sees it')
+    assert.equal((CONNECTED_CONCIERGE.match(/callHandler\.isCallRequest\(q\)/g) || []).length, 1)
+  })
+})

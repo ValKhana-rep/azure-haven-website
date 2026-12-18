@@ -9,7 +9,8 @@
    reassurance chime are made here with Web Audio (no audio file is shipped).
    Also loadable in Node for tests (module.exports guard): require() it and read AH.wrenCall.
    Test ids (research section E.1): wren-call, call-panel, call-state, call-timer, call-meter, call-dot, call-mute,
-   call-hangup, call-enable-audio, call-hold, call-reassure, call-error, audio-sink. */
+   call-hangup, call-enable-audio, call-hold, call-hold-live, call-reassure, call-close, call-error, audio-sink.
+   Styles: src/connected/assets/css/call.css (connected pages only). */
 (function () {
   'use strict'
 
@@ -29,7 +30,7 @@
   var TESTIDS = Object.freeze({
     chip: 'wren-call', panel: 'call-panel', state: 'call-state', timer: 'call-timer', meter: 'call-meter', dot: 'call-dot',
     mute: 'call-mute', hangup: 'call-hangup', enableAudio: 'call-enable-audio', hold: 'call-hold', reassure: 'call-reassure',
-    error: 'call-error', audioSink: 'audio-sink',
+    error: 'call-error', audioSink: 'audio-sink', live: 'call-hold-live', close: 'call-close',
   })
   // The core's state names (acc-call-core.js STATES). Copy for each; the tests check that every state has a line.
   var STATE_COPY = Object.freeze({
@@ -117,6 +118,17 @@
     var v = Number(volume)
     if (!isFinite(v) || v <= 0) return 0
     return Math.min(METER_BARS, Math.round(v * METER_BARS * 2))
+  }
+
+  /** True when the panel may be dismissed with Close: no call is up (idle, or ended). Mid-call only Hang up ends it. Pure. */
+  function canDismiss(state) {
+    return state === 'idle' || state === 'ended'
+  }
+
+  /** What the hold live region says: the hold line when the line is on hold (the reassurance line when it repeats), else ''. Pure. */
+  function holdAnnouncement(onHold, reassuring) {
+    if (!onHold) return ''
+    return reassuring ? REASSURE_TEXT : HOLD_TEXT
   }
 
   /**
@@ -269,6 +281,7 @@
     var confirmTimer = null
     var confirming = false
     var live = false // a call is up (not ended, not idle): beforeunload warns
+    var currentState = 'idle' // the core's last state (or 'connecting' when a start is under way): decides whether Close shows
     var reduceMotion = null
     var audioUnlocked = false
 
@@ -286,18 +299,25 @@
       panel.appendChild(refs.meter)
       refs.dot = el('span', { class: 'wren-call__dot', 'aria-hidden': 'true', 'data-testid': TESTIDS.dot, hidden: '' })
       panel.appendChild(refs.dot)
-      refs.hold = el('div', { class: 'wren-call__hold', role: 'status', 'data-testid': TESTIDS.hold, hidden: '' })
+      // The banner is shown and hidden with the hold. It is not the live region: the announcement lives in refs.live below.
+      refs.hold = el('div', { class: 'wren-call__hold', 'data-testid': TESTIDS.hold, hidden: '' })
       refs.hold.appendChild(el('p', { class: 'wren-call__hold-text' }, HOLD_TEXT))
       refs.reassure = el('p', { class: 'wren-call__reassure', 'data-testid': TESTIDS.reassure, hidden: '' }, REASSURE_TEXT)
       refs.hold.appendChild(refs.reassure)
       panel.appendChild(refs.hold)
+      // The hold live region. It is created once, here, and never hidden: a live region is announced only when it already
+      // exists and its text changes. setHold changes the text (announce) and never toggles this element.
+      refs.live = el('p', { class: 'wren-call__live visually-hidden', 'aria-live': 'polite', 'data-testid': TESTIDS.live })
+      panel.appendChild(refs.live)
       var actions = el('div', { class: 'wren-call__actions' })
       refs.enable = el('button', { type: 'button', class: 'wren-call__enable', 'data-testid': TESTIDS.enableAudio, hidden: '' }, 'Turn on sound')
       refs.mute = el('button', { type: 'button', class: 'wren-call__mute', 'aria-pressed': 'false', 'data-testid': TESTIDS.mute }, 'Mute')
       refs.hangup = el('button', { type: 'button', class: 'wren-call__hangup', 'data-testid': TESTIDS.hangup }, 'Hang up')
+      refs.close = el('button', { type: 'button', class: 'wren-call__close', 'data-testid': TESTIDS.close, hidden: '' }, 'Close')
       actions.appendChild(refs.enable)
       actions.appendChild(refs.mute)
       actions.appendChild(refs.hangup)
+      actions.appendChild(refs.close)
       panel.appendChild(actions)
       refs.error = el('p', { class: 'wren-call__error', role: 'alert', 'data-testid': TESTIDS.error, hidden: '' })
       panel.appendChild(refs.error)
@@ -318,11 +338,17 @@
         if (!confirming) {
           confirming = true
           refs.hangup.textContent = 'Confirm hang up'
+          refs.hangup.setAttribute('data-confirm', 'true')
           confirmTimer = setTimeout(resetHangup, CONFIRM_MS)
           return
         }
         resetHangup()
         Promise.resolve(core.hangUp()).catch(function () {})
+      })
+      // Close leaves the panel only when no call is up. Mid-call the only way out is Hang up (the button is hidden then too).
+      refs.close.addEventListener('click', function () {
+        if (!canDismiss(currentState)) return
+        dismiss()
       })
 
       reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
@@ -347,7 +373,35 @@
       confirming = false
       if (confirmTimer) clearTimeout(confirmTimer)
       confirmTimer = null
-      if (refs.hangup) refs.hangup.textContent = 'Hang up'
+      if (refs.hangup) {
+        refs.hangup.textContent = 'Hang up'
+        refs.hangup.removeAttribute('data-confirm')
+      }
+    }
+
+    /** Close shows only when no call is up. Every state change goes through here, so the button never lags the call. */
+    function syncClose(state) {
+      currentState = state
+      refs.close.hidden = !canDismiss(state)
+    }
+
+    /** Hides the panel and hands focus back to the Call front desk chip (or Wren's launcher when the chip is not there). */
+    function dismiss() {
+      panel.hidden = true
+      refs.close.hidden = true
+      showError('')
+      var chip = document.querySelector('[data-testid="' + TESTIDS.chip + '"]')
+      if (chip && typeof chip.focus === 'function') chip.focus()
+      if (!chip || document.activeElement !== chip) {
+        var launcher = document.querySelector('.wren__launcher')
+        if (launcher && typeof launcher.focus === 'function') launcher.focus()
+      }
+    }
+
+    /** Sets the hold live region's text. Cleared first, so a repeat of the same line is announced again. */
+    function announce(text) {
+      refs.live.textContent = ''
+      setTimeout(function () { refs.live.textContent = text }, 100)
     }
 
     function setMuted(muted) {
@@ -369,15 +423,18 @@
       if (on && !reassureTimer) {
         refs.hold.hidden = false
         refs.reassure.hidden = true
+        announce(holdAnnouncement(true, false))
         if (hold) hold.start()
         reassureTimer = setInterval(function () {
           refs.reassure.hidden = false
+          announce(holdAnnouncement(true, true))
           if (hold) hold.chime()
         }, REASSURE_EVERY_MS)
       } else if (!on && reassureTimer) {
         stopReassure()
         refs.hold.hidden = true
         refs.reassure.hidden = true
+        announce(holdAnnouncement(false, false))
         if (hold) hold.stop()
       }
     }
@@ -387,6 +444,7 @@
       refs.state.textContent = STATE_COPY[state] || STATE_COPY.idle
       refs.state.setAttribute('data-state', state)
       live = state !== 'idle' && state !== 'ended'
+      syncClose(state)
       setHold(state === 'on-hold')
       if (state === 'ended') {
         setMuted(false)
@@ -434,6 +492,7 @@
         c = ensureCore()
       } catch (err) {
         showError(err.message)
+        syncClose('idle') // nothing is up: the guest can close the panel
         return false
       }
       if (!hold) hold = createHoldMusic(window.AudioContext || window.webkitAudioContext)
@@ -444,6 +503,7 @@
       }
       refs.timer.textContent = '00:00'
       refs.state.textContent = STATE_COPY.connecting
+      syncClose('connecting') // a call is starting: no Close until it ends or fails
       var context = sanitiseContext(opts && opts.turns)
       var request = createTokenRequest({
         send: function (u, init) { return AH.wrenAi && AH.wrenAi.postCallToken ? AH.wrenAi.postCallToken(u, init) : Promise.reject(new Error('this browser cannot start a call')) },
@@ -456,6 +516,7 @@
         setHold(false)
         refs.state.textContent = STATE_COPY.idle // a failed start is not a call that ended
         refs.state.setAttribute('data-state', 'idle')
+        syncClose('idle')
       })
       refs.title.focus()
       return true
@@ -475,6 +536,8 @@
     validateTokenReply: validateTokenReply,
     callErrorFor: callErrorFor,
     levelBucket: levelBucket,
+    canDismiss: canDismiss,
+    holdAnnouncement: holdAnnouncement,
     createTokenRequest: createTokenRequest,
     createHoldMusic: createHoldMusic,
     STATE_COPY: STATE_COPY,

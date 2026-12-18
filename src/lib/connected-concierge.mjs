@@ -200,7 +200,8 @@ export const EDITS = [
       if (turns.length > 12) turns.splice(0, turns.length - 12)
 `),
   // Typed intent: "can I speak to someone" starts the call with the chat so far, and no AI or local answer is given.
-  before('typed call intent', "      q = String(q || '').trim()\n",
+  // Inserted after the trim, so isCallRequest gets the trimmed query (the public ask() trims q first).
+  after('typed call intent', "      q = String(q || '').trim()\n",
     String.raw`      // Typed intent ("can I speak to someone"): the call starts with the chat so far, and no AI or local answer is given.
       if (callHandler && q && callHandler.isCallRequest(q)) {
         if (busy) return
