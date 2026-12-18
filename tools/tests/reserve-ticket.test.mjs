@@ -303,6 +303,21 @@ test('a withdrawn or deleted saved record is not reused: the retry saves a new o
   assert.deepEqual(sent2, [c.store.records[0].ref], 'the new record is the one sent')
 })
 
+test('a withdrawn entry does not hide a live pending entry for the same request: the retry reuses the live reference', async () => {
+  const b = browserStore()
+  const fail = T.makeSubmit({ ...b, send: () => Promise.reject(new Error('down')), markSent() {} })
+  await assert.rejects(fail(REC))
+  b.store.records[0].status = 'withdrawn'
+  const again = T.makeSubmit({ ...b, send: () => Promise.reject(new Error('down')), markSent() {} })
+  await assert.rejects(again(REC))
+  assert.deepEqual(Object.keys(b.store.pending), ['AH-2B4C6D'], 'the withdrawn entry is pruned from the pending map')
+  const sentRefs = []
+  const third = T.makeSubmit({ ...b, send: (s) => { sentRefs.push(s.ref); return Promise.resolve('HD-TKT-0009') }, markSent() {} })
+  await third(REC)
+  assert.equal(b.store.records.length, 2, 'no third copy in the browser')
+  assert.deepEqual(sentRefs, ['AH-2B4C6D'])
+})
+
 test('a throw while noting the sent ticket is caught: the guest still sees the request as sent, and nothing stays pending', async () => {
   const b = browserStore()
   const submit = T.makeSubmit({

@@ -151,11 +151,20 @@
     }
     /** The saved record a retry of this request reuses, or null when there is none (or it was withdrawn or deleted). */
     function reusable(fp) {
-      var ref = Object.keys(pending).filter(function (r) { return pending[r] === fp })[0]
-      if (!ref) return null
-      var saved = null
-      try { saved = find ? find(ref) : inThisPage[ref] } catch (e) { saved = null }
-      return saved && saved.status !== 'withdrawn' ? saved : null
+      var out = null
+      var pruned = false
+      Object.keys(pending).forEach(function (ref) {
+        if (out || pending[ref] !== fp) return
+        var saved
+        try { saved = find ? find(ref) : inThisPage[ref] } catch (e) { return } // unreadable now: the entry stays pending
+        if (saved && saved.status !== 'withdrawn') { out = saved; return }
+        // withdrawn or deleted: nothing to retry, and it must not hide a live entry for the same request
+        delete pending[ref]
+        delete inThisPage[ref]
+        pruned = true
+      })
+      if (pruned) persist()
+      return out
     }
 
     return function submitReservation(record) {
