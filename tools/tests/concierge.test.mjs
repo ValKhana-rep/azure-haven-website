@@ -512,6 +512,33 @@ ADV2.forEach(([q, want]) => check('Sol r2 adversarial round 2: ' + q, (() => {
   return want === 'none' ? r.type === 'none' && !r.entry : r.type === 'answer' && r.entry.id === want
 })()))
 
+// Hydrogen r3 exact phrases, with the expected route for each. 'none' is the front desk.
+const HYDROGEN_R3 = [
+  ['Lunch for 4', 'firefly-beach-kitchen'],
+  ['Dinner for 4', 'the-cascade'],
+  ['Breakfast for 2', 'meal-breakfast'],
+  ['Dinner for two', 'the-cascade'],
+  ['Dinner for 4, vegan', 'none'],
+  ['Lunch for 2, vegetarian', 'none'],
+  ['Can I request dinner tonight, I am vegan?', 'none'],
+  ['Can I request dinner for 2, I am vegan?', 'none'],
+  ['I would like to dine at The Cascade tonight, I am vegetarian', 'none'],
+  ['I have a peanut sensitivity, can I book dinner?', 'none'],
+  ['I have a shellfish sensitivity, can I book a table?', 'none'],
+  ['Can I book a dairi-free dinner?', 'none'],
+  ['what time is dinner', 'the-cascade'],
+  ['do you have vegan options', 'dining'],
+  ['what time is dinner and do you have vegan options?', 'the-cascade'],
+  ['I am vegetarian, what time is breakfast?', 'meal-breakfast'],
+  ['do you sell reef-safe sunscreen?', 'what-to-pack'],
+  ['is there a kids club or children menu?', 'children'],
+  ['Do you have a safe in the room?', 'none'],
+]
+HYDROGEN_R3.forEach(([q, want]) => check('Hydrogen r3 exact: ' + q, (() => {
+  const r = wren.search(q)
+  return want === 'none' ? r.type === 'none' && !r.entry : r.type === 'answer' && r.entry.id === want
+})()))
+
 check('Sol 3f07119 (safety wins over dinner): a safety question about a meal goes to the front desk', wren.search('Where do you serve dinner? Is it safe to walk there after dark?').type === 'none')
 check('Sol 3f07119: answers main gave are kept', [["We need a room for 5 guests: 3 adults, 2 kids (a 5-year-old and a 7-year-old).","party-5"],["Where can 6 of us spend the night after the wedding?","party-6"],["Will you have space for 6 of us overnight before our airport pickup?","party-6"],["I can't make my spa reservation over the phone. Is the spa open to day guests?","spa-day-guests"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }) && wren.search('Can my adult daughter and her child book a Bamboo Deep Tissue massage?').type === 'none' && wren.search('Will we get picked up at the hotel for the cooking class?').entry?.id !== 'airport-transfers')
 check('Neon 3f07119: answers main gave are kept', [["Can we book massages for a wedding party of 6 people?","spa"],["Can a wedding party of 8 guests have lunch?","dining"],["Can our birthday party of 6 people book a catamaran tour?","sunrise-catamaran"],["What is included in Mango Walk Villa for a family of 4?","mango-walk-villa"],["I can't make my booking today, what time is check-in?","check-in-and-check-out"],["I can't make my dinner reservation yet, when is dinner?","the-cascade"],["Room for 8 people and 2 are kids","party-8"],["Villa for 5 people and one is a baby","party-5"],["Room for 4 adults and a 2-week-old newborn","party-5"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }) && wren.search('Do you have wheelchair accessible rooms for a family of 4?').type === 'none')
