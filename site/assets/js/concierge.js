@@ -577,6 +577,9 @@
       // Returns {t, known}. word is one raw token. A guard word (dairy, safe, allergic) is kept as it is: a repair must not
       // turn it into another word ('dairy' into 'daily') and so hide it from the guard.
       if (isGuardWord(word) && !vocab[word] && !CANON[word]) return { t: word, known: false }
+      // A word the site knows, in any form ('taxi' and 'taxis', 'pack' and 'packing'), is not a near-miss of a guard word.
+      var singular = word.replace(/s$/, '')
+      if (!vocab[word] && !CANON[word] && !COMMON[word] && !vocab[stem(word)] && !CANON[stem(word)] && !vocab[singular] && !CANON[singular]) { var ng = nearGuard(word); if (ng) return { t: ng, known: false } }
       var c = canon(word)
       if (vocab[c]) return { t: c, known: true }
       if (/^\d/.test(word) || word.length < 5 || COMMON[word] || COMMON[stem(word)]) return { t: c, known: false }
@@ -627,6 +630,11 @@
       [/\b(car|vehicle|jeep|scooter|bike|bicycle)s?[\s-](rentals?|hire)\b|\b(rent|hire|renting|hiring) (a |an |our |my |some )?(car|vehicle|jeep|scooter|bike|bicycle)s?\b/, 'car, scooter or bicycle hire is offered'],
     ]
     var DAY_WORDS = { monday: 1, tuesday: 1, wednesday: 1, thursday: 1, friday: 1, saturday: 1, sunday: 1 }
+    // One headcount matcher for the meal and guard rules: 'for 4', 'for two', 'table for 4', 'party of 6', '4 of us', and the
+    // 4 people or guests forms of PARTY_PEOPLE. 'for 2 nights' is a stay, not a headcount.
+    var NUM_TO_20 = '(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)'
+    var HEADCOUNT_RE = new RegExp('\\b(?:for|party of|table for)\\s+' + NUM_TO_20 + '\\b(?!\\s*(nights?|days?|minutes?|hours?|weeks?|years?|am|pm|%|usd|jmd|dollars?))|\\b' + NUM_TO_20 + '\\s+of us\\b')
+    function headcount(s) { return PARTY_PEOPLE.test(s) || PARTY_FOR.test(s) || HEADCOUNT_RE.test(s) }
     var NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }
     // "4 people", "4 guests", "4 of us" and "a room for 4" (but not "a stay for 3 nights").
     var PARTY_PEOPLE = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(people|persons?|guests?|adults?|of us|pax|travell?ers)\b/
@@ -637,7 +645,9 @@
     // "What time is breakfast?" asks for that meal's hours: the outlet that serves it, or what the site does say about it and the front desk when the data names none.
     var MEAL_RE = /\b(breakfast|brunch|lunch|dinner|supper)\b/
     var MEAL_ASK_RE = /\b(what time|times|when|hours?|opens?|closes?|served?|serving|where)\b/
-    var MEAL_BOOK_RE = /\b(book|booking|reserve|reservation|table|eat|order)\b/
+    // A booking verb only (no 'eat' or 'order'): the diet guard reads a booking, so 'what do vegans eat for dinner' stays a dining question.
+    var BOOKING_VERB_RE = /\b(book|booking|reserve|reservation|table|request(s|ing|ed)?|dine|dining[\s-]in|(can|could|shall|may|to|like to) (we |i |us )?have (a |an )?(dinner|lunch|breakfast|brunch|supper)|(get|save) (a |us a |me a )?table)\b/
+    var MEAL_BOOK_RE = /\b(book|booking|reserve|reservation|table|eat|order|request(s|ing|ed)?|dine|dining[\s-]in|(can|could|shall|may|to|like to) (we |i |us )?have (a |an )?(dinner|lunch|breakfast|brunch|supper)|(get|save) (a |us a |me a )?table)\b/
     // A meal in the same question as a service: "a massage after dinner" is about the massage.
     var MEAL_OTHER_RE = /\b(massages?|spa|treatments?|tours?|class(es)?|catamaran|transfers?|taxis?|rituals?|wraps?|scrubs?|sessions?|trips?|excursions?|packages?)\b/
     function mealOutlet(meal) {
@@ -834,10 +844,27 @@
     // Guard words: the repair never rewrites one of them ('dairy' is not 'daily'), and the guard regexes below read them.
     var SAFETY_WORDS = { safe: 1, safety: 1, unsafe: 1, dangerous: 1, danger: 1, crime: 1, crimes: 1 }
     function isGuardWord(w) { return !!(UNPUBLISHED[w] || SAFETY_WORDS[w]) }
+    // A near-miss of a guard word ('dairi', 'alergy') is that guard word. Only guard words of five or more letters, and words of
+    // five or more letters, so short words ('day', 'get', 'at') are never read as 'pay', 'pet' or 'at'.
+    function nearGuard(w) {
+      if (w.length < 5) return null
+      var all = Object.keys(UNPUBLISHED).concat(Object.keys(SAFETY_WORDS))
+      for (var i = 0; i < all.length; i++) {
+        var g = all[i]
+        // a word that extends a guard word is a different word ('smoked' is not 'smoke', 'packing' is not 'parking' by stem)
+        if (g.length >= 5 && w.indexOf(g) !== 0 && distance(w, g, 1) <= 1) return g
+      }
+      return null
+    }
     var SAFETY_RE = /\b(safe|safety|unsafe|dangerous|danger|crime|crimes)\b/
     // A diet the kitchen would need to know: vegan, vegetarian, plant-based, pescatarian, or any food '-free' diet.
     // 'alcohol-free' is a fact about the bar, not a diet, so it is not here.
-    var DIET_RE = /\b(vegans?|vegetarians?|pescatarians?|plant[\s-]based|(gluten|dairy|nut|nuts|peanut|lactose|egg|eggs|soy|soya|wheat|sugar|meat|fish|pork|shellfish|seafood|fat|animal|vegan|vegetarian|plant)[\s-]free)\b/
+    var DIET_RE = /\b(vegans?|vegetarians?|pescatarians?|plant[\s-]based|sensitiv(e|ity|ities)|(gluten|dairy|nut|nuts|peanut|lactose|egg|eggs|soy|soya|wheat|sugar|meat|fish|pork|shellfish|seafood|fat|animal|sesame|mustard|sulph?ites?|tree[\s-]nuts?|vegan|vegetarian|plant)[\s-]free)\b/
+    // Allergens: a bare allergen word is only a guard with an allergy, sensitivity, intolerance, avoid or can't-eat context,
+    // a '-free' form, or a booking or headcount. 'Do you serve fish' and 'egg on the breakfast menu' are plain menu questions.
+    var ALLERGEN_RE = /\b(peanuts?|nuts?|tree[\s-]nuts?|shellfish|sesame|soy|soya|eggs?|wheat|mustard|sulph?ites?|fish|seafood)\b/
+    var ALLERGEN_CONTEXT_RE = /\b(allerg\w*|sensitiv\w*|intoleran\w*|intolerance|avoid\w*|(can|cant|cannot|wont|dont|do not) eat)\b/
+    var ALLERGEN_FREE_RE = /\b(peanut|nut|tree[\s-]nut|shellfish|sesame|soy|soya|egg|wheat|mustard|sulph?ite|fish|seafood)[\s-]free\b/
     function stripReef(s) { return s.replace(/\breef[\s-]?safe\b/g, ' ') }
 
     function search(q) {
@@ -870,8 +897,9 @@
       function guardHit(re) { return guardTexts.some(function (s) { return re.test(s) }) }
       if (guardHit(SAFETY_RE)) return { type: 'none', tokens: repaired }
       if (repaired.some(function (x) { return !x.known && UNPUBLISHED[x.t] })) return { type: 'none', tokens: repaired }
-      var bookingOrMeal = MEAL_BOOK_RE.test(lower0) || PARTY_PEOPLE.test(lower0) || PARTY_FOR.test(lower0) || asksRoom
+      var bookingOrMeal = BOOKING_VERB_RE.test(lower0) || headcount(lower0) || asksRoom
       if (bookingOrMeal && guardHit(DIET_RE)) return { type: 'none', tokens: repaired }
+      if (guardHit(ALLERGEN_RE) && (bookingOrMeal || ALLERGEN_CONTEXT_RE.test(lower0) || ALLERGEN_FREE_RE.test(lower0))) return { type: 'none', tokens: repaired }
       if (byId.demo && REAL_RE.test(lower0)) return { type: 'answer', entry: byId.demo, score: 99, cov: 1, alts: [], tokens: [] }
       // 'Is my booking confirmed?', 'where is my reservation?': what a saved request is. 'Can I book online?': how to reserve.
       if (byId['request-status'] && REQUEST_STATUS_RE.test(lower0)) return { type: 'answer', entry: byId['request-status'], score: 99, cov: 1, alts: [], tokens: [] }
@@ -883,11 +911,12 @@
       // Meal and outlet validation: a named outlet is resolved first (mealRoute), so a meal it does not serve is never silently
       // sent to another outlet. Any other named treatment, package or stay leaves the question to its own answer.
       var meal = MEAL_RE.exec(lower0)
-      if (meal && !asksRoom && !MEAL_OTHER_RE.test(lower0) && !PACKAGE_RE.test(lower0) && !/\binclud/.test(lower0)) {
+      // 'save a table' is a booking, not the save-money packages
+      if (meal && !asksRoom && !MEAL_OTHER_RE.test(lower0) && !PACKAGE_RE.test(lower0.replace(/\b(get|save) (a |us a |me a )?table\b/g, ' table ')) && !/\binclud/.test(lower0)) {
         var namedMeal = namedEntry(q)
         // A meal asked about (its times, where it is served), or booked, or a meal for a headcount ('lunch for 4 people') or at a
         // named outlet ('lunch at The Cascade'). A wedding or event is about the event, so only its meal times reach the meal.
-        var mealWanted = MEAL_ASK_RE.test(lower0) || (!EVENT_RE.test(lower0) && (MEAL_BOOK_RE.test(lower0) || PARTY_PEOPLE.test(lower0) || (namedMeal && namedMeal.kind === 'outlet')))
+        var mealWanted = MEAL_ASK_RE.test(lower0) || (!EVENT_RE.test(lower0) && (MEAL_BOOK_RE.test(lower0) || headcount(lower0) || (namedMeal && namedMeal.kind === 'outlet')))
         if (mealWanted && (!namedMeal || namedMeal.kind === 'outlet')) return { type: 'answer', entry: mealRoute(meal[1], namedMeal), score: 99, cov: 1, alts: [], tokens: [] }
       }
       // "Room for 4 people" asks for the stays that fit. Packages come only when the guest asks about them.
