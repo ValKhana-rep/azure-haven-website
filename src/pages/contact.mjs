@@ -100,7 +100,7 @@ export default {
   <div class="contact-events__text">
     <h2 class="contact-events__title" id="events-title">Weddings, boardroom days and events at ${house.name}</h2>
     <p>${house.description}</p>
-    <p>For the events pack, phone the front desk on <a href="${c.phoneHref}">${c.phone}</a>. <a href="mailto:${c.eventsEmail}">${c.eventsEmail}</a> is an example address in this demo.</p>
+    <p>For the events pack, phone the front desk on <a href="${c.phoneHref}">${c.phone}</a> and we will send it to you. <a href="mailto:${c.eventsEmail}">${c.eventsEmail}</a> is an example address in this demo.</p>
     <p>${house.name} is also a private residence to stay in, sleeping up to ${house.guests}, from ${price(house.price)} ${house.priceUnit}. We do not publish event prices, so ask for one in your message. ${data.priceNotice}</p>
     <p><a class="link" href="${href('stay', 'blue-mahoe-house')}">See ${house.name}</a></p>
   </div>
