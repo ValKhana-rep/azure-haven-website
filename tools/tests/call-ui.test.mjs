@@ -1037,7 +1037,7 @@ describe('the core emits metadata on every accepted epoch, and its last document
 
 describe('the panel follows the metadata: floor, state, epoch, hold clock and the end reason', () => {
   // A fake DOM (only what wren-call.js touches) and the real core and panel, loaded in one vm context.
-  function mountPanel(metadata) {
+  function mountPanel(metadata, opts = {}) {
     class FakeNode {
       constructor(tag) { this.tagName = tag; this.attrs = {}; this.children = []; this.textContent = ''; this.hidden = false; this.parentNode = null; this.listeners = {} }
       setAttribute(k, v) { this.attrs[k] = String(v) }
@@ -1059,14 +1059,17 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
       concierge: { setCall(handler) { ctx.handler = handler } },
       wrenAi: { postCallToken: async () => ({ status: 201, json: async () => ({ server_url: 'wss://lk.example.test', participant_token: 'test-token-placeholder', contract: 'acc-receptionist/1' }) }) },
     }
-    vm.runInNewContext(fs.readFileSync(path.join(VENDOR, 'acc-call-core.js'), 'utf8'), ctx, { filename: 'acc-call-core.js' })
+    // A stub core (opts.stubCore) records its listeners and fires events the way the real emitter does: a throwing listener is swallowed.
+    const stub = opts.stubCore ? { state: 'idle', on(name, fn) { (this.listeners[name] = this.listeners[name] || []).push(fn) }, listeners: {}, fire(name, payload) { for (const fn of this.listeners[name] || []) { try { fn(payload) } catch { /* swallowed, as the emitter does */ } } }, join: () => new Promise(() => {}) } : null
+    if (stub) ctx.AccCall = { createCall: () => stub }
+    else vm.runInNewContext(fs.readFileSync(path.join(VENDOR, 'acc-call-core.js'), 'utf8'), ctx, { filename: 'acc-call-core.js' })
     vm.runInNewContext(CALL_SRC, ctx, { filename: 'wren-call.js' })
     const find = (node, testid) => {
       if (node.attrs['data-testid'] === testid) return node
       for (const c of node.children) { const hit = find(c, testid); if (hit) return hit }
       return null
     }
-    const env = { ctx, lk, panel: null, find: (id) => find(ctx.document.body, id) }
+    const env = { ctx, lk, core: stub, panel: null, find: (id) => find(ctx.document.body, id) }
     // The panel is built on the first start (wren-call.js build), so it is looked up then.
     env.start = async () => { ctx.handler.start({ chat: { v: 1, turns: [], dropped_turns: 0 } }); await flush(); env.panel = env.find('wren-call-panel') }
     return env
@@ -1094,6 +1097,18 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
     room.fire('Disconnected', 'SERVER_SHUTDOWN')
     assert.equal(env.panel.attrs['data-call-state'], 'ended')
     assert.equal(env.find('wren-call-ended').textContent, 'The team member ended the call.')
+  })
+
+  test('a hold event alone, with no state event, sets data-hold and shows the hold banner', async () => {
+    const env = mountPanel(metaDoc(1, {}), { stubCore: true })
+    await env.start()
+    env.core.fire('hold', { hold: true, holdKind: 'staff', epoch: 1 })
+    assert.equal(env.panel.attrs['data-hold'], 'staff')
+    assert.equal(env.find('wren-call-hold-banner').hidden, false)
+  })
+
+  test('no removed function is referenced: refreshFields is gone from the source', () => {
+    assert.doesNotMatch(CALL_SRC, /refreshFields/)
   })
 })
 

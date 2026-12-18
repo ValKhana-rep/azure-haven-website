@@ -587,7 +587,6 @@
       core.on('state', function (snap) { render(snap) })
       core.on('hold', function (h) {
         panel.setAttribute('data-epoch', String(h.epoch || 0))
-        refreshFields()
         applyHold(normaliseHold(h.holdKind))
       })
       core.on('tick', function (text) { refs.timer.textContent = text })
