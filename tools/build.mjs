@@ -10,7 +10,7 @@
 // Targets. "public" (the default) writes site/, the committed public site: nothing in it links to the Hub.
 // "connected" writes dist-connected/ (never committed): the same pages with the Hub's request links and copy
 // (page bodies receive { target } as their second argument). Its assets are copied from site/assets/{img,fonts,js},
-// then src/connected/assets/ (connected-only: js/wren-ai.js) over them. js/concierge.js is generated from the public one with
+// then src/connected/assets/ (connected-only: js/wren-ai.js, js/wren-call.js and the hash-pinned js/vendor/ call core) over them. js/concierge.js is generated from the public one with
 // the setRemote hook patched in (src/lib/connected-concierge.mjs; an edit that no longer fits fails the build). Its pages also carry
 // <meta name="wren-endpoint"> and load wren-ai.js after concierge.js, and it writes assets/data/wren-knowledge.json
 // (the public facts from content/site-data.mjs; see src/lib/wren-knowledge.mjs). The public build has none of these.
@@ -33,6 +33,8 @@ import { minifyCss } from './minify-css.mjs'
 import { connectedConcierge } from '../src/lib/connected-concierge.mjs'
 import { dataForTarget } from '../src/lib/demo-notice.mjs'
 import { wrenKnowledge, WREN_KNOWLEDGE_FILE } from '../src/lib/wren-knowledge.mjs'
+import { verifyVendor } from '../src/lib/call-vendor.mjs'
+import { inlineScriptHashes, connectedPolicy, headersFile, cspMeta } from '../src/lib/connected-csp.mjs'
 import { REDIRECTS, redirectPage } from '../src/lib/redirect.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -322,6 +324,8 @@ if (CONNECTED) {
   // Connected-only assets (wren-ai.js) come from their own folder, never from site/, so GitHub Pages never serves them.
   if (fs.existsSync(CONNECTED_ASSETS_DIR)) fs.cpSync(CONNECTED_ASSETS_DIR, path.join(OUT_DIR, 'assets'), { recursive: true })
   else warn(rel(CONNECTED_ASSETS_DIR), 'missing; the connected build has no wren-ai.js')
+  // The vendored call core and livekit-client: hash-pinned, copied as they are. A changed or missing file fails the build.
+  for (const problem of verifyVendor(path.join(CONNECTED_ASSETS_DIR, 'js/vendor'))) fail('src/connected/assets/js/vendor', problem)
   // concierge.js: the public one with the AI hook patched in, so the two cannot drift apart.
   const concierge = path.join(SITE_DIR, 'assets/js/concierge.js')
   try {
@@ -508,9 +512,24 @@ for (const b of built) {
     fail(b.where, `could not write ${b.slug}.html: ${e.message}`)
   }
 }
+// Connected build: the response headers for the Hub web server (the same policy the pages carry as a meta tag).
+const connectedCsp = CONNECTED ? connectedPolicy([...new Set(built.flatMap((b) => inlineScriptHashes(b.doc)))]) : null
+if (CONNECTED) {
+  const policy = connectedCsp
+  try {
+    fs.writeFileSync(path.join(OUT_DIR, '_headers'), headersFile(policy))
+  } catch (e) {
+    fail('_headers', `could not write the header file: ${e.message}`)
+  }
+}
 for (const r of REDIRECTS) {
   if (builtSlugs.has(r.from)) fail(rel(OUT_DIR), `redirect ${r.from}.html would overwrite a built page`)
-  else fs.writeFileSync(path.join(OUT_DIR, `${r.from}.html`), redirectPage({ to: r.to, label: r.label, connected: CONNECTED }))
+  else {
+    // Connected pages each carry exactly one CSP meta (the same policy as _headers); the redirect page has no inline script.
+    const html = redirectPage({ to: r.to, label: r.label, connected: CONNECTED })
+    const page = CONNECTED ? html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n    ' + cspMeta(connectedCsp)) : html
+    fs.writeFileSync(path.join(OUT_DIR, `${r.from}.html`), page)
+  }
 }
 
 // ---------------------------------------------------------------- report

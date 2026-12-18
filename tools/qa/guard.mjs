@@ -38,6 +38,18 @@ export const HELPDESK_API = /\/api\/method\//
 // A string that names a host or an absolute URL: forbidden in reserve-ticket.js (same-origin paths only).
 export const ABSOLUTE_URL_IN_STRING = /(["'`])(?:https?:)?\/\/[^"'`]*/
 
+// The call panel (S2-4), connected build only. The token request goes through wren-ai.js (the one script that makes network
+// requests); the vendored livekit-client UMD contains one fetch( of its own. Nothing else may. The vendor files are pinned
+// by hash in src/lib/call-vendor.mjs; the public build carries none of them.
+export const WREN_CALL_JS = 'assets/js/wren-call.js'
+export const VENDOR_LIVEKIT = 'assets/js/vendor/livekit-client.umd.js'
+export const VENDOR_CORE = 'assets/js/vendor/acc-call-core.js'
+export const CONNECTED_HEADERS = '_headers'
+// Anything that belongs to the call panel. The public site may contain none of it (its chip, its script, its token path,
+// the LiveKit origins, the SDK and the core under any name).
+export const CALL_UI = /wren-call|call-token|AccCall|LivekitClient|livekit|Call front desk|acc-call-core|wren__call|wren__chip--call|setCall|call-panel|audio-sink|call-mute|call-hangup|call-state|call-timer|call-hold|call-enable-audio/
+export const CSP_META = /http-equiv\s*=\s*["']?Content-Security-Policy/i
+
 const blank = (s) => s.replace(/[^\n]/g, ' ')
 
 /**
@@ -111,11 +123,13 @@ export const RULES = {
     { name: 'no :809x port', re: PORT_809 },
     { name: 'no fetch( in a script', re: FETCH_CALL, kinds: ['js'] },
     { name: 'no Helpdesk API call in the public site', re: HELPDESK_API },
+    { name: 'no call panel, chip, token path, LiveKit origin or SDK in the public site', re: CALL_UI },
+    { name: 'no Content-Security-Policy meta in the public site (connected build only)', re: CSP_META },
   ],
   connected: [
     { name: 'no 100.x.x.x IPv4 address', re: IPV4 },
     { name: 'no :809x port', re: PORT_809 },
-    { name: 'no fetch( in a script or page', re: FETCH_CALL, kinds: ['js', 'html'], allow: [WREN_AI_JS, RESERVE_TICKET_JS] },
+    { name: 'no fetch( in a script or page', re: FETCH_CALL, kinds: ['js', 'html'], allow: [WREN_AI_JS, RESERVE_TICKET_JS, VENDOR_LIVEKIT] },
     { name: 'no XMLHttpRequest in a script or page', re: XHR, kinds: ['js', 'html'] },
   ],
 }
@@ -155,6 +169,9 @@ function wrenProblems(rel, text, target) {
   const problems = []
   const isHtml = /\.html?$/i.test(rel)
   if (target === 'public') {
+    if (rel === WREN_CALL_JS || rel.startsWith('assets/js/vendor/') || rel === CONNECTED_HEADERS) {
+      problems.push({ line: 1, rule: 'no call panel files in the public site', match: rel })
+    }
     if (rel === WREN_AI_JS) problems.push({ line: 1, rule: 'no wren-ai.js in the public site', match: rel })
     if (rel === WREN_KNOWLEDGE) problems.push({ line: 1, rule: 'no wren-knowledge.json in the public site', match: rel })
     if (rel === RESERVE_TICKET_JS) problems.push({ line: 1, rule: 'no reserve-ticket.js in the public site', match: rel })
@@ -164,6 +181,11 @@ function wrenProblems(rel, text, target) {
       }
     }
   } else if (target === 'connected') {
+    // Every full page (one with an <html> tag) carries exactly one CSP meta; a fragment in a test fixture does not.
+    if (isHtml && /<html\b/i.test(text)) {
+      const csp = text.match(/<meta\s+http-equiv\s*=\s*["']?Content-Security-Policy["']?[^>]*>/gi) || []
+      if (csp.length !== 1) problems.push({ line: 1, rule: 'every connected page must have exactly one Content-Security-Policy meta', match: `found ${csp.length}` })
+    }
     if (rel === WREN_KNOWLEDGE) problems.push(...checkWrenKnowledge(Buffer.from(text, 'latin1').toString('utf8')))
     if (rel === RESERVE_TICKET_JS) {
       // the request goes to a same-origin path only: no host, no protocol-relative URL, in the script's strings
@@ -198,7 +220,7 @@ export function scanTree(dir, target) {
   }
   if (target === 'connected') {
     const have = new Set(files.map((abs) => path.relative(dir, abs).split(path.sep).join('/')))
-    for (const file of [WREN_AI_JS, WREN_KNOWLEDGE, RESERVE_TICKET_JS]) {
+    for (const file of [WREN_AI_JS, WREN_KNOWLEDGE, RESERVE_TICKET_JS, WREN_CALL_JS, VENDOR_CORE, VENDOR_LIVEKIT, CONNECTED_HEADERS]) {
       if (!have.has(file)) problems.push({ file, line: 1, rule: `${path.posix.basename(file)} must exist in the connected build`, match: 'missing' })
     }
   }
