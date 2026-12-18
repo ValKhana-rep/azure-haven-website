@@ -186,3 +186,27 @@ test('after a settled attempt the lock is released: a later press is a new attem
   assert.equal(d.log.sends, 2)
   assert.equal(d.log.saves, 1)
 })
+
+test('an edited request after a failed send is saved again and sent as the edited one, not the old record', async () => {
+  const refs = ['AH-7K3M9Q', 'AH-2B4C6D']
+  const log = { saves: 0, sends: [], marks: [] }
+  let s = 0
+  const submit = T.makeSubmit({
+    save(record) {
+      log.saves++
+      return Promise.resolve({ ...record, ref: refs[log.saves - 1], status: 'requested', delivery: 'local' })
+    },
+    send(saved) {
+      log.sends.push(saved.ref + ':' + saved.guests)
+      return s++ === 0 ? Promise.reject(new Error('down')) : Promise.resolve('HD-TKT-0004')
+    },
+    markSent(ref, name) { log.marks.push([ref, name]) },
+  })
+  await assert.rejects(submit({ ...REC, guests: 2 }), (e) => e.code === 'send-failed')
+  const out = await submit({ ...REC, guests: 4 })
+  assert.equal(out.ref, 'AH-2B4C6D')
+  assert.equal(out.ticket, 'HD-TKT-0004')
+  assert.deepEqual(log.sends, ['AH-7K3M9Q:2', 'AH-2B4C6D:4'])
+  assert.equal(log.saves, 2)
+  assert.deepEqual(log.marks, [['AH-2B4C6D', 'HD-TKT-0004']])
+})

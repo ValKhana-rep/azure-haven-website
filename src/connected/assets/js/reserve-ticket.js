@@ -106,12 +106,14 @@
    */
   function makeSubmit(deps) {
     var inflight = null // the promise of the send in progress: a second press gets the same one
-    var pending = null // a saved record whose ticket has not been created yet: a retry reuses it, it is not saved twice
+    var pending = null // { key, saved }: a saved record whose ticket has not been created yet; a retry of the SAME request reuses it
     return function submitReservation(record) {
       if (inflight) return inflight
-      inflight = Promise.resolve(pending || deps.save(record))
+      // The guest may have edited the form after a failed send: an edited request is saved and sent as it now reads.
+      var key = JSON.stringify(record)
+      inflight = Promise.resolve(pending && pending.key === key ? pending.saved : deps.save(record))
         .then(function (saved) {
-          pending = saved
+          pending = { key: key, saved: saved }
           return Promise.resolve(deps.send(saved)).then(
             function (name) {
               deps.markSent(saved.ref, name)
