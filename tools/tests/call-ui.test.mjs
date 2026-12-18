@@ -576,6 +576,11 @@ describe('copy and test ids', () => {
       timer: 'wren-call-timer', voice: 'wren-call-voice', mute: 'wren-call-mute', hangup: 'wren-call-hangup',
       enableAudio: 'wren-call-enable-audio', holdBanner: 'wren-call-hold-banner', holdTimer: 'wren-call-hold-timer',
       ended: 'wren-call-ended', audioSink: 'wren-call-audio-sink', close: 'wren-call-close', error: 'wren-call-error',
+      verify: 'wren-call-verify', verifyInput: 'wren-call-verify-input', verifySubmit: 'wren-call-verify-submit',
+      verifyExpires: 'wren-call-verify-expires', verifyResult: 'wren-call-verify-result',
+      verifyDeliver: 'wren-call-verify-deliver', verifyCode: 'wren-call-verify-code',
+      confirm: 'wren-call-confirm', confirmSummary: 'wren-call-confirm-summary',
+      confirmYes: 'wren-call-confirm-yes', confirmNo: 'wren-call-confirm-no',
     })
   })
 
@@ -636,6 +641,121 @@ describe('copy and test ids', () => {
 })
 
 // ------------------------------------------------------------------ the copy the label and the notice show (dom-contract.md section 4)
+
+describe('D-03 helpers: the caller-channel requests and the fixed copy', () => {
+  test('the RPC names are the four methods of caller_channel.py', () => {
+    assert.deepEqual(plain(wrenCall.RPC), {
+      state: 'receptionist.state',
+      deliver: 'receptionist.verification.deliver',
+      submit: 'receptionist.verification.submit',
+      answer: 'receptionist.confirmation.answer',
+    })
+  })
+
+  test('each request has exactly the channel\'s fields and stays under 512 bytes', () => {
+    const { REQUEST } = wrenCall
+    assert.deepEqual(plain(REQUEST.state()), {})
+    assert.deepEqual(plain(REQUEST.deliver()), {})
+    assert.deepEqual(plain(REQUEST.submit('482915')), { code: '482915' })
+    assert.deepEqual(plain(REQUEST.answer('ref-test-0001', true)), { ref: 'ref-test-0001', approved: true })
+    assert.deepEqual(plain(REQUEST.answer('ref-test-0001', 'yes')), { ref: 'ref-test-0001', approved: false })
+    assert.ok(utf8(JSON.stringify(REQUEST.submit('9'.repeat(64)))) <= 512)
+    assert.ok(utf8(JSON.stringify(REQUEST.answer('r'.repeat(140), true))) <= 512)
+  })
+
+  test('readPending reads the ok reply and refuses everything else', () => {
+    const { readPending } = wrenCall
+    const both = {
+      result: 'ok',
+      verification: { expires_at: '2026-12-18T10:05:00+00:00' },
+      confirmation: { ref: 'ref-test-0001', action: 'book', summary: 'Garden Suite, 2 nights' },
+    }
+    assert.deepEqual(plain(readPending(both)), {
+      verification: { expiresAt: '2026-12-18T10:05:00+00:00' },
+      confirmation: { ref: 'ref-test-0001', action: 'book', summary: 'Garden Suite, 2 nights' },
+    })
+    assert.deepEqual(plain(readPending({ result: 'ok', verification: null, confirmation: null })), { verification: null, confirmation: null })
+    assert.equal(readPending({ result: 'forbidden', verification: null, confirmation: null }), null)
+    assert.equal(readPending(null), null)
+    assert.equal(readPending([]), null)
+    assert.equal(readPending('x'), null)
+    for (const confirmation of [
+      { ref: 'ref-test-0001', action: 'delete', summary: 'x' },
+      { ref: '', action: 'book', summary: 'x' },
+      { ref: 'r'.repeat(141), action: 'book', summary: 'x' },
+      { ref: 'ref-test-0001', action: 'book', summary: 7 },
+      { ref: 'ref-test-0001', action: 'book', summary: '   ' },
+    ]) {
+      assert.equal(readPending({ result: 'ok', verification: null, confirmation }).confirmation, null, JSON.stringify(confirmation).slice(0, 40))
+    }
+    assert.equal(readPending({ result: 'ok', verification: {}, confirmation: null }).verification.expiresAt, '')
+  })
+
+  test('a 600-code-point summary is cut to 500 code points, with no split surrogate', () => {
+    const summary = wrenCall.readPending({ result: 'ok', verification: null, confirmation: { ref: 'ref-test-0001', action: 'book', summary: '\u{1F600}'.repeat(600) } }).confirmation.summary
+    assert.equal(Array.from(summary).length, 500)
+    assert.doesNotMatch(summary, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/)
+  })
+
+  test('secondsLeft counts down whole seconds from an ISO time (microseconds allowed) and never goes below 0', () => {
+    const now = Date.parse('2026-12-18T10:00:00Z')
+    assert.equal(wrenCall.secondsLeft('2026-12-18T10:00:30+00:00', now), 30)
+    assert.equal(wrenCall.secondsLeft('2026-12-18T10:00:30.123456+00:00', now), 31)
+    assert.equal(wrenCall.secondsLeft('2026-12-18T09:00:00+00:00', now), 0)
+    assert.equal(wrenCall.secondsLeft('soon', now), null)
+    assert.equal(wrenCall.secondsLeft('', now), null)
+    assert.equal(wrenCall.secondsLeft(null, now), null)
+  })
+
+  test('expiryText gives mm:ss while time is left, the expired line at 0, nothing without a time', () => {
+    assert.equal(wrenCall.expiryText(75), 'Code expires in 01:15')
+    assert.equal(wrenCall.expiryText(0), 'This code has expired.')
+    assert.equal(wrenCall.expiryText(null), '')
+  })
+
+  test('codeEntry trims, and refuses empty or over-long input', () => {
+    assert.equal(wrenCall.codeEntry('  482915 '), '482915')
+    assert.equal(wrenCall.codeEntry(''), null)
+    assert.equal(wrenCall.codeEntry('   '), null)
+    assert.equal(wrenCall.codeEntry('x'.repeat(65)), null)
+    assert.equal(wrenCall.codeEntry(42), null)
+    assert.equal(wrenCall.codeEntry('x'.repeat(64)), 'x'.repeat(64))
+  })
+
+  test('every submit result of verification.py has fixed copy, and an unknown result gets the retry line', () => {
+    for (const r of ['verified', 'rejected', 'expired', 'invalid', 'no_challenge', 'session_ended', 'failed', 'unknown']) {
+      assert.equal(typeof wrenCall.verifyCopy(r), 'string')
+      assert.ok(wrenCall.verifyCopy(r).length > 0, r)
+    }
+    assert.equal(wrenCall.verifyCopy('weird'), wrenCall.VERIFY_COPY.failed)
+  })
+
+  test('the rejected copy gives no hint: no reason, count or digit', () => {
+    assert.doesNotMatch(wrenCall.VERIFY_COPY.rejected, /wrong|incorrect|locked|attempt|remaining|left|\d/i)
+  })
+
+  test('every answer result of booking.py has fixed copy; only confirmed, declined, superseded, expired and rejected close the proposal', () => {
+    for (const r of ['confirmed', 'declined', 'superseded', 'expired', 'not_verified', 'rejected', 'failed', 'unknown']) {
+      assert.equal(typeof wrenCall.confirmCopy(r), 'string')
+      assert.ok(wrenCall.confirmCopy(r).length > 0, r)
+    }
+    assert.deepEqual(plain(wrenCall.CONFIRM_FINAL), ['confirmed', 'declined', 'superseded', 'expired', 'rejected'])
+    assert.equal(wrenCall.confirmCopy('x'), wrenCall.CONFIRM_COPY.failed)
+  })
+
+  test('the D-03 copy says "type, don\'t say" and never names Wren', () => {
+    assert.match(wrenCall.VERIFY_HINT, /Type, don't say/)
+    const copy = [
+      ...Object.values(wrenCall.VERIFY_COPY), ...Object.values(wrenCall.CONFIRM_COPY), ...Object.values(wrenCall.CONFIRM_TITLE),
+      wrenCall.VERIFY_HINT, wrenCall.CODE_ARRIVED,
+    ].join(' ')
+    assert.doesNotMatch(copy, /Wren/)
+  })
+
+  test('the script never touches storage, cookies or the console, and never writes markup', () => {
+    assert.doesNotMatch(CALL_SRC, /localStorage|sessionStorage|document\.cookie|console\.|innerHTML|outerHTML|insertAdjacentHTML/)
+  })
+})
 
 describe('the copy by room-metadata notice (one test per notice key)', () => {
   test('staff_joined: "A team member has joined."', () => assert.equal(wrenCall.noticeCopy('staff_joined'), 'A team member has joined.'))
@@ -877,6 +997,9 @@ describe('guards: the public site stays free of the call panel; the connected bu
       'data-testid="call-mute"',
       'class="wren__chip wren__chip--call"',
       'src="assets/js/acc-call-core.js"',
+      '<section data-testid="wren-call-verify">',
+      '<p data-testid="wren-call-confirm-summary">',
+      'data-testid="wren-call-verify-code"',
     ]
     for (const text of cases) {
       assert.ok(scanText('index.html', text, RULES.public).length > 0, `public guard should reject ${text}`)
@@ -945,9 +1068,9 @@ describe('Hang up is immediate: no confirmation step in the script or the styles
   test('the hang-up click ends the call at once', () => {
     assert.match(CALL_SRC, /refs\.hangup\.addEventListener\('click', function \(\) \{\s*if \(!core \|\| !core\.room\) return\s*Promise\.resolve\(core\.hangUp\(\)\)/)
   })
-  test('no confirm state, timer or attribute is left in the script or the CSS', () => {
+  test('no hang-up confirmation state, timer or attribute is left in the script or the CSS (the D-03 booking confirmation is separate)', () => {
     for (const src of [CALL_SRC, css]) {
-      assert.doesNotMatch(src, /Confirm|confirm|CONFIRM_MS|data-confirm|confirming|resetHangup/)
+      assert.doesNotMatch(src, /CONFIRM_MS|data-confirm|confirming|resetHangup|hangup-confirm|hangupConfirm|wren-call__hangup--/)
     }
   })
 })
@@ -1275,6 +1398,13 @@ describe('the connected stylesheet: loaded only by the connected pages, on the s
     }
   })
 
+  test('it styles the D-03 sections on the site tokens: the verify and confirm sections, the code, the input and its focus ring, the actions', () => {
+    for (const sel of ['.wren-call__verify', '.wren-call__confirm', '.wren-call__code', '.wren-call__verify-input',
+      '.wren-call__verify-input:focus-visible', '.wren-call__confirm-actions']) {
+      assert.ok(css.includes(sel), sel)
+    }
+  })
+
   test('the reduced-motion rules swap the bars for the dot (no bars, a dot shown)', () => {
     const reduce = css.slice(css.indexOf('prefers-reduced-motion: reduce'))
     assert.match(reduce, /\.wren-call__bar \{ display: none; \}/)
@@ -1299,5 +1429,368 @@ describe('typed intent gets the trimmed query', () => {
     const intent = CONNECTED_CONCIERGE.indexOf('callHandler.isCallRequest(q)')
     assert.ok(trim > 0 && intent > trim, 'the query is trimmed before isCallRequest sees it')
     assert.equal((CONNECTED_CONCIERGE.match(/callHandler\.isCallRequest\(q\)/g) || []).length, 1)
+  })
+})
+
+describe('D-03 panels: shown from the caller channel, cleared on hang-up, never leaked', () => {
+  // The real wren-call.js in one vm context, with a fake DOM (only what it touches), a stub core whose callAgent answers from
+  // queued replies, and traps for storage, cookies, the console, Wren's sidecar and the chat history.
+  const M = wrenCall.RPC
+  const pending = (extra) => ({ result: 'ok', verification: null, confirmation: null, ...extra })
+  const VER = { expires_at: '2099-01-01T00:00:00+00:00' }
+  const CONF = { ref: 'ref-test-0001', action: 'book', summary: 'Garden Suite, 2 nights from 20 Dec' }
+  const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r }); return { promise, resolve } }
+  const settle = () => new Promise((r) => setTimeout(r, 150)) // the notice is set on a later tick (announceNotice)
+  const textOf = (n) => [n.textContent, ...n.children.map(textOf)].join(' ')
+  const findBy = (node, pred) => {
+    if (pred(node)) return node
+    for (const c of node.children) { const hit = findBy(c, pred); if (hit) return hit }
+    return null
+  }
+
+  function mountD03() {
+    class FakeNode {
+      constructor(tag) { this.tagName = tag; this.attrs = {}; this.children = []; this.textContent = ''; this.value = ''; this.hidden = false; this.disabled = false; this.parentNode = null; this.listeners = {} }
+      setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'hidden') this.hidden = true }
+      getAttribute(k) { return k in this.attrs ? this.attrs[k] : null }
+      appendChild(c) { c.parentNode = this; this.children.push(c); return c }
+      get firstChild() { return this.children[0] || null }
+      addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn) }
+      fire(type, ev = {}) { for (const fn of this.listeners[type] || []) fn({ preventDefault() {}, ...ev }) }
+      focus() {}
+    }
+    const lk = fakeLivekit()
+    const env = { calls: [], replies: {}, intervals: [], winListeners: {}, storage: 0, console: 0, sidecar: [], history: [], hangUps: 0, panel: null }
+    const core = {
+      state: 'idle', room: {}, listeners: {},
+      on(name, fn) { (this.listeners[name] = this.listeners[name] || []).push(fn); return this },
+      fire(name, payload) { for (const fn of this.listeners[name] || []) { try { fn(payload) } catch { /* swallowed, as the emitter does */ } } },
+      join: () => new Promise(() => {}),
+      hangUp: async () => { env.hangUps += 1 },
+      callAgent(method, payload) {
+        env.calls.push({ method, payload: plain(payload) })
+        const item = (env.replies[method] || []).shift()
+        if (item instanceof Error) return Promise.reject(item)
+        if (item && typeof item.then === 'function') return item
+        if (item !== undefined) return Promise.resolve(item)
+        return Promise.resolve(method === M.state ? pending() : { result: 'failed' })
+      },
+    }
+    const doc = { body: new FakeNode('body'), readyState: 'complete', activeElement: null, createElement: (t) => new FakeNode(t), querySelector: () => null, addEventListener() {} }
+    Object.defineProperty(doc, 'cookie', { get() { env.storage += 1; return '' }, set() { env.storage += 1 } })
+    const wrenAi = new Proxy({
+      postCallToken: async () => ({ status: 201, json: async () => ({ server_url: 'wss://lk.example.test', participant_token: 'test-token-placeholder', contract: 'acc-receptionist/1' }) }),
+    }, { get(target, key) { if (key in target) return target[key]; return () => { env.sidecar.push(String(key)) } } })
+    const ctx = {
+      performance: { now: () => 0 }, setTimeout, clearTimeout, AbortController, Promise, isSecureContext: true,
+      setInterval: (fn, ms) => { env.intervals.push({ fn, ms, live: true }); return env.intervals.length },
+      clearInterval: (id) => { if (env.intervals[id - 1]) env.intervals[id - 1].live = false },
+      location: { pathname: '/azure-haven/' },
+      addEventListener: (type, fn) => { (env.winListeners[type] = env.winListeners[type] || []).push(fn) },
+      console: { log() { env.console += 1 }, info() { env.console += 1 }, warn() { env.console += 1 }, error() { env.console += 1 }, debug() { env.console += 1 } },
+      AccWrenHistory: { snapshot: () => ({ v: 1, turns: [], dropped_turns: 0 }), record: (...a) => env.history.push(a) },
+      LivekitClient: lk.LK,
+      document: doc,
+      AH: { concierge: { setCall(handler) { ctx.handler = handler } }, wrenAi },
+      AccCall: { createCall: () => core },
+    }
+    ctx.window = ctx
+    Object.defineProperty(ctx, 'localStorage', { get() { env.storage += 1; throw new Error('storage') } })
+    Object.defineProperty(ctx, 'sessionStorage', { get() { env.storage += 1; throw new Error('storage') } })
+    vm.runInNewContext(CALL_SRC, ctx, { filename: 'wren-call.js' })
+
+    env.ctx = ctx
+    env.core = core
+    env.lk = lk
+    env.find = (id) => findBy(doc.body, (n) => n.attrs['data-testid'] === id)
+    env.findClass = (cls) => findBy(doc.body, (n) => n.attrs.class === cls)
+    env.tick = async () => { for (const i of env.intervals) if (i.live && i.ms === wrenCall.D03_TICK_MS) i.fn(); await flush() }
+    // Starts a call and brings it to connected (the state event starts the D-03 tick). Replies are queued after this.
+    env.live = async () => {
+      ctx.handler.start({ chat: { v: 1, turns: [], dropped_turns: 0 } })
+      env.panel = env.find('wren-call-panel')
+      core.fire('state', { state: 'connected', epoch: 1, holdKind: null })
+      await flush()
+    }
+    // Every text, value and attribute in the page, except the node with the given test id.
+    env.allText = (exceptTestid) => {
+      const parts = []
+      const walk = (n) => {
+        if (exceptTestid !== undefined && n.attrs['data-testid'] === exceptTestid) return
+        parts.push(n.textContent, String(n.value), ...Object.values(n.attrs))
+        for (const c of n.children) walk(c)
+      }
+      walk(doc.body)
+      return parts.join('\n')
+    }
+    return env
+  }
+
+  /** Brings a call up and shows the code entry from the next state reply. */
+  async function withVerify() {
+    const env = mountD03()
+    await env.live()
+    env.replies[M.state] = [pending({ verification: VER })]
+    await env.tick()
+    return env
+  }
+
+  test('both sections are built hidden, in the panel, with the contract ids', async () => {
+    const env = mountD03()
+    await env.live()
+    assert.equal(env.find('wren-call-verify').hidden, true)
+    assert.equal(env.find('wren-call-confirm').hidden, true)
+    for (const id of ['wren-call-verify-deliver', 'wren-call-verify-code', 'wren-call-verify-input', 'wren-call-verify-submit',
+      'wren-call-verify-expires', 'wren-call-verify-result', 'wren-call-confirm-summary', 'wren-call-confirm-yes', 'wren-call-confirm-no']) {
+      assert.ok(env.find(id), id)
+    }
+    assert.equal(env.find('wren-call-verify').parentNode, env.panel)
+    assert.equal(env.find('wren-call-confirm').parentNode, env.panel)
+  })
+
+  test('the code input is a one-time-code numeric field marked sensitive, with the "type, don\'t say" hint', async () => {
+    const env = mountD03()
+    await env.live()
+    const input = env.find('wren-call-verify-input')
+    assert.equal(input.attrs.autocomplete, 'one-time-code')
+    assert.equal(input.attrs.inputmode, 'numeric')
+    assert.equal(input.attrs.maxlength, '64')
+    assert.equal(input.attrs['data-sensitive'], '')
+    assert.equal(input.attrs['aria-describedby'], 'wren-call-verify-hint')
+    assert.match(textOf(env.find('wren-call-verify')), /Type, don't say/)
+    assert.equal(env.find('wren-call-verify-code').attrs['data-sensitive'], '')
+    assert.equal(input.attrs['aria-live'], undefined)
+    assert.equal(env.find('wren-call-verify-code').attrs['aria-live'], undefined)
+  })
+
+  test('a pending code entry shows the verify section and the countdown', async () => {
+    const env = await withVerify()
+    assert.equal(env.find('wren-call-verify').hidden, false)
+    assert.match(env.find('wren-call-verify-expires').textContent, /^Code expires in /)
+  })
+
+  test('polling stops when the call ends: no state request after the end', async () => {
+    const env = mountD03()
+    await env.live()
+    env.core.fire('state', { state: 'ended', previous: 'connected', hold: false, holdKind: null, epoch: 2 })
+    const before = env.calls.length
+    await env.tick()
+    assert.equal(env.calls.length, before)
+    assert.ok(env.intervals.filter((i) => i.ms === wrenCall.D03_TICK_MS).every((i) => !i.live))
+  })
+
+  test('Show my code sends deliver {} and writes the code only into the code display', async () => {
+    const env = await withVerify()
+    env.replies[M.deliver] = [{ result: 'delivered', code: '482915' }]
+    env.find('wren-call-verify-deliver').fire('click')
+    await flush()
+    assert.ok(env.calls.some((c) => c.method === M.deliver && JSON.stringify(c.payload) === '{}'))
+    assert.equal(env.find('wren-call-verify-code').textContent, '482915')
+    assert.doesNotMatch(env.allText('wren-call-verify-code'), /482915/)
+    await settle()
+    assert.equal(env.find('wren-call-notice').textContent, 'A code has arrived.')
+  })
+
+  test('a deliver with nothing waiting shows the fixed line, and a delivered non-string code is not shown', async () => {
+    const env = await withVerify()
+    env.replies[M.deliver] = [{ result: 'none' }]
+    env.find('wren-call-verify-deliver').fire('click')
+    await flush()
+    assert.match(env.find('wren-call-verify-result').textContent, /No code is waiting/)
+    env.replies[M.deliver] = [{ result: 'delivered', code: 482915 }]
+    env.find('wren-call-verify-deliver').fire('click')
+    await flush()
+    assert.equal(env.find('wren-call-verify-code').textContent, '')
+  })
+
+  test('Submit sends exactly { code }, empties the input at once, and shows the fixed result', async () => {
+    const env = await withVerify()
+    const input = env.find('wren-call-verify-input')
+    input.value = ' 482915 '
+    env.replies[M.state] = [pending({ verification: VER })] // a rejected code keeps the entry open (the poll after Submit)
+    env.replies[M.submit] = [{ result: 'rejected' }]
+    env.findClass('wren-call__verify-form').fire('submit')
+    assert.equal(input.value, '', 'cleared before any await')
+    await flush()
+    assert.deepEqual(env.calls.filter((c) => c.method === M.submit), [{ method: M.submit, payload: { code: '482915' } }])
+    assert.equal(env.find('wren-call-verify-result').textContent, wrenCall.VERIFY_COPY.rejected)
+    assert.equal(env.find('wren-call-verify-code').textContent, '')
+  })
+
+  test('an empty submit sends nothing and asks for the code', async () => {
+    const env = await withVerify()
+    env.find('wren-call-verify-input').value = '  '
+    env.findClass('wren-call__verify-form').fire('submit')
+    await flush()
+    assert.equal(env.calls.filter((c) => c.method === M.submit).length, 0)
+    assert.equal(env.find('wren-call-verify-result').textContent, wrenCall.VERIFY_COPY.invalid)
+  })
+
+  test('a verified code clears the code display; the next poll that reports no entry hides the section', async () => {
+    const env = await withVerify()
+    env.replies[M.deliver] = [{ result: 'delivered', code: '482915' }]
+    env.find('wren-call-verify-deliver').fire('click')
+    await flush()
+    env.find('wren-call-verify-input').value = '482915'
+    env.replies[M.state] = [pending({ verification: VER })] // the poll after Submit still shows the entry
+    env.replies[M.submit] = [{ result: 'verified' }]
+    env.findClass('wren-call__verify-form').fire('submit')
+    await flush()
+    assert.equal(env.find('wren-call-verify-code').textContent, '')
+    assert.equal(env.find('wren-call-verify-result').textContent, wrenCall.VERIFY_COPY.verified)
+    env.replies[M.state] = [pending()]
+    await env.tick()
+    assert.equal(env.find('wren-call-verify').hidden, true)
+    assert.equal(env.find('wren-call-verify-input').value, '')
+  })
+
+  test('a proposal shows its title by action and its summary as text; Confirm sends { ref, approved: true }', async () => {
+    const env = mountD03()
+    await env.live()
+    env.replies[M.state] = [pending({ confirmation: CONF })]
+    await env.tick()
+    assert.equal(env.find('wren-call-confirm').hidden, false)
+    assert.equal(env.find('wren-call-confirm-summary').textContent, CONF.summary)
+    assert.match(env.allText(), /Confirm this booking/)
+    env.replies[M.answer] = [{ result: 'confirmed' }]
+    env.find('wren-call-confirm-yes').fire('click')
+    await flush()
+    assert.deepEqual(env.calls.filter((c) => c.method === M.answer), [{ method: M.answer, payload: { ref: 'ref-test-0001', approved: true } }])
+    assert.equal(env.find('wren-call-confirm').hidden, true)
+    assert.equal(env.find('wren-call-confirm-summary').textContent, '')
+  })
+
+  test('Decline sends approved: false; a failed answer keeps the proposal open with the buttons enabled', async () => {
+    const env = mountD03()
+    await env.live()
+    env.replies[M.state] = [pending({ confirmation: CONF })]
+    await env.tick()
+    env.replies[M.answer] = [{ result: 'failed' }]
+    env.replies[M.state] = [pending({ confirmation: CONF })] // the poll after a failed answer still shows the proposal
+    env.find('wren-call-confirm-no').fire('click')
+    await flush()
+    const answers = env.calls.filter((c) => c.method === M.answer)
+    assert.equal(answers.length, 1)
+    assert.equal(answers[0].payload.approved, false)
+    assert.equal(env.find('wren-call-confirm').hidden, false)
+    assert.equal(env.find('wren-call-confirm-yes').disabled, false)
+    assert.equal(env.find('wren-call-confirm-no').disabled, false)
+  })
+
+  test('a summary with markup is shown as text, never parsed', async () => {
+    const env = mountD03()
+    await env.live()
+    const markup = '<img src=x onerror=alert(1)>'
+    env.replies[M.state] = [pending({ confirmation: { ...CONF, summary: markup } })]
+    await env.tick()
+    const node = env.find('wren-call-confirm-summary')
+    assert.equal(node.textContent, markup)
+    assert.equal(node.children.length, 0)
+  })
+
+  test('Hang up clears the code, the typed input, the summary and both sections at once', async () => {
+    const env = mountD03()
+    await env.live()
+    env.replies[M.state] = [pending({ verification: VER, confirmation: CONF })]
+    await env.tick()
+    env.replies[M.deliver] = [{ result: 'delivered', code: '482915' }]
+    env.find('wren-call-verify-deliver').fire('click')
+    await flush()
+    env.find('wren-call-verify-input').value = '48'
+    env.find('wren-call-hangup').fire('click')
+    assert.equal(env.find('wren-call-verify').hidden, true)
+    assert.equal(env.find('wren-call-confirm').hidden, true)
+    assert.equal(env.find('wren-call-verify-code').textContent, '')
+    assert.equal(env.find('wren-call-verify-input').value, '')
+    assert.equal(env.find('wren-call-verify-result').textContent, '')
+    assert.equal(env.find('wren-call-confirm-summary').textContent, '')
+    await flush()
+    assert.equal(env.hangUps, 1)
+  })
+
+  for (const [name, endIt] of [
+    ['the ended event', (env) => env.core.fire('ended', { reason: 'x' })],
+    ['pagehide', (env) => env.winListeners.pagehide[0]()],
+  ]) {
+    test(`${name} clears the same way: both sections hidden, the code and the input emptied, the summary empty`, async () => {
+      const env = mountD03()
+      await env.live()
+      env.replies[M.state] = [pending({ verification: VER, confirmation: CONF })]
+      await env.tick()
+      env.replies[M.deliver] = [{ result: 'delivered', code: '482915' }]
+      env.find('wren-call-verify-deliver').fire('click')
+      await flush()
+      env.find('wren-call-verify-input').value = '48'
+      endIt(env)
+      await flush()
+      assert.equal(env.find('wren-call-verify').hidden, true)
+      assert.equal(env.find('wren-call-confirm').hidden, true)
+      assert.equal(env.find('wren-call-verify-code').textContent, '')
+      assert.equal(env.find('wren-call-verify-input').value, '')
+      assert.equal(env.find('wren-call-confirm-summary').textContent, '')
+    })
+  }
+
+  test('a state reply that lands after hang-up never re-shows a section', async () => {
+    const env = mountD03()
+    await env.live()
+    const d = deferred()
+    env.replies[M.state] = [d.promise]
+    await env.tick() // the poll is in flight
+    env.find('wren-call-hangup').fire('click')
+    d.resolve(pending({ verification: VER, confirmation: CONF }))
+    await flush()
+    assert.equal(env.find('wren-call-verify').hidden, true)
+    assert.equal(env.find('wren-call-confirm').hidden, true)
+    assert.equal(env.find('wren-call-confirm-summary').textContent, '')
+  })
+
+  test('a delivered code that lands after hang-up is never shown', async () => {
+    const env = await withVerify()
+    const d = deferred()
+    env.replies[M.deliver] = [d.promise]
+    env.find('wren-call-verify-deliver').fire('click')
+    env.find('wren-call-hangup').fire('click')
+    d.resolve({ result: 'delivered', code: '482915' })
+    await flush()
+    assert.equal(env.find('wren-call-verify-code').textContent, '')
+    assert.doesNotMatch(env.allText(), /482915/)
+  })
+
+  test('a failed poll (no agent, a throw) changes nothing and shows no error', async () => {
+    const env = await withVerify()
+    env.replies[M.state] = [new Error('no single agent participant in the room')]
+    await env.tick()
+    assert.equal(env.find('wren-call-verify').hidden, false)
+    assert.equal(env.find('wren-call-error').textContent, '')
+  })
+
+  test('nothing touches storage, cookies, the console, Wren\'s sidecar or the chat history during a full D-03 flow', async () => {
+    const env = await withVerify()
+    env.replies[M.deliver] = [{ result: 'delivered', code: '482915' }]
+    env.find('wren-call-verify-deliver').fire('click')
+    await flush()
+    env.replies[M.state] = [pending({ verification: VER })]
+    env.find('wren-call-verify-input').value = '482915'
+    env.replies[M.submit] = [{ result: 'rejected' }]
+    env.findClass('wren-call__verify-form').fire('submit')
+    await flush()
+    env.replies[M.state] = [pending({ verification: VER })]
+    env.find('wren-call-verify-input').value = '482915'
+    env.replies[M.submit] = [{ result: 'verified' }]
+    env.findClass('wren-call__verify-form').fire('submit')
+    await flush()
+    env.replies[M.state] = [pending({ confirmation: CONF })]
+    await env.tick()
+    env.replies[M.answer] = [{ result: 'confirmed' }]
+    env.find('wren-call-confirm-yes').fire('click')
+    await flush()
+    env.find('wren-call-hangup').fire('click')
+    await flush()
+    assert.equal(env.storage, 0)
+    assert.equal(env.console, 0)
+    assert.equal(env.sidecar.length, 0)
+    assert.equal(env.history.length, 0)
+    assert.equal(JSON.stringify(env.calls).split('482915').length - 1, 2, 'the code is sent only in the two submit payloads')
   })
 })
