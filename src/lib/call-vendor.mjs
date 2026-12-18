@@ -8,7 +8,7 @@ import path from 'node:path'
 export const VENDOR_DIR = 'src/connected/assets/js/vendor'
 /** Files the vendor folder must hold, with their SHA-256 (hex). */
 export const VENDOR_PINS = Object.freeze({
-  'acc-call-core.js': 'f3cb3a7a3c837d1743b3275c10f6f44333d95a1421178af1a844f9579fe16a6c',
+  'acc-call-core.js': '92d2c17cdbcfeb2b2f039fb02c5b550b6cb1eadfc8de83c88e618d17419149ba',
   'acc-call-core.mjs': 'b7fd66f459578a5c2a7db08be4fb2e05058ed2dedc3cd1c263988936f3e6644c',
   'livekit-client.umd.js': '98f28b9999472f45fb933b1ee566fefb6abed399f8154345642fce8de4aa2494',
   'LICENSE-livekit-client': '09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b',
