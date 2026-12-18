@@ -123,7 +123,7 @@ The manual form link `/help/my-tickets/new` is hidden for every connected entry:
 
 ### Open on the Hub (follow-up, not built here)
 The sign-in token is read from the portal page (`window.csrf_token` or the page boot). The Booking ticket type must exist. The
-Helpdesk API path must be reachable through the Hub proxy at the root. The ACC pin in tools/tests/test_ticket_ref_lookup.py
+Helpdesk API path must be reachable through the Hub proxy at the root. The ACC pin in apps/ai_call_center/ai_call_center/tests/test_ticket_ref_lookup.py
 (#110) is an ACC-side change and is listed, not made, by this site change.
 
 ## Definition of done

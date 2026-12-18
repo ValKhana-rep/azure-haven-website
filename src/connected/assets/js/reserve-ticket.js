@@ -262,7 +262,13 @@
       if (n.ambiguous && (n.state === 'draft' || n.state === 'failed')) return false // ambiguity lives only in unknown-type states
       return true
     }
-    /** The one update path: reads the latest entry, applies fn, writes only when the transition is allowed. */
+    function holdsSendLease(x) { return x.state === 'sending' && !!x.lease && x.lease.tab === me && x.lease.until > now() }
+    /** Another tab holds a live send lease on this entry. */
+    function foreignLease(x) { return x.state === 'sending' && !!x.lease && x.lease.tab !== me && x.lease.until > now() }
+
+    /** The one update path: reads the latest entry, applies fn, writes only when the transition is allowed. While another
+        tab holds a live send lease, this tab may only record a confirmed ticket or an ambiguity mark, and it never takes
+        that lease away. */
     function update(ref, fn) {
       var cur = readEntry(ref)
       if (!cur) return null
@@ -271,6 +277,10 @@
       next.v = 2
       next.ref = cur.ref
       next.updatedAt = now()
+      if (foreignLease(cur)) {
+        if (!(next.state === 'sent' || next.ambiguous === true)) return cur
+        next.lease = next.state === 'sent' ? null : cur.lease
+      }
       if (!legal(cur, next)) return cur
       try { writeJson(entryKey(cur.ref), next) } catch (err) { return cur }
       redraw()
@@ -396,18 +406,23 @@
         the POST is sent, all in one task. */
     function postStep(ref, user) {
       var e = readEntry(ref)
+      // No POST unless this tab holds the send lease right now (a stalled tab whose lease was taken over sends nothing).
+      if (!e || !holdsSendLease(e)) return Promise.resolve(e)
       var rec = bookingRecord(ref)
-      if (!e || !rec) return finish(ref, e ? abandonPatch(e) : {})
+      if (!rec) return finish(ref, abandonPatch(e))
       if (currentUser() !== user) return finish(ref, abandonPatch(e)) // the session changed: no POST has left
       var payload
-      try { payload = buildTicketPayload(rec) } catch (err) { return finish(ref, { state: 'failed', lastCode: 'unreachable' }) }
+      try { payload = buildTicketPayload(rec) } catch (err) { return finish(ref, failedPatch(e, 'unreachable')) }
+      var claimed = false
       var bound = update(ref, function (x) {
+        if (!holdsSendLease(x)) return null // re-read: the lease was lost since the check above
+        claimed = true
         x.owner = x.owner === null ? user : x.owner
         x.postStarted = true
         x.attempts = (x.attempts || 0) + 1
         return x
       })
-      if (!bound || !bound.postStarted || bound.owner !== user) return finish(ref, abandonPatch(e))
+      if (!claimed || !bound || !bound.postStarted || bound.owner !== user) return readEntry(ref) // no POST has left
       var p
       try {
         p = Promise.resolve(io.post(NEW_URL, payload, { owner: user, stillOwner: function () { return currentUser() === user } }))
@@ -641,6 +656,8 @@
     buildLookupUrl: buildLookupUrl, lookupTicket: lookupTicket, loggedUser: loggedUser,
     parseAccEnvelope: parseAccEnvelope, cookieUserOf: cookieUserOf, signInHref: signInHref,
     normRef: normRef, fingerprint: fingerprint, createFlow: createFlow,
+    // The DOM helpers take the page's document (the browser's, or a stand-in in the tests).
+    decorateStays: decorateStays, markSentView: markSentView, renderKey: renderKey,
   }
 
   /* ---------------- browser wiring (not reached in Node) ---------------- */
@@ -658,15 +675,18 @@
         if (window.csrf_token) return Promise.resolve(window.csrf_token)
         if (token) return Promise.resolve(token)
         if (!pending) {
-          pending = fetch(PORTAL_URL, { credentials: 'same-origin', headers: { Accept: 'text/html' }, cache: 'no-store' })
+          var asked = owner
+          var req = fetch(PORTAL_URL, { credentials: 'same-origin', headers: { Accept: 'text/html' }, cache: 'no-store' })
             .then(function (r) { return r.ok ? r.text() : '' })
             .then(function (html) {
               var m = /csrf_token["']?\s*[:=]\s*["']([A-Za-z0-9_\-]{8,})["']/.exec(html || '')
               if (!m) throw coded('no-session', '')
-              token = m[1]
-              return token
+              if (asked === user) token = m[1] // a late reply for a previous owner is never cached
+              return m[1]
             })
-            .catch(function () { pending = null; throw coded('no-session', '') })
+            .then(function (t) { if (pending === req) pending = null; return t },
+              function () { if (pending === req) pending = null; throw coded('no-session', '') })
+          pending = req
         }
         return pending
       },
@@ -758,12 +778,17 @@
   /* ---------------- My stays (connected): one status line per saved request, owner-scoped ---------------- */
 
   function lineText(view) { return view.text + (view.extra ? ' ' + view.extra : '') }
+  /** Everything a status line shows. A line is redrawn when this changes (sign-in, account switch, new actions). */
+  function renderKey(view) {
+    return JSON.stringify([view.kind, view.ref, lineText(view), view.actions, view.user || null, view.phone || ''])
+  }
   function lineFor(view, flow) {
     var p = document.createElement('p')
     p.className = 'stay-record__state'
+    p.setAttribute('role', 'status')
     p.setAttribute('data-reserve-state', view.kind)
     p.setAttribute('data-ref', view.ref)
-    p.setAttribute('data-text', lineText(view))
+    p.setAttribute('data-key', renderKey(view))
     p.appendChild(document.createTextNode(lineText(view)))
     addActions(p, view, flow)
     return p
@@ -797,7 +822,8 @@
     if (view.phone) parent.appendChild(document.createTextNode(' ' + view.phone))
   }
 
-  /** Idempotent: a line that is already right is left alone, so the observer that calls this does not loop. */
+  /** Idempotent: a line that is already right is left alone, so the observer that calls this does not loop. A withdrawn
+      record keeps its status line (sent: the withdrawn copy and My tickets; unknown: the unknown line). */
   function decorateStays(root, flow) {
     var anyHidden = false
     Array.prototype.forEach.call(root.querySelectorAll('article.stay-record[data-ref]'), function (art) {
@@ -806,11 +832,9 @@
       var hidden = !!view && view.kind === 'suspended'
       if (art.hidden !== hidden) art.hidden = hidden
       if (hidden) anyHidden = true
-      var withdrawn = art.getAttribute('data-state') === 'withdrawn'
-      var want = view && !hidden && !withdrawn ? view : null
+      var want = view && !hidden ? view : null
       var line = art.querySelector('[data-reserve-state]')
-      if (line && want && line.getAttribute('data-reserve-state') === want.kind &&
-          line.getAttribute('data-ref') === want.ref && line.getAttribute('data-text') === lineText(want)) return
+      if (line && want && line.getAttribute('data-key') === renderKey(want)) return
       if (line && line.parentNode) line.parentNode.removeChild(line)
       if (!want) return
       var kind = art.querySelector('.stay-record__kind')
@@ -832,24 +856,82 @@
 
   /* ---------------- reserve saved view: one status line; the manual form link is hidden for every connected entry ---------------- */
 
+  /** The saved view's detail elements. CLEAR ones lose their content (summary children, copy text value, mailto href) when
+      the entry is suspended; HIDE ones are only hidden (the reference block keeps the reference the saved view reads back). */
+  var CLEAR = [
+    { sel: '[data-reserve-saved-summary]', children: true },
+    { sel: '[data-reserve-copy-text]', value: true },
+    { sel: '[data-reserve-mailto]', href: true },
+  ]
+  var HIDE = ['[data-reserve-copy-details]', '[data-reserve-copy-fallback]', '[data-reserve-ref-block]']
+  var stashed = new WeakMap() // el -> what reveal() puts back
+
+  function eachIn(root, selector, fn) { Array.prototype.forEach.call(root.querySelectorAll(selector), fn) }
+
+  /** Takes a detail element out of view. What is cleared is kept in memory so reveal() can put it back. */
+  function conceal(el, clear) {
+    var s = stashed.get(el) || { hidden: el.hidden, children: null, value: null, href: null }
+    stashed.set(el, s)
+    if (clear.children && el.firstChild) {
+      s.children = []
+      for (var n = el.firstChild; n; n = n.nextSibling) s.children.push(n)
+      while (el.firstChild) el.removeChild(el.firstChild)
+    }
+    if (clear.value && typeof el.value === 'string' && el.value !== '') { s.value = el.value; el.value = '' }
+    if (clear.href && el.getAttribute('href') !== null) { s.href = el.getAttribute('href'); el.removeAttribute('href') }
+    el.hidden = true
+  }
+  /** Puts back what conceal() took out, and the hidden state it found. */
+  function reveal(el) {
+    var s = stashed.get(el)
+    if (!s) return
+    stashed.delete(el)
+    if (s.children && !el.firstChild) s.children.forEach(function (n) { el.appendChild(n) })
+    if (s.value !== null) el.value = s.value
+    if (s.href !== null) el.setAttribute('href', s.href)
+    el.hidden = s.hidden
+  }
+  function allDetails(saved, fn) {
+    CLEAR.forEach(function (c) { eachIn(saved, c.sel, function (el) { fn(el, c) }) })
+    HIDE.forEach(function (sel) { eachIn(saved, sel, function (el) { fn(el, {}) }) })
+  }
+
+  /** Paints the reserve saved view for one reference. A suspended entry (another guest's) shows no detail at all. */
+  function paintSavedView(saved, ref, flow) {
+    eachIn(saved, '[data-reserve-state]', function (el) { el.parentNode.removeChild(el) })
+    eachIn(saved, '[data-reserve-suspended]', function (el) { el.parentNode.removeChild(el) })
+    var e = flow.entry(ref)
+    if (!e) {
+      allDetails(saved, reveal)
+      return
+    }
+    eachIn(saved, 'a[href="' + NEW_TICKET_PATH + '"]', function (el) { el.hidden = true })
+    eachIn(saved, '.reserve-saved__hub', function (el) { el.hidden = true }) // connected: the manual form is always hidden here
+    var view = flow.viewOf(e)
+    var title = saved.querySelector('[data-reserve-saved-title]')
+    var line
+    if (view.kind === 'suspended') {
+      allDetails(saved, function (el, clear) { conceal(el, clear) })
+      line = document.createElement('p')
+      line.className = 'reserve-saved__sent'
+      line.setAttribute('role', 'status')
+      line.setAttribute('data-reserve-suspended', '')
+      line.textContent = COPY.suspended
+    } else {
+      allDetails(saved, reveal)
+      line = lineFor(view, flow)
+      line.className = 'reserve-saved__sent'
+      line.setAttribute('data-ref', view.ref)
+    }
+    if (title && title.parentNode) title.parentNode.insertBefore(line, title.nextSibling)
+    else saved.insertBefore(line, saved.firstChild)
+  }
+
   function markSentView(flow) {
     var saved = document.querySelector('[data-reserve-saved]')
     var refEl = document.querySelector('[data-reserve-reference]')
     if (!saved || saved.hidden || !refEl) return
-    var ref = normRef(refEl.textContent)
-    var e = flow.entry(ref)
-    Array.prototype.forEach.call(saved.querySelectorAll('[data-reserve-state]'), function (el) { el.parentNode.removeChild(el) })
-    if (!e) return
-    saved.querySelectorAll('a[href="' + NEW_TICKET_PATH + '"]').forEach(function (el) { el.hidden = true })
-    var view = flow.viewOf(e)
-    if (!view || view.kind === 'suspended') return
-    if (view.kind === 'sent') saved.querySelectorAll('.reserve-saved__hub').forEach(function (el) { el.hidden = true })
-    var line = lineFor(view, flow)
-    line.className = 'reserve-saved__sent'
-    line.setAttribute('data-ref', view.ref)
-    var title = saved.querySelector('[data-reserve-saved-title]')
-    if (title && title.parentNode) title.parentNode.insertBefore(line, title.nextSibling)
-    else saved.insertBefore(line, saved.firstChild)
+    paintSavedView(saved, normRef(refEl.textContent), flow)
   }
 
   function install() {
@@ -865,7 +947,6 @@
     }, csrf)
     env.redraw = function () { redrawAll() }
     var flow = createFlow(env)
-    var origSave = booking.submitReservation
     var origGet = booking.get
     var origWithdraw = booking.withdraw
 

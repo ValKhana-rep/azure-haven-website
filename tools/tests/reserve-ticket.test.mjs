@@ -763,3 +763,339 @@ test('the lookup never returns another guest\'s ticket: a ticket owned by someon
   const out = await T.lookupTicket(REC.ref, io)
   assert.deepEqual(plain(out), { kind: 'ok', ticket: null }, 'the scope is the session user')
 })
+
+// ---- Review round (Neon 1-4): the lease in the POST path, the saved view's privacy, the withdrawn lines, the render key ----
+
+const flush = () => new Promise((r) => setTimeout(r, 0)) // lets every pending promise settle (the flow uses microtasks only)
+
+/** A minimal DOM for the two helpers under test: elements, text nodes, attributes, and the simple selectors they use. */
+class FakeText { constructor(t) { this.nodeType = 3; this.data = String(t); this.parentNode = null } get textContent() { return this.data } }
+class FakeEl {
+  constructor(tag) { this.tagName = String(tag).toUpperCase(); this.attrs = new Map(); this.childNodes = []; this.parentNode = null }
+  get firstChild() { return this.childNodes[0] || null }
+  get nextSibling() {
+    if (!this.parentNode) return null
+    const sib = this.parentNode.childNodes
+    return sib[sib.indexOf(this) + 1] || null
+  }
+  getAttribute(n) { return this.attrs.has(n) ? this.attrs.get(n) : null }
+  setAttribute(n, v) { this.attrs.set(n, String(v)) }
+  removeAttribute(n) { this.attrs.delete(n) }
+  get hidden() { return this.attrs.has('hidden') }
+  set hidden(v) { if (v) this.attrs.set('hidden', ''); else this.attrs.delete('hidden') }
+  get href() { return this.getAttribute('href') }
+  set href(v) { this.setAttribute('href', v) }
+  get className() { return this.getAttribute('class') || '' }
+  set className(v) { this.setAttribute('class', v) }
+  get textContent() { return this.childNodes.map((c) => c.textContent).join('') }
+  set textContent(v) {
+    this.childNodes.forEach((c) => { c.parentNode = null })
+    this.childNodes = []
+    if (v !== '') this.appendChild(new FakeText(v))
+  }
+  appendChild(c) { if (c.parentNode) c.parentNode.removeChild(c); c.parentNode = this; this.childNodes.push(c); return c }
+  insertBefore(c, ref) {
+    if (!ref) return this.appendChild(c)
+    if (c.parentNode) c.parentNode.removeChild(c)
+    c.parentNode = this
+    this.childNodes.splice(this.childNodes.indexOf(ref), 0, c)
+    return c
+  }
+  removeChild(c) {
+    const i = this.childNodes.indexOf(c)
+    if (i < 0) throw new Error('not a child')
+    this.childNodes.splice(i, 1)
+    c.parentNode = null
+    return c
+  }
+  querySelector(s) { return collect(this, s)[0] || null }
+  querySelectorAll(s) { return collect(this, s) }
+}
+function matches(el, compound) {
+  const m = /^([a-zA-Z][\w-]*)?((?:\.[\w-]+|\[[\w-]+(?:="[^"]*")?\])*)$/.exec(compound)
+  if (!m) throw new Error('unsupported selector in the fake DOM: ' + compound)
+  if (m[1] && el.tagName !== m[1].toUpperCase()) return false
+  const parts = m[2].match(/\.[\w-]+|\[[\w-]+(?:="[^"]*")?\]/g) || []
+  return parts.every((p) => {
+    if (p[0] === '.') return el.className.split(/\s+/).indexOf(p.slice(1)) !== -1
+    const eq = p.indexOf('=')
+    const name = eq < 0 ? p.slice(1, -1) : p.slice(1, eq)
+    if (!el.attrs.has(name)) return false
+    return eq < 0 || el.attrs.get(name) === p.slice(eq + 2, -2)
+  })
+}
+function collect(root, sel) {
+  const out = []
+  const walk = (n) => n.childNodes.forEach((c) => { if (c instanceof FakeEl) { if (matches(c, sel)) out.push(c); walk(c) } })
+  walk(root)
+  return out
+}
+function fakeDocument() {
+  const body = new FakeEl('body')
+  return {
+    body,
+    createElement: (t) => new FakeEl(t),
+    createTextNode: (t) => new FakeText(t),
+    querySelector: (s) => body.querySelector(s),
+    querySelectorAll: (s) => body.querySelectorAll(s),
+  }
+}
+/** The helpers run against a global document, so each test loads the script with its own stand-in. */
+function domTest() {
+  const doc = fakeDocument()
+  const sandbox = { module: { exports: {} }, document: doc, setTimeout, clearTimeout, Promise, URLSearchParams, WeakMap }
+  vm.runInNewContext(source, sandbox, { filename: 'reserve-ticket.js' })
+  return { doc, D: sandbox.module.exports }
+}
+/** Everything a person could read from an element: text, attribute values and the control value. */
+function dump(n) {
+  if (n instanceof FakeText) return n.data
+  const attrs = [...n.attrs.entries()].map(([k, v]) => k + '=' + v).join(' ')
+  return attrs + ' ' + (typeof n.value === 'string' ? n.value : '') + ' ' + n.childNodes.map(dump).join(' ')
+}
+/** The reserve saved view as reserve.js draws it for a signed-in owner (summary, copy text, mailto, copy buttons). */
+function savedPage(doc, ref) {
+  const saved = doc.createElement('section')
+  saved.setAttribute('data-reserve-saved', '')
+  const title = doc.createElement('h2')
+  title.setAttribute('data-reserve-saved-title', '')
+  title.textContent = 'Request saved'
+  const block = doc.createElement('div')
+  block.setAttribute('data-reserve-ref-block', '')
+  const strong = doc.createElement('strong')
+  strong.setAttribute('data-reserve-reference', '')
+  strong.textContent = ref
+  block.appendChild(strong)
+  const summary = doc.createElement('div')
+  summary.setAttribute('data-reserve-saved-summary', '')
+  summary.textContent = 'Sea Grape Suite. Test Guest, guest@example.test, +1 555 0100. Late flight.'
+  const ta = doc.createElement('textarea')
+  ta.setAttribute('data-reserve-copy-text', '')
+  ta.value = 'Name: Test Guest\nEmail: guest@example.test'
+  const fallback = doc.createElement('p')
+  fallback.setAttribute('data-reserve-copy-fallback', '')
+  fallback.hidden = true
+  fallback.appendChild(ta)
+  const mail = doc.createElement('a')
+  mail.setAttribute('data-reserve-mailto', '')
+  mail.setAttribute('href', 'mailto:guest@example.test?subject=Booking%20AH-7K3M9Q')
+  const copy = doc.createElement('button')
+  copy.setAttribute('data-reserve-copy-details', '')
+  copy.textContent = 'Copy request details'
+  const hub = doc.createElement('p')
+  hub.setAttribute('class', 'reserve-saved__hub')
+  hub.textContent = 'First use Copy request details.'
+  const manual = doc.createElement('a')
+  manual.setAttribute('href', '/help/my-tickets/new')
+  manual.textContent = 'Manual form'
+  ;[title, block, summary, fallback, mail, copy, hub, manual].forEach((n) => saved.appendChild(n))
+  doc.body.appendChild(saved)
+  return { saved, summary, ta, fallback, mail, copy, hub, manual }
+}
+function staysRoot(doc, ref, state) {
+  const root = doc.createElement('div')
+  root.setAttribute('id', 'my-stays')
+  const art = doc.createElement('article')
+  art.setAttribute('class', 'stay-record')
+  art.setAttribute('data-ref', ref)
+  if (state) art.setAttribute('data-state', state)
+  const kind = doc.createElement('span')
+  kind.setAttribute('class', 'stay-record__kind')
+  kind.textContent = 'Stay'
+  art.appendChild(kind)
+  root.appendChild(art)
+  return { root, art }
+}
+const PRIVATE = /guest@example|Test Guest|555 0100|Late flight|Name:/
+
+test('Neon 1: the saved view hides another guest\'s details when a different user is signed in, and restores them for the owner', async () => {
+  const w = world()
+  w.user = USER_A
+  const t1 = tab(w, 't1')
+  w.server.onPost = () => Promise.reject(timeoutErr()) // A's request: unknown, owned by A
+  await t1.submit(REC)
+  const { doc, D } = domTest()
+  const page = savedPage(doc, REC.ref)
+  const flow = tab(w, 't2')
+
+  D.markSentView(flow) // the owner sees the saved view as it is
+  assert.equal(page.saved.querySelector('[data-reserve-suspended]'), null)
+  assert.ok(page.saved.querySelector('[data-reserve-state="unknown"]'), 'the owner sees its own status line')
+  assert.match(page.summary.textContent, /guest@example/)
+
+  w.user = USER_B // an account switch in another tab; focus or storage re-evaluates
+  const before = w.redraws
+  flow.refresh()
+  assert.ok(w.redraws > before, 'focus and visibility re-evaluate the saved view')
+  D.markSentView(flow)
+  assert.equal(page.summary.textContent, '', 'no detail text')
+  assert.equal(page.ta.value, '', 'no copy text')
+  assert.equal(page.mail.getAttribute('href'), null, 'no mailto with the details')
+  assert.equal(page.copy.hidden, true, 'no copy button')
+  assert.equal(page.fallback.hidden, true)
+  assert.equal(page.hub.hidden, true, 'the connected hub paragraph is hidden')
+  assert.equal(page.manual.hidden, true, 'the manual form link is hidden')
+  const note = page.saved.querySelector('[data-reserve-suspended]')
+  assert.ok(note, 'one summary line')
+  assert.equal(note.textContent, T.COPY.suspended)
+  assert.equal(note.getAttribute('role'), 'status')
+  assert.equal(page.saved.querySelector('[data-reserve-state]'), null, 'no status line for another owner\'s request')
+  assert.doesNotMatch(dump(page.saved), PRIVATE, 'none of the details are in the DOM')
+
+  w.user = USER_A // back to the owner: the details come back
+  D.markSentView(flow)
+  assert.equal(page.saved.querySelector('[data-reserve-suspended]'), null)
+  assert.match(page.summary.textContent, /guest@example/)
+  assert.match(page.ta.value, /guest@example/)
+  assert.equal(page.mail.getAttribute('href'), 'mailto:guest@example.test?subject=Booking%20AH-7K3M9Q')
+  assert.equal(page.copy.hidden, false)
+  assert.equal(page.hub.hidden, true, 'the hub paragraph stays hidden for every connected entry')
+})
+
+test('Neon 1: a signed-out visitor gets the same summary line and no details', async () => {
+  const w = world()
+  w.user = USER_A
+  const t1 = tab(w, 't1')
+  w.server.onPost = () => Promise.reject(timeoutErr())
+  await t1.submit(REC)
+  w.user = null
+  const { doc, D } = domTest()
+  const page = savedPage(doc, REC.ref)
+  const flow = tab(w, 't2')
+  const gets = w.server.gets.length
+  D.markSentView(flow)
+  assert.equal(page.saved.querySelector('[data-reserve-suspended]').textContent, T.COPY.suspended)
+  assert.doesNotMatch(dump(page.saved), PRIVATE)
+  assert.equal(w.server.gets.length, gets, 'the view makes no lookup')
+})
+
+test('Neon 3: a withdrawn sent request keeps its status line, the withdrawn copy and the My tickets link', async () => {
+  const w = world()
+  w.user = USER_A
+  const t = tab(w, 't1')
+  await t.submit(REC)
+  w.booking.withdraw(REC.ref)
+  const { doc, D } = domTest()
+  const { root, art } = staysRoot(doc, REC.ref, 'withdrawn')
+  D.decorateStays(root, t)
+  const line = art.querySelector('[data-reserve-state]')
+  assert.ok(line, 'the line is not removed for a withdrawn record')
+  assert.equal(line.getAttribute('data-reserve-state'), 'sent')
+  assert.ok(line.textContent.indexOf(T.COPY.sent + ' ' + T.COPY.withdrawnSent) === 0, 'sent, then the withdrawn copy')
+  const link = line.querySelector('a[href="/help/my-tickets"]')
+  assert.ok(link, 'the My tickets link')
+  assert.equal(link.textContent, 'My tickets')
+})
+
+test('Neon 3: a withdrawn unknown request keeps the unknown line', async () => {
+  const w = world()
+  w.user = USER_A
+  const t = tab(w, 't1')
+  w.server.onPost = () => Promise.reject(timeoutErr())
+  await t.submit(REC)
+  w.booking.withdraw(REC.ref)
+  const { doc, D } = domTest()
+  const { root, art } = staysRoot(doc, REC.ref, 'withdrawn')
+  D.decorateStays(root, t)
+  const line = art.querySelector('[data-reserve-state]')
+  assert.ok(line, 'the unknown line stays')
+  assert.equal(line.getAttribute('data-reserve-state'), 'unknown')
+  assert.ok(line.textContent.indexOf(T.COPY.unknown) === 0)
+  assert.ok(line.querySelector('button[data-reserve-action="check"]'), 'Check now stays for recovery')
+})
+
+test('Neon 4: the status line is redrawn when the signed-in user changes, so "Send now as <user>" appears', async () => {
+  const w = world()
+  w.user = null
+  const t = tab(w, 't1')
+  await t.submit(REC) // a guest: needs_sign_in with no owner
+  const { doc, D } = domTest()
+  const { root, art } = staysRoot(doc, REC.ref)
+  D.decorateStays(root, t)
+  let line = art.querySelector('[data-reserve-state]')
+  assert.equal(line.getAttribute('data-reserve-state'), 'needs_sign_in')
+  assert.equal(art.querySelector('button[data-reserve-action="sendnow"]'), null, 'no send-now while signed out')
+
+  w.user = USER_A
+  D.decorateStays(root, t)
+  line = art.querySelector('[data-reserve-state]')
+  const btn = line.querySelector('button[data-reserve-action="sendnow"]')
+  assert.ok(btn, 'the action appears after sign-in')
+  assert.equal(btn.textContent, 'Send now as ' + USER_A)
+  assert.ok(line.querySelector('a[data-reserve-action="signin"]'), 'the sign-in link stays')
+
+  w.user = USER_B // an account switch: the action names the new user
+  D.decorateStays(root, t)
+  assert.equal(art.querySelector('button[data-reserve-action="sendnow"]').textContent, 'Send now as ' + USER_B)
+})
+
+test('Neon 2: a stalled tab whose lease was taken over sends nothing; the takeover sends once', async () => {
+  const w = world()
+  w.user = USER_A
+  const t1 = tab(w, 't1')
+  const t2 = tab(w, 't2')
+  let release = null
+  let stall = true
+  w.server.onGet = (url) => {
+    if (stall && url.indexOf(T.FIND_URL) === 0) { stall = false; return new Promise((res) => { release = res }) }
+    return undefined
+  }
+  const stalled = t1.submit(REC)
+  await flush()
+  assert.ok(release, 't1 is stalled in the owner lookup')
+  assert.equal(entryOf(w, REC.ref).lease.tab, 't1')
+
+  w.advance(T.LEASE_MS + 1) // t1 stops renewing; its lease expires
+  const taken = await t2.run(REC.ref)
+  assert.equal(taken.state, 'sent')
+  assert.equal(w.server.posts.length, 1, 't2 sent once')
+
+  release(fixture('not_found')) // t1 wakes up with a lookup reply and reaches the create step
+  const late = await stalled
+  assert.equal(w.server.posts.length, 1, 'the stalled tab sent nothing')
+  assert.equal(late.state, 'sent', 'it reports the stored state')
+  assert.equal(entryOf(w, REC.ref).state, 'sent')
+  assert.equal(w.tickets.size, 1)
+})
+
+test('Neon 2: a late finish from a stalled tab does not clobber another tab\'s lease; an outcome that left stays ambiguous', async () => {
+  const w = world()
+  w.user = USER_A
+  const t1 = tab(w, 't1')
+  const t2 = tab(w, 't2')
+  let rejectPost = null
+  w.server.onPost = () => new Promise((res, rej) => { rejectPost = rej })
+  const first = t1.submit(REC)
+  await flush()
+  assert.ok(rejectPost, 't1 has sent the create and waits for its reply')
+  assert.equal(entryOf(w, REC.ref).postStarted, true)
+
+  w.advance(T.LEASE_MS + 1) // t1's lease expires while its create is in flight
+  w.server.onGet = (url) => (url.indexOf(T.FIND_URL) === 0 ? new Promise(() => {}) : undefined) // t2 stalls in its lookup
+  t2.run(REC.ref)
+  await flush()
+  const held = entryOf(w, REC.ref)
+  assert.equal(held.lease.tab, 't2', 't2 holds the send lease after the takeover')
+  assert.equal(held.ambiguous, true, 'the create that left keeps the entry ambiguous')
+
+  rejectPost(timeoutErr()) // t1's late reply: the create's outcome is unknown
+  const out = await first
+  const after = entryOf(w, REC.ref)
+  assert.equal(after.lease.tab, 't2', 'the late finish does not take the lease away')
+  assert.deepEqual(after.lease, held.lease)
+  assert.equal(after.state, 'unknown', 'the outcome is recorded as unknown, not failed')
+  assert.equal(after.ambiguous, true)
+  assert.equal(out.state, 'unknown')
+})
+
+test('Neon 2: while another tab holds a live send lease, a stale write that is not a ticket or an ambiguity mark is refused', () => {
+  const w = world()
+  w.user = USER_A
+  const t1 = tab(w, 't1')
+  const base = { v: 2, ref: REC.ref, fp: T.fingerprint(REC), owner: USER_A, state: 'sending', ambiguous: false,
+    postStarted: false, ticket: null, attempts: 0, lastCode: null, lease: { tab: 't2', until: w.clock.t + 15000 }, updatedAt: 1 }
+  w.kv.set(T.ENTRY_PREFIX + REC.ref, JSON.stringify(base))
+  const back = t1.update(REC.ref, (x) => ({ ...x, state: 'failed', lastCode: 'unreachable' }))
+  assert.equal(back.state, 'sending')
+  assert.deepEqual(entryOf(w, REC.ref), base, 'nothing is written, the lease is still t2\'s')
+})
