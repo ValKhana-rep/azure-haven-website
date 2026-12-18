@@ -453,7 +453,7 @@ test('Sol 3: the fingerprint lease: the second tab waits for the first tab\'s cl
   // tab 1 finishes its save: entry persisted, claim released, then the storage event reaches tab 2
   const saved = await w.booking.save(REC)
   w.kv.set(T.ENTRY_PREFIX + saved.ref, JSON.stringify({ v: 2, ref: saved.ref, fp, owner: null, state: 'draft', ambiguous: false,
-    postStarted: false, ticket: null, attempts: 0, lastCode: null, lease: null, updatedAt: w.clock.t }))
+    postStarted: false, ticket: null, attempts: 0, lastCode: null, lease: null, updatedAt: w.clock.t, createdAt: w.clock.t }))
   w.kv.delete(T.CLAIM_PREFIX + fp)
   dispatchStorage(w, t1)
   const out = await pending
@@ -1098,4 +1098,185 @@ test('Neon 2: while another tab holds a live send lease, a stale write that is n
   const back = t1.update(REC.ref, (x) => ({ ...x, state: 'failed', lastCode: 'unreachable' }))
   assert.equal(back.state, 'sending')
   assert.deepEqual(entryOf(w, REC.ref), base, 'nothing is written, the lease is still t2\'s')
+})
+
+// ---- Unowned entries (saved while signed out): resume only by intent (a); a click, 24 h, and a confirm line (b); copy (c) ----
+
+const DAY = 24 * 60 * 60 * 1000
+const REC2 = { ...REC, itemName: 'Other Suite', guests: 3 } // a different request, so a different fingerprint and reference
+/** A guest (signed out) saves REC: needs_sign_in, no owner. Returns the flow and the reference. */
+async function guestSaved(w, name, rec = REC) {
+  w.user = null
+  const t = tab(w, name)
+  const out = await t.submit(rec)
+  assert.equal(out.state, 'needs_sign_in')
+  assert.equal(w.server.posts.length, 0)
+  return { t, ref: out.ref }
+}
+
+// (a) automatic resume only by the sign-in link's intent for that exact reference
+
+test('(a) the sign-in link\'s intent for this reference resumes it after sign-in: it is sent once, owned by the new user', async () => {
+  const w = world()
+  const { t, ref } = await guestSaved(w, 't1')
+  t.beginSignIn(ref)
+  w.user = USER_A
+  await t.visit()
+  assert.equal(entryOf(w, ref).state, 'sent')
+  assert.equal(entryOf(w, ref).owner, USER_A)
+  assert.equal(w.server.posts.length, 1)
+})
+
+test('(a) an intent for another reference does not resume this one', async () => {
+  const w = world()
+  const first = await guestSaved(w, 't1')
+  const second = await first.t.submit(REC2)
+  assert.equal(second.state, 'needs_sign_in')
+  first.t.beginSignIn(second.ref) // the link was followed for the second request
+  w.user = USER_A
+  await first.t.visit()
+  assert.equal(entryOf(w, second.ref).state, 'sent', 'the reference with the intent resumes')
+  assert.equal(entryOf(w, first.ref).state, 'needs_sign_in', 'the other one does not')
+  assert.equal(w.server.posts.length, 1)
+})
+
+test('(a) with no sign-in link, signing in does not send an unowned entry; it offers Send now', async () => {
+  const w = world()
+  const { t, ref } = await guestSaved(w, 't1')
+  w.user = USER_A
+  await t.visit()
+  assert.equal(w.server.posts.length, 0, 'nothing is sent by itself')
+  assert.equal(entryOf(w, ref).state, 'needs_sign_in')
+  assert.ok(t.view(ref).actions.indexOf('sendnow') !== -1)
+})
+
+test('(a) an expired intent (over 30 minutes) does not resume', async () => {
+  const w = world()
+  const { t, ref } = await guestSaved(w, 't1')
+  t.beginSignIn(ref)
+  w.advance(T.RESUME_MS + 1)
+  w.user = USER_A
+  await t.visit()
+  assert.equal(w.server.posts.length, 0)
+  assert.equal(entryOf(w, ref).state, 'needs_sign_in')
+})
+
+test('(a) the intent is consumed by the first page load: a later sign-in does not resume', async () => {
+  const w = world()
+  const { t, ref } = await guestSaved(w, 't1')
+  t.beginSignIn(ref)
+  w.user = null
+  await t.visit() // the page loads, still signed out: the intent is used up here
+  w.user = USER_A
+  await t.visit()
+  assert.equal(w.server.posts.length, 0, 'no resume from the spent intent')
+  assert.equal(entryOf(w, ref).state, 'needs_sign_in')
+})
+
+// (b) "Send now as <user>" for an unowned entry: 24 h, an explicit click, then a confirm line
+
+test('(b) the Send now action is offered for an unowned entry within 24 h of its creation, and not after', async () => {
+  const w = world()
+  const { t, ref } = await guestSaved(w, 't1')
+  w.user = USER_A
+  assert.ok(t.view(ref).actions.indexOf('sendnow') !== -1, 'offered within 24 h')
+  w.advance(DAY - 1)
+  assert.ok(t.view(ref).actions.indexOf('sendnow') !== -1, 'still offered just before 24 h')
+  w.advance(1)
+  const v = t.view(ref)
+  assert.ok(v.actions.indexOf('sendnow') === -1, 'not offered at 24 h')
+  assert.ok(v.actions.indexOf('signin') === -1, 'no sign-in route to send it either')
+})
+
+test('(b) past 24 h an unowned entry shows only "Saved on this device; not sent" with the copy action', async () => {
+  const w = world()
+  const { t, ref } = await guestSaved(w, 't1')
+  w.user = USER_A
+  w.advance(DAY + 1)
+  const v = t.view(ref)
+  assert.equal(v.text, T.COPY.savedNotSent)
+  assert.equal(v.text, 'Saved on this device; not sent')
+  assert.deepEqual(plain(v.actions), ['copy'])
+  assert.equal(v.phone, undefined)
+})
+
+test('(b) Send now is never a send by itself: the click shows the confirm line, and only the confirm sends', async () => {
+  const w = world()
+  const { t, ref } = await guestSaved(w, 't1')
+  w.user = USER_A
+  await t.askSend(ref)
+  assert.equal(w.server.posts.length, 0, 'the click sent nothing')
+  const v = t.view(ref)
+  assert.equal(v.text, 'This request was saved on this device while signed out. Send it to the Haven from ' + USER_A + '?')
+  assert.deepEqual(plain(v.actions).slice(0, 2), ['confirmsend', 'cancelsend'])
+  const out = await t.confirmSend(ref)
+  assert.equal(w.server.posts.length, 1, 'the confirm sends it once')
+  assert.equal(out.state, 'sent')
+  assert.equal(entryOf(w, ref).owner, USER_A)
+})
+
+test('(b) the confirm line belongs to the signed-in user who was asked: a different user confirming sends nothing', async () => {
+  const w = world()
+  const { t, ref } = await guestSaved(w, 't1')
+  w.user = USER_A
+  await t.askSend(ref)
+  w.user = USER_B
+  const v = t.view(ref)
+  assert.ok(v.actions.indexOf('confirmsend') === -1, 'B is not shown A\'s confirm line')
+  assert.ok(v.actions.indexOf('sendnow') !== -1)
+  await t.confirmSend(ref)
+  assert.equal(w.server.posts.length, 0)
+  assert.equal(entryOf(w, ref).state, 'needs_sign_in')
+})
+
+test('(b) cancelling the confirm line leaves the entry unsent, and a later confirm without asking sends nothing', async () => {
+  const w = world()
+  const { t, ref } = await guestSaved(w, 't1')
+  w.user = USER_A
+  await t.askSend(ref)
+  t.cancelSend()
+  assert.ok(t.view(ref).actions.indexOf('sendnow') !== -1)
+  assert.ok(t.view(ref).actions.indexOf('confirmsend') === -1)
+  await t.confirmSend(ref)
+  assert.equal(w.server.posts.length, 0)
+})
+
+test('(b) the 24 h limit also holds for a confirm and a visit: past 24 h nothing is sent by a click', async () => {
+  const w = world()
+  const { t, ref } = await guestSaved(w, 't1')
+  w.user = USER_A
+  await t.askSend(ref) // inside the window: the confirm line is showing
+  w.advance(DAY + 1)
+  await t.confirmSend(ref)
+  await t.run(ref)
+  await t.visit()
+  assert.equal(w.server.posts.length, 0, 'nothing is sent after 24 h')
+  assert.equal(entryOf(w, ref).state, 'needs_sign_in')
+})
+
+test('(b) an owner\'s own unknown entry keeps Send now as a direct action (no unowned confirm)', async () => {
+  const w = world()
+  w.user = USER_A
+  const t = tab(w, 't1')
+  w.server.onPost = () => Promise.reject(timeoutErr())
+  const first = await t.submit(REC) // unknown, owned by A
+  assert.equal(first.state, 'unknown')
+  w.server.onPost = undefined
+  const out = await t.askSend(first.ref) // owned: no confirm line, the resend runs at once
+  assert.equal(out.state, 'sent')
+  assert.equal(w.server.posts.length, 2, 'the resend was sent without a confirm')
+})
+
+// (c) copy: the copy action and its text
+
+test('(c) the copy action is offered for an unowned entry, and its text lists the request facts', async () => {
+  const w = world()
+  const { t, ref } = await guestSaved(w, 't1')
+  w.user = USER_A
+  assert.ok(t.view(ref).actions.indexOf('copy') !== -1, 'offered within 24 h')
+  const text = T.plainTextFor(w.booking.get(ref))
+  assert.ok(text.indexOf('Booking reference: ' + ref) === 0)
+  assert.ok(text.indexOf('Email: guest@example.test') !== -1, 'the facts of the request')
+  assert.ok(text.indexOf('\n') !== -1, 'one line per fact')
+  assert.ok(text.indexOf('Late <b>flight</b> & "quiet" room') !== -1, 'the note as the guest wrote it, not escaped')
 })

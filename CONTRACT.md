@@ -105,9 +105,14 @@ an owner that is not the current user, so nothing is sent or shown for it).
   automatic attempt per reference per page load; no timers resend.
 - Owner: set only after `get_logged_user` returned U and the lookup was `ok` for U, persisted before the POST. Right before the
   fetch, the cookie user is compared with the owner in the same task; a mismatch aborts with no POST (definitive).
-- The sign-in action writes the intent before the link is followed. On the next load, a fresh intent resumes the entry only
-  when its owner is null or the current user. Without an intent a `needs_sign_in` entry never sends by itself; it offers
-  "Send now as <account>".
+- The sign-in action writes the intent (with the reference and a 30-minute expiry) before the link is followed. The next page
+  load consumes it once: a fresh intent for exactly that reference resumes the entry, and only when its owner is null or the
+  current user. Without an intent a `needs_sign_in` entry never sends by itself.
+- An unowned entry (saved while signed out, `owner` null) has `createdAt`. "Send now as <account>" is offered only within 24 h of
+  `createdAt`. The click shows the confirm line "This request was saved on this device while signed out. Send it to the Haven
+  from <account>?"; only that confirm sends, and only for the same signed-in user. Past 24 h the entry shows "Saved on this device;
+  not sent" with the copy action only, and nothing sends it. Known limitation (L-n): on a shared device another person could
+  send it within 24 h.
 - Withdraw: a draft or failed entry is removed. An ambiguous entry stays and recovery is lookup-only: a withdrawn request is never
   created, and a ticket found shows that withdrawing here does not cancel it.
 - Two tabs: the reference is re-read at each step; a second tab reuses the stored reference for the same request.

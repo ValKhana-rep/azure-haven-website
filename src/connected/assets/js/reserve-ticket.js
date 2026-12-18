@@ -25,6 +25,7 @@
   var LEASE_MS = 15000
   var RENEW_MS = 5000
   var RESUME_MS = 30 * 60 * 1000
+  var UNOWNED_SEND_MS = 24 * 60 * 60 * 1000 // an entry saved while signed out can be sent by a click for 24 h after it was saved
   var TIMEOUT_MS = 10000
   var REF_RE = /^AH-[A-Z0-9]{6}$/
   var LEGACY_KEYS = ['azurehaven.sent.v1', 'azurehaven.pending.v1', 'azurehaven.unknown.v1'] // never reached main: removed on load
@@ -53,6 +54,8 @@
     signInRole: 'You are signed in with an account that is not a Haven guest login. Sign in with your guest login to send this request.',
     refused: 'The Haven could not accept this request, so the front desk does not have it. It is still saved in this browser.',
     unreachable: 'We could not reach the Haven. Nothing was sent. It is still saved in this browser.',
+    savedNotSent: 'Saved on this device; not sent',
+    confirmSend: 'This request was saved on this device while signed out. Send it to the Haven from ',
     suspended: 'Some requests saved on this device belong to another Haven guest login, so they are hidden here.',
     phone: 'Phone the front desk and quote ',
   }
@@ -93,6 +96,11 @@
       ['Estimate (not a quote; nothing is charged)', q ? 'US$' + Math.round(q.total) + (q.estimate ? ' or more' : '') : ''],
     ]
     return rows.filter(function (r) { return r[1] !== '' && r[1] !== undefined && r[1] !== null })
+  }
+
+  /** The request as plain text, one "Label: value" line per fact (the copy action). */
+  function plainTextFor(rec) {
+    return linesFor(rec).map(function (r) { return r[0] + ': ' + r[1] }).join('\n')
   }
 
   /** Subject: "Booking request AH-7K3M9Q: Sea Grape Suite". The subject is for staff reading; recovery never searches it. */
@@ -214,6 +222,7 @@
     var submitting = null
     var waiting = [] // resolvers of waitChange(), woken by notify()
     var lastUser = null
+    var asking = null // {ref, user}: the confirm line for an unowned entry, shown after an explicit click on Send now
 
     function now() { return env.now() }
     function readJson(key) {
@@ -225,6 +234,8 @@
     function currentUser() { return cookieUserOf(env.cookie()) }
     function liveLeaseOther(e) { return !!e.lease && e.lease.tab !== me && e.lease.until > now() }
     function isSuspended(e, cur) { return e.owner !== null && e.owner !== cur }
+    /** An entry with no owner (saved while signed out) may be sent by a click only within 24 h of its creation. */
+    function unownedSendOpen(e) { return e.owner === null && typeof e.createdAt === 'number' && now() - e.createdAt < UNOWNED_SEND_MS }
     function bookingRecord(ref) { try { return env.booking.get(ref) || null } catch (err) { return null } }
     function isWithdrawn(rec) { return !!rec && (rec.status === 'withdrawn' || rec.status === 'cancelled') }
     function redraw() { if (env.redraw) env.redraw() }
@@ -236,6 +247,7 @@
       if (!isPlain(raw) || raw.v !== 2 || raw.ref !== r || !hasOwn(NEXT, raw.state)) return null
       if (typeof raw.fp !== 'string' || !(raw.owner === null || typeof raw.owner === 'string')) return null
       if (typeof raw.ambiguous !== 'boolean' || typeof raw.postStarted !== 'boolean') return null
+      if (typeof raw.createdAt !== 'number') raw.createdAt = null // entries saved before the 24 h rule have no time: never sent unowned
       return raw
     }
     function listEntries() {
@@ -338,6 +350,7 @@
       var hits = listEntries().filter(function (e) {
         if (e.fp !== fp || e.state === 'sent') return false
         if (!(e.owner === null || e.owner === cur)) return false
+        if (e.owner === null && !unownedSendOpen(e)) return false
         var rec = bookingRecord(e.ref)
         return !!rec && !isWithdrawn(rec)
       })
@@ -353,7 +366,7 @@
           validRef(ref)
           writeJson(entryKey(ref), {
             v: 2, ref: ref, fp: fp, owner: null, state: 'draft', ambiguous: false, postStarted: false, ticket: null,
-            attempts: 0, lastCode: null, lease: null, updatedAt: now(),
+            attempts: 0, lastCode: null, lease: null, updatedAt: now(), createdAt: now(),
           })
           redraw()
           return ref
@@ -477,6 +490,7 @@
       if (!e0 || e0.state === 'sent') return Promise.resolve(e0)
       var cur = currentUser()
       if (isSuspended(e0, cur)) return Promise.resolve(e0) // I5: nothing is sent for another owner
+      if (e0.owner === null && !unownedSendOpen(e0)) return Promise.resolve(e0) // unowned, past 24 h: never sent
       if (o.auto) {
         if (autoTried[ref]) return Promise.resolve(e0) // I6
         autoTried[ref] = true
@@ -564,7 +578,7 @@
       function go(ref) { jobs.push(run(ref, { auto: true }).catch(function () { /* the entry keeps its state */ })) }
       listEntries().forEach(function (e) {
         if (isSuspended(e, cur) || cur === null) return
-        if (e.state === 'unknown') go(e.ref)
+        if (e.state === 'unknown') { if (e.owner === cur) go(e.ref) }
         else if (e.state === 'needs_sign_in') {
           var resume = intent && intent.ref === e.ref && (e.owner === null || e.owner === cur)
           if (resume || (e.ambiguous && e.owner === cur)) go(e.ref)
@@ -583,13 +597,20 @@
       }
     }
 
-    /** The one status view of a saved request (the same for the reserve page and My stays). */
+    /** The one status view of a saved request (the same for the reserve page and My stays). An unowned entry (saved while
+        signed out) offers "Send now as <user>" only within 24 h, and then only after a confirm line; past 24 h it is
+        "Saved on this device; not sent" with the copy action only. */
     function viewOf(e) {
       if (!e) return null
       var cur = currentUser()
       if (isSuspended(e, cur)) return { kind: 'suspended', ref: e.ref, text: COPY.suspended, actions: [] }
       var rec = bookingRecord(e.ref)
       var out = { kind: e.state, ref: e.ref, text: '', extra: '', actions: [], user: cur }
+      if (e.owner === null && e.state !== 'sent' && !unownedSendOpen(e)) {
+        out.text = COPY.savedNotSent
+        out.actions = ['copy']
+        return out
+      }
       if (e.state === 'draft') { out.text = COPY.draft; out.actions = ['send'] }
       else if (e.state === 'sending') { out.text = e.lease && e.lease.tab !== me ? COPY.otherTab : COPY.sending }
       else if (e.state === 'sent') {
@@ -604,6 +625,11 @@
         out.text = e.lastCode === 'role' ? COPY.signInRole : COPY.signIn
         out.actions = ['signin']
         if (cur !== null) out.actions.push('sendnow')
+        if (e.owner === null) out.actions.push('copy')
+        if (e.owner === null && asking && asking.ref === e.ref && asking.user === cur && cur !== null) {
+          out.text = COPY.confirmSend + cur + '?'
+          out.actions = ['confirmsend', 'cancelsend', 'copy']
+        }
       } else if (e.state === 'failed') {
         out.text = e.lastCode === 'unreachable' ? COPY.unreachable : COPY.refused
         out.actions = e.lastCode === 'unreachable' ? ['retry'] : ['retry', 'phone']
@@ -611,6 +637,27 @@
       if (out.actions.indexOf('phone') !== -1) out.phone = COPY.phone + e.ref + '.'
       return out
     }
+
+    /** "Send now as <user>": for the owner's own entry it sends at once; for an unowned entry it asks first (the confirm line). */
+    function askSend(ref) {
+      var e = readEntry(ref)
+      var cur = currentUser()
+      if (!e || cur === null) return Promise.resolve(e)
+      if (e.owner === cur) return run(ref, { auto: false })
+      if (e.owner !== null || !unownedSendOpen(e)) return Promise.resolve(e)
+      asking = { ref: e.ref, user: cur }
+      redraw()
+      return Promise.resolve(e)
+    }
+    /** The confirm line's button: sends only while the confirm line is showing for this reference and this signed-in user. */
+    function confirmSend(ref) {
+      var r = normRef(ref)
+      var cur = currentUser()
+      if (!asking || asking.ref !== r || asking.user !== cur || cur === null) return Promise.resolve(readEntry(r))
+      asking = null
+      return run(r, { auto: false })
+    }
+    function cancelSend() { asking = null; redraw() }
 
     /** Re-reads the cookie. A changed user resets the CSRF cache (a token from one session fails on another), then redraws. */
     function refresh() {
@@ -638,6 +685,9 @@
       afterWithdraw: afterWithdraw,
       beginSignIn: beginSignIn,
       view: function (ref) { return viewOf(readEntry(ref)) },
+      askSend: askSend,
+      confirmSend: confirmSend,
+      cancelSend: cancelSend,
       viewOf: viewOf,
       entry: readEntry,
       entries: listEntries,
@@ -655,7 +705,7 @@
     subjectFor: subjectFor, descriptionFor: descriptionFor, buildTicketPayload: buildTicketPayload,
     buildLookupUrl: buildLookupUrl, lookupTicket: lookupTicket, loggedUser: loggedUser,
     parseAccEnvelope: parseAccEnvelope, cookieUserOf: cookieUserOf, signInHref: signInHref,
-    normRef: normRef, fingerprint: fingerprint, createFlow: createFlow,
+    normRef: normRef, fingerprint: fingerprint, createFlow: createFlow, plainTextFor: plainTextFor,
     // The DOM helpers take the page's document (the browser's, or a stand-in in the tests).
     decorateStays: decorateStays, markSentView: markSentView, renderKey: renderKey,
   }
@@ -815,7 +865,7 @@
         b.type = 'button'
         b.setAttribute('data-reserve-action', a)
         b.setAttribute('data-ref', view.ref)
-        b.textContent = a === 'send' ? 'Send' : a === 'retry' ? 'Try again' : a === 'check' ? 'Check now' : a === 'sendnow' ? 'Send now as ' + view.user : ''
+        b.textContent = a === 'send' ? 'Send' : a === 'retry' ? 'Try again' : a === 'check' ? 'Check now' : a === 'sendnow' ? 'Send now as ' + view.user : a === 'confirmsend' ? 'Send' : a === 'cancelsend' ? 'Cancel' : a === 'copy' ? 'Copy request details' : ''
         if (b.textContent) { parent.appendChild(document.createTextNode(' ')); parent.appendChild(b) }
       }
     })
@@ -948,6 +998,11 @@
     env.redraw = function () { redrawAll() }
     var flow = createFlow(env)
     var origGet = booking.get
+    function copyRequest(ref) {
+      var rec = origGet.call(booking, ref)
+      if (!rec || !navigator.clipboard || !navigator.clipboard.writeText) return
+      navigator.clipboard.writeText(api.plainTextFor(rec)).catch(function () { /* the clipboard refused: nothing to do */ })
+    }
     var origWithdraw = booking.withdraw
 
     // Legacy keys from the earlier build (never on main): removed on load, no migration.
@@ -984,6 +1039,10 @@
       var action = t.getAttribute('data-reserve-action')
       if (action === 'signin') { flow.beginSignIn(ref); return }
       ev.preventDefault()
+      if (action === 'copy') { copyRequest(ref); return }
+      if (action === 'sendnow') { flow.askSend(ref); return }
+      if (action === 'confirmsend') { flow.confirmSend(ref); return }
+      if (action === 'cancelsend') { flow.cancelSend(); return }
       flow.run(ref)
     })
     var stays = document.getElementById('my-stays')
