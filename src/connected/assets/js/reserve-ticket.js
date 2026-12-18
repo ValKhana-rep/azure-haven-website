@@ -232,7 +232,12 @@
     function entryKey(ref) { return ENTRY_PREFIX + ref }
     function claimKey(fp) { return CLAIM_PREFIX + fp }
     function currentUser() { return cookieUserOf(env.cookie()) }
-    function liveLeaseOther(e) { return !!e.lease && e.lease.tab !== me && e.lease.until > now() }
+    /** Whether this viewer may see the details of an entry: its own (owner is the signed-in user), or an unowned one within 24 h. */
+    function detailsAllowed(e) {
+      if (!e) return false
+      if (e.owner !== null) return e.owner === currentUser()
+      return unownedSendOpen(e)
+    }
     function isSuspended(e, cur) { return e.owner !== null && e.owner !== cur }
     /** An entry with no owner (saved while signed out) may be sent by a click only within 24 h of its creation. */
     function unownedSendOpen(e) { return e.owner === null && typeof e.createdAt === 'number' && now() - e.createdAt < UNOWNED_SEND_MS }
@@ -289,9 +294,15 @@
       next.v = 2
       next.ref = cur.ref
       next.updatedAt = now()
-      if (foreignLease(cur)) {
-        if (!(next.state === 'sent' || next.ambiguous === true)) return cur
-        next.lease = next.state === 'sent' ? null : cur.lease
+      if (foreignLease(cur) && next.state !== 'sent') {
+        // Another tab holds the send lease: only an ambiguity mark may be merged. State and lease stay with that tab.
+        var keep = clone(cur)
+        keep.ambiguous = cur.ambiguous || next.ambiguous === true
+        if (keep.ambiguous === cur.ambiguous) return cur
+        keep.updatedAt = now()
+        next = keep
+      } else if (foreignLease(cur)) {
+        next.lease = null // a confirmed ticket from the holder's side ends the lease
       }
       if (!legal(cur, next)) return cur
       try { writeJson(entryKey(cur.ref), next) } catch (err) { return cur }
@@ -591,7 +602,7 @@
     function afterWithdraw(ref) {
       var e = readEntry(ref)
       if (!e) return
-      if (e.state === 'draft' || e.state === 'failed') {
+      if (e.state === 'draft' || e.state === 'failed' || (e.state === 'needs_sign_in' && !e.ambiguous)) {
         try { store.removeItem(entryKey(e.ref)) } catch (err) { /* left in place: doRun removes it */ }
         redraw()
       }
@@ -664,6 +675,7 @@
       var cur = currentUser()
       if (cur !== lastUser) {
         lastUser = cur
+        asking = null // a confirm line belongs to the user who was asked
         if (env.csrf) env.csrf.reset()
       }
       redraw()
@@ -685,6 +697,8 @@
       afterWithdraw: afterWithdraw,
       beginSignIn: beginSignIn,
       view: function (ref) { return viewOf(readEntry(ref)) },
+      allowsDetails: function (ref) { return detailsAllowed(readEntry(ref)) },
+      record: function (ref) { return bookingRecord(ref) },
       askSend: askSend,
       confirmSend: confirmSend,
       cancelSend: cancelSend,
@@ -707,7 +721,8 @@
     parseAccEnvelope: parseAccEnvelope, cookieUserOf: cookieUserOf, signInHref: signInHref,
     normRef: normRef, fingerprint: fingerprint, createFlow: createFlow, plainTextFor: plainTextFor,
     // The DOM helpers take the page's document (the browser's, or a stand-in in the tests).
-    decorateStays: decorateStays, markSentView: markSentView, renderKey: renderKey,
+    decorateStays: decorateStays, markSentView: markSentView, releaseSavedDecision: releaseSavedDecision,
+    copyText: copyText, renderKey: renderKey,
   }
 
   /* ---------------- browser wiring (not reached in Node) ---------------- */
@@ -904,71 +919,88 @@
     }
   }
 
-  /* ---------------- reserve saved view: one status line; the manual form link is hidden for every connected entry ---------------- */
-
-  /** The saved view's detail elements. CLEAR ones lose their content (summary children, copy text value, mailto href) when
-      the entry is suspended; HIDE ones are only hidden (the reference block keeps the reference the saved view reads back). */
-  var CLEAR = [
-    { sel: '[data-reserve-saved-summary]', children: true },
-    { sel: '[data-reserve-copy-text]', value: true },
-    { sel: '[data-reserve-mailto]', href: true },
-  ]
-  var HIDE = ['[data-reserve-copy-details]', '[data-reserve-copy-fallback]', '[data-reserve-ref-block]']
-  var stashed = new WeakMap() // el -> what reveal() puts back
+  /* ---------------- reserve saved view: default-deny. Details show only after a positive decision (data-reserve-owner-ok) ---------------- */
 
   function eachIn(root, selector, fn) { Array.prototype.forEach.call(root.querySelectorAll(selector), fn) }
 
-  /** Takes a detail element out of view. What is cleared is kept in memory so reveal() can put it back. */
-  function conceal(el, clear) {
-    var s = stashed.get(el) || { hidden: el.hidden, children: null, value: null, href: null }
-    stashed.set(el, s)
-    if (clear.children && el.firstChild) {
-      s.children = []
-      for (var n = el.firstChild; n; n = n.nextSibling) s.children.push(n)
-      while (el.firstChild) el.removeChild(el.firstChild)
+  /** Empties the details of the saved view. Nothing is kept: the owner path rebuilds them from the record. */
+  function clearDetails(saved) {
+    var sum = saved.querySelector('[data-reserve-saved-summary]')
+    if (sum) while (sum.firstChild) sum.removeChild(sum.firstChild)
+    var ta = saved.querySelector('[data-reserve-copy-text]')
+    if (ta) ta.value = ''
+    var mail = saved.querySelector('[data-reserve-mailto]')
+    if (mail) mail.removeAttribute('href')
+  }
+  /** The front desk's address, from the saved view's own contact link (the one that is not the request mailto). */
+  function contactEmail(saved) {
+    var links = saved.querySelectorAll('a')
+    for (var i = 0; i < links.length; i++) {
+      var h = links[i].getAttribute('href') || ''
+      if (h.indexOf('mailto:') === 0 && links[i].getAttribute('data-reserve-mailto') === null) {
+        try { return decodeURIComponent(h.slice(7).split('?')[0]) } catch (e) { return '' }
+      }
     }
-    if (clear.value && typeof el.value === 'string' && el.value !== '') { s.value = el.value; el.value = '' }
-    if (clear.href && el.getAttribute('href') !== null) { s.href = el.getAttribute('href'); el.removeAttribute('href') }
-    el.hidden = true
+    return ''
   }
-  /** Puts back what conceal() took out, and the hidden state it found. */
-  function reveal(el) {
-    var s = stashed.get(el)
-    if (!s) return
-    stashed.delete(el)
-    if (s.children && !el.firstChild) s.children.forEach(function (n) { el.appendChild(n) })
-    if (s.value !== null) el.value = s.value
-    if (s.href !== null) el.setAttribute('href', s.href)
-    el.hidden = s.hidden
-  }
-  function allDetails(saved, fn) {
-    CLEAR.forEach(function (c) { eachIn(saved, c.sel, function (el) { fn(el, c) }) })
-    HIDE.forEach(function (sel) { eachIn(saved, sel, function (el) { fn(el, {}) }) })
+  /** The details of one saved record, rebuilt from that record only (never from values kept from another reference). */
+  function renderDetails(saved, rec, mailtoFor) {
+    var sum = saved.querySelector('[data-reserve-saved-summary]')
+    if (sum) {
+      while (sum.firstChild) sum.removeChild(sum.firstChild)
+      linesFor(rec).forEach(function (r) {
+        var p = document.createElement('p')
+        var b = document.createElement('strong')
+        b.textContent = r[0] + ': '
+        p.appendChild(b)
+        p.appendChild(document.createTextNode(String(r[1])))
+        sum.appendChild(p)
+      })
+    }
+    var ta = saved.querySelector('[data-reserve-copy-text]')
+    if (ta) ta.value = plainTextFor(rec)
+    var mail = saved.querySelector('[data-reserve-mailto]')
+    var email = contactEmail(saved)
+    if (mail) {
+      if (mailtoFor && email) mail.setAttribute('href', mailtoFor(rec, email))
+      else mail.removeAttribute('href')
+    }
   }
 
-  /** Paints the reserve saved view for one reference. A suspended entry (another guest's) shows no detail at all. */
-  function paintSavedView(saved, ref, flow) {
+  /** The decision for the saved view: it shows the reference on screen (reserve.js sets it), and the details only when the
+      flow says this viewer may see that entry. Everything else is cleared. Run on load, after every reserve.js render, and
+      on each redraw. Callers that changed the hash, the user or storage first call releaseSavedDecision(). */
+  function paintSavedView(flow, mailtoFor) {
+    var saved = document.querySelector('[data-reserve-saved]')
+    var refEl = document.querySelector('[data-reserve-reference]')
+    if (!saved || !refEl) return
+    var ref = normRef(refEl.textContent)
+    var e = flow.entry(ref)
     eachIn(saved, '[data-reserve-state]', function (el) { el.parentNode.removeChild(el) })
     eachIn(saved, '[data-reserve-suspended]', function (el) { el.parentNode.removeChild(el) })
-    var e = flow.entry(ref)
-    if (!e) {
-      allDetails(saved, reveal)
-      return
+    if (e) {
+      eachIn(saved, 'a[href="' + NEW_TICKET_PATH + '"]', function (el) { el.hidden = true })
+      eachIn(saved, '.reserve-saved__hub', function (el) { el.hidden = true }) // connected: the manual form is always hidden here
     }
-    eachIn(saved, 'a[href="' + NEW_TICKET_PATH + '"]', function (el) { el.hidden = true })
-    eachIn(saved, '.reserve-saved__hub', function (el) { el.hidden = true }) // connected: the manual form is always hidden here
+    var rec = e ? flow.record(ref) : null
+    if (e && rec && flow.allowsDetails(ref)) {
+      saved.setAttribute('data-reserve-owner-ok', '')
+      renderDetails(saved, rec, mailtoFor)
+    } else {
+      saved.removeAttribute('data-reserve-owner-ok')
+      clearDetails(saved)
+    }
+    if (!e) return
     var view = flow.viewOf(e)
     var title = saved.querySelector('[data-reserve-saved-title]')
     var line
     if (view.kind === 'suspended') {
-      allDetails(saved, function (el, clear) { conceal(el, clear) })
       line = document.createElement('p')
       line.className = 'reserve-saved__sent'
       line.setAttribute('role', 'status')
       line.setAttribute('data-reserve-suspended', '')
       line.textContent = COPY.suspended
     } else {
-      allDetails(saved, reveal)
       line = lineFor(view, flow)
       line.className = 'reserve-saved__sent'
       line.setAttribute('data-ref', view.ref)
@@ -976,12 +1008,42 @@
     if (title && title.parentNode) title.parentNode.insertBefore(line, title.nextSibling)
     else saved.insertBefore(line, saved.firstChild)
   }
-
-  function markSentView(flow) {
+  /** Drops the decision: the details are hidden again until the next decision (called on every hash, user or storage change). */
+  function releaseSavedDecision() {
     var saved = document.querySelector('[data-reserve-saved]')
-    var refEl = document.querySelector('[data-reserve-reference]')
-    if (!saved || saved.hidden || !refEl) return
-    paintSavedView(saved, normRef(refEl.textContent), flow)
+    if (saved) saved.removeAttribute('data-reserve-owner-ok')
+  }
+  function markSentView(flow, mailtoFor) { paintSavedView(flow, mailtoFor) }
+
+  /** Copies the request text. Without a clipboard, or when it refuses, a select-able read-only box is shown beside the
+      button with a note, so the guest can copy it by hand. nav is navigator (undefined in the tests). Resolves the outcome. */
+  function copyText(text, anchor, nav) {
+    function note(msg) {
+      var p = document.createElement('p')
+      p.setAttribute('role', 'status')
+      p.setAttribute('data-reserve-copy-note', '')
+      p.textContent = msg
+      if (anchor && anchor.parentNode) anchor.parentNode.appendChild(p)
+      return p
+    }
+    function box() {
+      if (!anchor || !anchor.parentNode) return 'nobox'
+      note('Select the text and press Ctrl+C or Cmd+C to copy it.')
+      var ta = document.createElement('textarea')
+      ta.readOnly = true
+      ta.rows = 6
+      ta.setAttribute('data-reserve-copy-box', '')
+      ta.value = text
+      anchor.parentNode.appendChild(ta)
+      return 'selectable'
+    }
+    if (nav && nav.clipboard && typeof nav.clipboard.writeText === 'function') {
+      return nav.clipboard.writeText(text).then(function () {
+        note('Copied to the clipboard.')
+        return 'copied'
+      }, function () { return box() })
+    }
+    return Promise.resolve(box())
   }
 
   function install() {
@@ -998,12 +1060,9 @@
     env.redraw = function () { redrawAll() }
     var flow = createFlow(env)
     var origGet = booking.get
-    function copyRequest(ref) {
-      var rec = origGet.call(booking, ref)
-      if (!rec || !navigator.clipboard || !navigator.clipboard.writeText) return
-      navigator.clipboard.writeText(api.plainTextFor(rec)).catch(function () { /* the clipboard refused: nothing to do */ })
-    }
     var origWithdraw = booking.withdraw
+    var savedObserver = null
+    function mailtoFor(rec, email) { return AH.booking.requestMailto(rec, email) }
 
     // Legacy keys from the earlier build (never on main): removed on load, no migration.
     LEGACY_KEYS.forEach(function (k) { try { window.localStorage.removeItem(k) } catch (e) { /* nothing to remove */ } })
@@ -1023,14 +1082,19 @@
     function redrawAll() {
       var stays = document.getElementById('my-stays')
       if (stays) decorateStays(stays, flow)
-      markSentView(flow)
+      decideSaved()
+    }
+    /** One decision. Our own edits queue mutation records; takeRecords() drops them so the observer does not loop. */
+    function decideSaved() {
+      paintSavedView(flow, mailtoFor)
+      if (savedObserver) savedObserver.takeRecords()
     }
 
-    // The saved view is drawn by reserve.js; this runs after it (hashchange), and on each redraw.
-    window.addEventListener('hashchange', function () { setTimeout(redrawAll, 0) })
-    window.addEventListener('storage', function () { flow.notify() })
-    window.addEventListener('focus', function () { flow.refresh() })
-    document.addEventListener('visibilitychange', function () { flow.refresh() })
+    // reserve.js draws the saved view on hashchange (its listener was registered first). Ours runs after it.
+    window.addEventListener('hashchange', function () { releaseSavedDecision(); setTimeout(redrawAll, 0) })
+    window.addEventListener('storage', function () { releaseSavedDecision(); flow.notify() })
+    window.addEventListener('focus', function () { releaseSavedDecision(); flow.refresh() })
+    document.addEventListener('visibilitychange', function () { releaseSavedDecision(); flow.refresh() })
     // The action buttons and sign-in links on both pages (event delegation).
     document.addEventListener('click', function (ev) {
       var t = ev.target && ev.target.closest ? ev.target.closest('[data-reserve-action]') : null
@@ -1039,7 +1103,11 @@
       var action = t.getAttribute('data-reserve-action')
       if (action === 'signin') { flow.beginSignIn(ref); return }
       ev.preventDefault()
-      if (action === 'copy') { copyRequest(ref); return }
+      if (action === 'copy') {
+        var rec = origGet.call(booking, ref)
+        if (rec) copyText(plainTextFor(rec), t, navigator)
+        return
+      }
       if (action === 'sendnow') { flow.askSend(ref); return }
       if (action === 'confirmsend') { flow.confirmSend(ref); return }
       if (action === 'cancelsend') { flow.cancelSend(); return }
@@ -1049,6 +1117,15 @@
     if (stays && typeof MutationObserver === 'function') {
       new MutationObserver(function () { decorateStays(stays, flow) }).observe(stays, { childList: true, subtree: true })
     }
+    // reserve.js renders the saved view on its own: every render (hidden, children) runs the decision again.
+    var saved = document.querySelector('[data-reserve-saved]')
+    if (saved && typeof MutationObserver === 'function') {
+      savedObserver = new MutationObserver(function () { decideSaved() })
+      savedObserver.observe(saved, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true })
+    }
+    // After reserve.js's own DOMContentLoaded listener (this script loads after it).
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', decideSaved)
+    else decideSaved()
     redrawAll()
     flow.visit().then(redrawAll, redrawAll)
   }

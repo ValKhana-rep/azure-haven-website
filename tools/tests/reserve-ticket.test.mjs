@@ -888,7 +888,14 @@ function savedPage(doc, ref) {
   const manual = doc.createElement('a')
   manual.setAttribute('href', '/help/my-tickets/new')
   manual.textContent = 'Manual form'
-  ;[title, block, summary, fallback, mail, copy, hub, manual].forEach((n) => saved.appendChild(n))
+  const honesty = doc.createElement('div')
+  honesty.setAttribute('class', 'reserve-honesty')
+  honesty.setAttribute('data-delivery-local', '')
+  const desk = doc.createElement('a')
+  desk.setAttribute('href', 'mailto:frontdesk@example.test')
+  desk.textContent = 'frontdesk@example.test'
+  honesty.appendChild(desk)
+  ;[title, block, summary, fallback, mail, copy, hub, manual, honesty].forEach((n) => saved.appendChild(n))
   doc.body.appendChild(saved)
   return { saved, summary, ta, fallback, mail, copy, hub, manual }
 }
@@ -906,9 +913,10 @@ function staysRoot(doc, ref, state) {
   root.appendChild(art)
   return { root, art }
 }
-const PRIVATE = /guest@example|Test Guest|555 0100|Late flight|Name:/
+const PRIVATE = /guest@example|guest-b@example|Test Guest|Guest B|555 0100|Late flight|Name:/
+const mailtoFor = (rec, email) => 'mailto:' + email + '?subject=' + rec.ref
 
-test('Neon 1: the saved view hides another guest\'s details when a different user is signed in, and restores them for the owner', async () => {
+test('Neon 1: the saved view decides for each reference: the owner sees its details, another guest sees none, and a switch re-decides', async () => {
   const w = world()
   w.user = USER_A
   const t1 = tab(w, 't1')
@@ -918,21 +926,23 @@ test('Neon 1: the saved view hides another guest\'s details when a different use
   const page = savedPage(doc, REC.ref)
   const flow = tab(w, 't2')
 
-  D.markSentView(flow) // the owner sees the saved view as it is
-  assert.equal(page.saved.querySelector('[data-reserve-suspended]'), null)
+  D.markSentView(flow, mailtoFor) // the owner's own reference
+  assert.equal(page.saved.getAttribute('data-reserve-owner-ok'), '', 'the decision: the owner may see the details')
   assert.ok(page.saved.querySelector('[data-reserve-state="unknown"]'), 'the owner sees its own status line')
   assert.match(page.summary.textContent, /guest@example/)
+  assert.equal(page.mail.getAttribute('href'), 'mailto:frontdesk@example.test?subject=' + REC.ref, 'the mailto is rebuilt from the record')
 
-  w.user = USER_B // an account switch in another tab; focus or storage re-evaluates
+  w.user = USER_B // an account switch in another tab; focus re-evaluates
   const before = w.redraws
   flow.refresh()
-  assert.ok(w.redraws > before, 'focus and visibility re-evaluate the saved view')
-  D.markSentView(flow)
+  assert.ok(w.redraws > before, 'focus re-evaluates the saved view')
+  D.releaseSavedDecision()
+  assert.equal(page.saved.getAttribute('data-reserve-owner-ok'), null, 'the old decision is dropped')
+  D.markSentView(flow, mailtoFor)
+  assert.equal(page.saved.getAttribute('data-reserve-owner-ok'), null)
   assert.equal(page.summary.textContent, '', 'no detail text')
   assert.equal(page.ta.value, '', 'no copy text')
   assert.equal(page.mail.getAttribute('href'), null, 'no mailto with the details')
-  assert.equal(page.copy.hidden, true, 'no copy button')
-  assert.equal(page.fallback.hidden, true)
   assert.equal(page.hub.hidden, true, 'the connected hub paragraph is hidden')
   assert.equal(page.manual.hidden, true, 'the manual form link is hidden')
   const note = page.saved.querySelector('[data-reserve-suspended]')
@@ -942,13 +952,14 @@ test('Neon 1: the saved view hides another guest\'s details when a different use
   assert.equal(page.saved.querySelector('[data-reserve-state]'), null, 'no status line for another owner\'s request')
   assert.doesNotMatch(dump(page.saved), PRIVATE, 'none of the details are in the DOM')
 
-  w.user = USER_A // back to the owner: the details come back
-  D.markSentView(flow)
+  w.user = USER_A // back to the owner: the decision is made again from the record
+  D.releaseSavedDecision()
+  D.markSentView(flow, mailtoFor)
+  assert.equal(page.saved.getAttribute('data-reserve-owner-ok'), '')
   assert.equal(page.saved.querySelector('[data-reserve-suspended]'), null)
   assert.match(page.summary.textContent, /guest@example/)
   assert.match(page.ta.value, /guest@example/)
-  assert.equal(page.mail.getAttribute('href'), 'mailto:guest@example.test?subject=Booking%20AH-7K3M9Q')
-  assert.equal(page.copy.hidden, false)
+  assert.equal(page.mail.getAttribute('href'), 'mailto:frontdesk@example.test?subject=' + REC.ref)
   assert.equal(page.hub.hidden, true, 'the hub paragraph stays hidden for every connected entry')
 })
 
@@ -963,7 +974,8 @@ test('Neon 1: a signed-out visitor gets the same summary line and no details', a
   const page = savedPage(doc, REC.ref)
   const flow = tab(w, 't2')
   const gets = w.server.gets.length
-  D.markSentView(flow)
+  D.markSentView(flow, mailtoFor)
+  assert.equal(page.saved.getAttribute('data-reserve-owner-ok'), null)
   assert.equal(page.saved.querySelector('[data-reserve-suspended]').textContent, T.COPY.suspended)
   assert.doesNotMatch(dump(page.saved), PRIVATE)
   assert.equal(w.server.gets.length, gets, 'the view makes no lookup')
@@ -1058,12 +1070,13 @@ test('Neon 2: a stalled tab whose lease was taken over sends nothing; the takeov
   assert.equal(w.tickets.size, 1)
 })
 
-test('Neon 2: a late finish from a stalled tab does not clobber another tab\'s lease; an outcome that left stays ambiguous', async () => {
+test('Neon 2: a late finish from a stalled tab does not clobber another tab\'s lease; the holder then finishes and recovery converges', async () => {
   const w = world()
   w.user = USER_A
   const t1 = tab(w, 't1')
   const t2 = tab(w, 't2')
   let rejectPost = null
+  let releaseT2 = null
   w.server.onPost = () => new Promise((res, rej) => { rejectPost = rej })
   const first = t1.submit(REC)
   await flush()
@@ -1071,8 +1084,8 @@ test('Neon 2: a late finish from a stalled tab does not clobber another tab\'s l
   assert.equal(entryOf(w, REC.ref).postStarted, true)
 
   w.advance(T.LEASE_MS + 1) // t1's lease expires while its create is in flight
-  w.server.onGet = (url) => (url.indexOf(T.FIND_URL) === 0 ? new Promise(() => {}) : undefined) // t2 stalls in its lookup
-  t2.run(REC.ref)
+  w.server.onGet = (url) => (url.indexOf(T.FIND_URL) === 0 ? new Promise((res) => { releaseT2 = res }) : undefined)
+  const t2run = t2.run(REC.ref) // t2 takes over and stalls in its owner lookup
   await flush()
   const held = entryOf(w, REC.ref)
   assert.equal(held.lease.tab, 't2', 't2 holds the send lease after the takeover')
@@ -1081,11 +1094,19 @@ test('Neon 2: a late finish from a stalled tab does not clobber another tab\'s l
   rejectPost(timeoutErr()) // t1's late reply: the create's outcome is unknown
   const out = await first
   const after = entryOf(w, REC.ref)
-  assert.equal(after.lease.tab, 't2', 'the late finish does not take the lease away')
-  assert.deepEqual(after.lease, held.lease)
-  assert.equal(after.state, 'unknown', 'the outcome is recorded as unknown, not failed')
-  assert.equal(after.ambiguous, true)
-  assert.equal(out.state, 'unknown')
+  assert.equal(after.state, 'sending', 'a stale tab does not change the state while another tab holds the lease')
+  assert.equal(after.ambiguous, true, 'only the ambiguity mark is merged')
+  assert.deepEqual(after.lease, held.lease, 'the late finish does not take the lease away')
+  assert.equal(out.state, 'sending')
+
+  w.server.onPost = undefined // recovery converges: t2 looks up, finds no ticket and creates it once
+  releaseT2(fixture('not_found'))
+  const t2out = await t2run
+  assert.equal(t2out.state, 'sent')
+  assert.equal(entryOf(w, REC.ref).state, 'sent')
+  assert.equal(entryOf(w, REC.ref).owner, USER_A)
+  assert.equal(w.tickets.size, 1, 'one ticket')
+  assert.equal(w.server.posts.length, 2, 't1 sent one create and t2 the converging one')
 })
 
 test('Neon 2: while another tab holds a live send lease, a stale write that is not a ticket or an ambiguity mark is refused', () => {
@@ -1279,4 +1300,169 @@ test('(c) the copy action is offered for an unowned entry, and its text lists th
   assert.ok(text.indexOf('Email: guest@example.test') !== -1, 'the facts of the request')
   assert.ok(text.indexOf('\n') !== -1, 'one line per fact')
   assert.ok(text.indexOf('Late <b>flight</b> & "quiet" room') !== -1, 'the note as the guest wrote it, not escaped')
+})
+
+// ---- Round 5 (Neon): default-deny saved view, per-reference decisions, the lease merge, and the polish ------------------
+
+const REC_B = { ...REC, name: 'Guest B', email: 'guest-b@example.test', itemName: 'Ocean Villa' }
+const CONNECTED_CSS = fs.readFileSync(path.join(root, 'src/connected/assets/css/connected.css'), 'utf8')
+
+test('default-hidden: before any decision the saved view has no owner mark, and the connected stylesheet hides the details', () => {
+  const { doc } = domTest()
+  const page = savedPage(doc, REC.ref)
+  assert.equal(page.saved.getAttribute('data-reserve-owner-ok'), null, 'no decision yet')
+  for (const sel of ['.reserve-saved__summary', '.reserve-saved__ref', '[data-reserve-mailto]', '[data-reserve-copy-text]', '[data-reserve-copy-details]']) {
+    assert.ok(CONNECTED_CSS.indexOf('[data-reserve-saved]:not([data-reserve-owner-ok]) ' + sel) !== -1, 'hidden by default: ' + sel)
+  }
+  assert.match(CONNECTED_CSS, /display:\s*none\s*!important/)
+  // The public build is unchanged: its styles never mention the decision, and the connected sheet is linked only in the connected build.
+  const styles = fs.readdirSync(path.join(root, 'src/styles')).map((f) => fs.readFileSync(path.join(root, 'src/styles', f), 'utf8')).join('\n')
+  assert.doesNotMatch(styles, /owner-ok/)
+  const layout = fs.readFileSync(path.join(root, 'src/layout.mjs'), 'utf8')
+  assert.match(layout, /connected \? '<link rel="stylesheet" href="assets\/css\/connected\.css">' : ''/)
+})
+
+test('an initial load of another owner\'s reference shows no details: the decision clears them and shows the summary line', async () => {
+  const w = world()
+  w.user = USER_A
+  const t1 = tab(w, 't1')
+  w.server.onPost = () => Promise.reject(timeoutErr())
+  await t1.submit(REC)
+  w.user = USER_B
+  const { doc, D } = domTest()
+  const page = savedPage(doc, REC.ref) // reserve.js has drawn A's details for the reference in the hash
+  assert.match(page.summary.textContent, /guest@example/, 'the page as reserve.js drew it')
+  const flow = tab(w, 't2')
+  D.markSentView(flow, mailtoFor) // DOMContentLoaded
+  assert.equal(page.saved.getAttribute('data-reserve-owner-ok'), null)
+  assert.equal(page.summary.textContent, '')
+  assert.equal(page.ta.value, '')
+  assert.equal(page.mail.getAttribute('href'), null)
+  assert.equal(page.saved.querySelector('[data-reserve-suspended]').textContent, T.COPY.suspended)
+  assert.doesNotMatch(dump(page.saved), PRIVATE)
+})
+
+test('a reload of your own reference shows the status line and your details', async () => {
+  const w = world()
+  w.user = USER_A
+  const t1 = tab(w, 't1')
+  w.server.onPost = () => Promise.reject(timeoutErr())
+  await t1.submit(REC)
+  const { doc, D } = domTest()
+  const page = savedPage(doc, REC.ref)
+  D.markSentView(tab(w, 't2'), mailtoFor)
+  assert.equal(page.saved.getAttribute('data-reserve-owner-ok'), '')
+  assert.equal(page.saved.querySelector('[data-reserve-suspended]'), null)
+  assert.equal(page.saved.querySelector('[data-reserve-state]').getAttribute('data-reserve-state'), 'unknown')
+  assert.match(page.summary.textContent, /guest@example/)
+})
+
+test('a hash change from A\'s view to B\'s own view never shows A\'s mailto or copy text', async () => {
+  const w = world()
+  w.user = USER_A
+  const ta = tab(w, 't1')
+  w.server.onPost = () => Promise.reject(timeoutErr())
+  const a = await ta.submit(REC) // A's reference (unknown, owned by A)
+  w.server.onPost = undefined
+  w.user = USER_B
+  const tb = tab(w, 't3')
+  const b = await tb.submit(REC_B) // B's own reference (sent)
+  assert.equal(entryOf(w, b.ref).owner, USER_B)
+
+  w.user = USER_A
+  const { doc, D } = domTest()
+  const page = savedPage(doc, a.ref)
+  const flow = tab(w, 't4')
+  D.markSentView(flow, mailtoFor)
+  assert.match(page.mail.getAttribute('href'), new RegExp(a.ref))
+
+  // The hash changes to B's reference: reserve.js draws B's view; our listener drops the old decision first.
+  doc.body.querySelector('[data-reserve-reference]').textContent = b.ref
+  D.releaseSavedDecision()
+  assert.equal(page.saved.getAttribute('data-reserve-owner-ok'), null, 'hidden until decided')
+  w.user = USER_B
+  D.markSentView(flow, mailtoFor)
+  assert.equal(page.saved.getAttribute('data-reserve-owner-ok'), '', 'B decides for B\'s own reference')
+  assert.match(page.summary.textContent, /guest-b@example/)
+  assert.match(page.mail.getAttribute('href'), new RegExp(b.ref))
+  assert.doesNotMatch(page.mail.getAttribute('href'), new RegExp(a.ref), 'no A mailto')
+  assert.doesNotMatch(page.ta.value, /guest@example|Test Guest/, 'no A copy text')
+  assert.doesNotMatch(dump(page.saved), /guest@example|Test Guest/, 'nothing of A is in the view')
+})
+
+test('copy fallback: without a clipboard a select-able read-only box and a note appear beside the button', async () => {
+  const { doc, D } = domTest()
+  const parent = doc.createElement('p')
+  const btn = doc.createElement('button')
+  parent.appendChild(btn)
+  doc.body.appendChild(parent)
+  const outcome = await D.copyText('Booking reference: AH-7K3M9Q', btn, undefined)
+  assert.equal(outcome, 'selectable')
+  const box = parent.querySelector('textarea[data-reserve-copy-box]')
+  assert.ok(box, 'the box')
+  assert.equal(box.readOnly, true)
+  assert.equal(box.value, 'Booking reference: AH-7K3M9Q')
+  const note = parent.querySelector('[data-reserve-copy-note]')
+  assert.equal(note.textContent, 'Select the text and press Ctrl+C or Cmd+C to copy it.')
+  assert.equal(note.getAttribute('role'), 'status')
+})
+
+test('copy fallback: a refused clipboard gives the same box; an accepted one gives the copied feedback', async () => {
+  const { doc, D } = domTest()
+  const parent = doc.createElement('p')
+  const btn = doc.createElement('button')
+  parent.appendChild(btn)
+  doc.body.appendChild(parent)
+  const refused = { clipboard: { writeText: () => Promise.reject(new Error('denied')) } }
+  assert.equal(await D.copyText('x', btn, refused), 'selectable')
+  assert.ok(parent.querySelector('textarea[data-reserve-copy-box]'))
+
+  const accepted = { clipboard: { writeText: () => Promise.resolve() } }
+  const other = doc.createElement('p')
+  const btn2 = doc.createElement('button')
+  other.appendChild(btn2)
+  doc.body.appendChild(other)
+  assert.equal(await D.copyText('y', btn2, accepted), 'copied')
+  assert.equal(other.querySelector('[data-reserve-copy-note]').textContent, 'Copied to the clipboard.')
+  assert.equal(other.querySelector('textarea'), null, 'no box when the copy worked')
+})
+
+test('withdraw removes a sign-in entry that was never ambiguous', async () => {
+  const w = world()
+  const { t, ref } = await guestSaved(w, 't1')
+  assert.equal(entryOf(w, ref).ambiguous, false)
+  t.afterWithdraw(ref)
+  assert.equal(entryOf(w, ref), null, 'removed')
+})
+
+test('a user switch drops a pending confirm line', async () => {
+  const w = world()
+  w.user = USER_A
+  const t = tab(w, 't1') // signed in when the flow starts
+  w.user = null
+  const out = await t.submit(REC)
+  w.user = USER_A
+  await t.askSend(out.ref)
+  assert.ok(t.view(out.ref).actions.indexOf('confirmsend') !== -1, 'the confirm line shows')
+  w.user = USER_B
+  t.refresh()
+  w.user = USER_A
+  assert.ok(t.view(out.ref).actions.indexOf('confirmsend') === -1, 'the confirm line is gone after the switch')
+  assert.ok(t.view(out.ref).actions.indexOf('sendnow') !== -1)
+})
+
+test('while another tab holds the lease, a stale write keeps the state and merges only the ambiguity mark', () => {
+  const w = world()
+  w.user = USER_A
+  const t1 = tab(w, 't1')
+  const base = { v: 2, ref: REC.ref, fp: T.fingerprint(REC), owner: USER_A, state: 'sending', ambiguous: false,
+    postStarted: true, ticket: null, attempts: 1, lastCode: null, lease: { tab: 't2', until: w.clock.t + 15000 }, updatedAt: 1 }
+  w.kv.set(T.ENTRY_PREFIX + REC.ref, JSON.stringify(base))
+  const back = t1.update(REC.ref, (x) => ({ ...x, state: 'unknown', lastCode: 500, ambiguous: true }))
+  const e = entryOf(w, REC.ref)
+  assert.equal(e.state, 'sending', 'the state stays with the lease holder')
+  assert.equal(e.ambiguous, true, 'the ambiguity mark is merged')
+  assert.equal(e.lastCode, null, 'nothing else is merged')
+  assert.deepEqual(e.lease, base.lease)
+  assert.equal(back.state, 'sending')
 })

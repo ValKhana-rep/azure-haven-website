@@ -172,7 +172,7 @@ export function layout(page, body, data, { icons = '', css = true, publicData = 
     <link rel="icon" href="assets/img/favicon.ico" sizes="any">
     <link rel="icon" href="assets/img/favicon-32.png" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
-    ${[css ? '<link rel="stylesheet" href="assets/css/site.css">' : '', ...scripts.map((s) => `<script src="assets/js/${esc(s)}" defer></script>`)].filter(Boolean).join('\n    ')}
+    ${[css ? '<link rel="stylesheet" href="assets/css/site.css">' : '', connected ? '<link rel="stylesheet" href="assets/css/connected.css">' : '', ...scripts.map((s) => `<script src="assets/js/${esc(s)}" defer></script>`)].filter(Boolean).join('\n    ')}
   </head>
   <body class="page page--${esc(page.slug)}" data-page="${esc(page.slug)}">
     ${icons ? `<svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="display:none">${icons}</svg>` : ''}
