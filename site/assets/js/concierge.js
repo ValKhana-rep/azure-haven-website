@@ -241,6 +241,15 @@
   /** An outlet's meal. Without hours in the data it is called a menu ("All-day menu"), so it cannot be read as hours. */
   function mealLabel(o) { return o.hours ? o.meal : o.meal.replace(/^all day$/i, 'All-day') + ' menu' }
 
+  /** The meal words an outlet is found by. Each outlet names only its own meal: "dinner" must find The Cascade, not the all-day kitchen. */
+  function outletMealWords(o) {
+    var m = String(o.meal || '').toLowerCase()
+    if (m === 'evening') return 'dinner supper evening night'
+    if (m === 'lunch') return 'lunch'
+    if (/^all day$/.test(m)) return 'breakfast brunch all day'
+    return m
+  }
+
   /** "8:00 am" -> "8 am". */
   function shortTime(t) { return String(t).replace(/:00\s*/, ' ') }
   /** ["8 am", "11 am", "1 pm"] -> "8 am, 11 am or 1 pm". */
@@ -456,7 +465,7 @@
           desc: o.description,
           id: o.id, kind: 'outlet', title: o.name, question: 'Tell me about ' + o.name + '.',
           lines: [o.description, mealLabel(o) + (o.hours ? ': ' + o.hours : '') + '. ' + (o.hours ? '' : 'Ask the front desk for its hours. ') + 'Rated ' + o.rating.toFixed(1) + ' from ' + o.reviews + ' reviews. ' + String(o.priceLabel || '').trim() + ' ' + money(o.price) + unitWords(o) + '. ' + NOTE_CURRENCY],
-          keys: o.name + ' dining table book reservation dinner lunch ' + o.meal + ' food rating review',
+          keys: o.name + ' dining table book reservation ' + outletMealWords(o) + ' food rating review',
           links: [{ label: 'See the dining', href: 'dining.html' }, reserveLink(o.id, 'Request ' + o.name)], related: ['dining', 'hours']
         })
       })

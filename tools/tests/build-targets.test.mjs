@@ -15,6 +15,7 @@ import siteData from '../../content/site-data.mjs'
 import { publicFacts, wrenKnowledge, INTERNAL_KEYS, WREN_KNOWLEDGE_FILE } from '../../src/lib/wren-knowledge.mjs'
 import { dataForTarget } from '../../src/lib/demo-notice.mjs'
 import { WREN_ENDPOINT } from '../../src/layout.mjs'
+import { REDIRECTS } from '../../src/lib/redirect.mjs'
 import { connectedConcierge, EDITS, PRIVACY_NOTE } from '../../src/lib/connected-concierge.mjs'
 
 /** The HTML with each <script>…</script> element cut out (any case), for text checks on our own built pages. Not a sanitizer. */
@@ -47,7 +48,9 @@ function build(args) {
   return { status: r.status, out: r.stdout + r.stderr }
 }
 const read = (dir, file) => fs.readFileSync(path.join(dir, file), 'utf8')
-const listHtml = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.html'))
+// The redirect pages (src/lib/redirect.mjs) are not pages: no notice, no Wren script. Their own rules are in redirect.test.mjs.
+const REDIRECT_FILES = new Set(REDIRECTS.map((r) => `${r.from}.html`))
+const listHtml = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.html') && !REDIRECT_FILES.has(f))
 /** Every file under dir, relative, with / separators. */
 const listAll = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
   .filter((e) => e.isFile())

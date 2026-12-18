@@ -64,6 +64,7 @@ const siteData = {
     emailHref: "mailto:stay@azurehaven.example",
     emailNote: "(example address)", // printed after every email address: .example never receives mail
     eventsEmail: "events@azurehaven.example",
+    eventsEmailNote: "(example address)", // printed after the events address, as emailNote is after the stay address (Wren reads it)
     frontDesk: "Open 24 hours",
     formHeading: "Ask the front desk",
     // "A person replies, usually the same day" was an unsupported promise (WI-11d): removed by the owner, 2026-12-17.
@@ -580,7 +581,7 @@ const siteData = {
     checkOut: "11:00 am", // "check-out by 11:00 am" (FAQ)
     frontDesk: "Open 24 hours",
     earlyArrival:
-      "Early arrival and late departure can usually be arranged. Write to the front desk the day before you travel.",
+      "Early arrival and late departure can usually be arranged. Phone the front desk the day before you travel.",
     cancellation:
       "Free cancellation up to seven days before arrival. Inside seven days, the first night is retained.",
     // Scope unknown. The original does not say whether this applies to packages, treatments, dining or experiences.
