@@ -31,6 +31,8 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromiumLaunchOptions } from './chromium.mjs'
 import { inNextColumn, orderIssue } from './reading-order.mjs'
+import { REDIRECTS } from '../../src/lib/redirect.mjs'
+const REDIRECT_FILES = new Set(REDIRECTS.map((r) => `${r.from}.html`))
 import { parseFailOn, blockingFindings, gateConflict } from './a11y-gate.mjs'
 
 process.env.DISABLE_TELEMETRY = '1'
@@ -66,7 +68,7 @@ if (args.file) {
   pages = String(args.file).split(',').map(f => ({ name: path.basename(f, '.html'), file: path.resolve(f) }))
 } else {
   const dir = path.join(root, 'site')
-  const all = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.html')).sort() : []
+  const all = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.html') && !REDIRECT_FILES.has(f)).sort() : [] // redirect pages are not pages
   const want = args.page ? new Set(String(args.page).split(',').map(s => s.replace(/\.html$/, ''))) : null
   pages = all.filter(f => !want || want.has(f.slice(0, -5))).map(f => ({ name: f.slice(0, -5), file: path.join(dir, f) }))
   if (want) for (const w of want) if (!pages.some(p => p.name === w)) { console.error(`page not found: site/${w}.html`); process.exit(2) }

@@ -212,7 +212,7 @@ Wren searches the answers published on this site. It is not a person and not an 
 4. **Blue Mahoe House**, business, 8 guests, 180 m². A private residence with a boardroom, fibre connection and a chef on request, built for retreats and off-sites. US$1,960 / night. <!-- src: orig#rooms -->
 
 - Button on each: Request this stay
-- Times: Check-in from 3:00 pm. Check-out by 11:00 am. Early arrival and late departure can usually be arranged: write to the front desk the day before you travel. <!-- src: cat HR-06/07/08 -->
+- Times: Check-in from 3:00 pm. Check-out by 11:00 am. Early arrival and late departure can usually be arranged. Phone the front desk the day before you travel. <!-- src: cat HR-06/07/08 -->
 - Count: Thirty-one suites and villas across the Haven. This page shows four kinds. Ask the front desk what is free for your dates. <!-- src: orig#hero, cat WI-17 -->
 - Events (Blue Mahoe House): Holds twenty for a boardroom day and sixty for a reception. For the events pack, phone the front desk on +1 (876) 899-5492 and we will send it to you. events@azurehaven.example is an example address in this demo. <!-- src: cat FQ-06 -->
 - Work: Fibre Wi-Fi throughout, a quiet library, and two desks in Blue Mahoe House for guests who need to take a call. <!-- src: cat FQ-07 -->
@@ -311,7 +311,7 @@ Wren searches the answers published on this site. It is not a person and not an 
 - Search label: Search the questions. Placeholder: Type a word, such as "transfer". No results: Nothing matches "[term]". Try another word, or write to the front desk. <!-- src: ui -->
 
 ### Questions and answers
-1. **What time is check-in and check-out?** Check-in from 3:00 pm and check-out by 11:00 am. Early arrival and late departure can usually be arranged: write to the front desk the day before you travel. <!-- src: cat FQ-01 -->
+1. **What time is check-in and check-out?** Check-in from 3:00 pm and check-out by 11:00 am. Early arrival and late departure can usually be arranged. Phone the front desk the day before you travel. <!-- src: cat FQ-01 -->
 2. **Do you offer airport transfers?** Yes. We meet guests at Montego Bay (MBJ) and drive you to the Haven in about 90 minutes. Add a transfer to your reservation request, or ask the front desk. <!-- src: cat FQ-02 -->
 3. **Is the spa open to guests who are not staying?** The Bath House welcomes day guests by appointment, subject to availability. Ask for a time at least a day ahead in holiday season. <!-- src: cat FQ-03 -->
 4. **Are children welcome?** Very. The Little Turtle programme runs every morning in holiday season, and family villas sleep up to five. <!-- src: cat FQ-04 -->
@@ -441,7 +441,7 @@ There are no accounts. This page lists requests saved in this browser, via `list
 
 **Cancellation.** Free cancellation up to seven days before arrival. Inside seven days, the first night is retained. <!-- src: cat FQ-05 -->
 
-**Check-in and check-out.** Check-in from 3:00 pm and check-out by 11:00 am. Early arrival and late departure can usually be arranged: write to the front desk the day before you travel. <!-- src: cat FQ-01 -->
+**Check-in and check-out.** Check-in from 3:00 pm and check-out by 11:00 am. Early arrival and late departure can usually be arranged. Phone the front desk the day before you travel. <!-- src: cat FQ-01 -->
 
 **Reservations.** Stays, packages, treatments, tables and experiences are all requested on the reservation page. We ask for a name, an email and a phone number, and nothing more. This site has no booking system yet: a request is saved only in your browser and nothing is sent to the hotel, so follow it up by email or phone. <!-- src: orig#reservations, contract -->
 
