@@ -5,6 +5,7 @@ export default {
   title: 'My stays',
   description: 'The reservation requests saved in this browser. View, print or withdraw them.',
   scripts: ['booking-core.js', 'my-stays.js'],
+  connectedScripts: ['reserve-ticket.js'], // connected build only: the sent or not-yet-sent line per saved request (S3-9)
   body: (data, ctx = {}) => html`
 <section class="my-stays" id="my-stays" aria-labelledby="my-stays-title" data-state="loading">
   <header class="my-stays__head" data-hides-reserve-bar>

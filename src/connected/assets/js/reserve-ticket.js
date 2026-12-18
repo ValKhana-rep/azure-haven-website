@@ -5,6 +5,10 @@
    first, then a Helpdesk ticket is created through the native portal endpoint, with the booking reference in the subject.
    Idempotent: a second press while a send is in flight returns the same promise; a retry after a failed send reuses the
    saved record; before a create, the server is asked for a ticket that already carries the reference.
+   The pending reference (the saved record whose ticket is not created yet) is kept in this browser under PENDING_KEY as
+   reference -> fingerprint of the request, so a retry after a page reload reuses the same record and reference. No name,
+   email, phone or note is kept there, and no code or token.
+   My stays (connected): the page gets a "sent" or "not yet sent" line per saved request (decorateStays).
    Every URL is a same-origin path. No host, no XMLHttpRequest. The one fetch( here is the sign-in token read (see notes). */
 (function () {
   'use strict'
@@ -15,6 +19,7 @@
   var PORTAL_URL = '/help/my-tickets' // read once for the sign-in token when the page has none
   var MY_TICKETS = '/help/my-tickets'
   var SENT_KEY = 'azurehaven.sent.v1'
+  var PENDING_KEY = 'azurehaven.pending.v1'
   var TIMEOUT_MS = 10000
   var REF_RE = /^AH-[A-Z0-9]{6}$/
   var FAILED = 'We could not send your request to the Haven, so the front desk does not have it yet. It is still saved in this browser. Sign in with your Haven guest login and send it from My tickets, or phone the front desk.'
@@ -100,24 +105,75 @@
     })
   }
 
+  /** A stable text of a value: object keys sorted, so the same form values always give the same text. */
+  function stableText(v) {
+    if (Array.isArray(v)) return '[' + v.map(stableText).join(',') + ']'
+    if (v && typeof v === 'object') {
+      return '{' + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined }).map(function (k) {
+        return JSON.stringify(k) + ':' + stableText(v[k])
+      }).join(',') + '}'
+    }
+    return JSON.stringify(v === undefined ? null : v)
+  }
+  /** A 32-bit FNV-1a hash of the request. It tells a retry of the same request from an edited one; it is not a copy of
+      the request, and it cannot be read back into one. */
+  function fingerprint(record) {
+    var str = stableText(record)
+    var h = 0x811c9dc5
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) }
+    return (h >>> 0).toString(16)
+  }
+  /** The My stays state of one saved request: 'sent', 'unsent' (saved here, not yet sent) or 'none' (withdrawn). */
+  function stayState(ref, sent, withdrawn) {
+    if (withdrawn) return 'none'
+    return sent && Object.prototype.hasOwnProperty.call(sent, normRef(ref)) ? 'sent' : 'unsent'
+  }
+
   /**
-   * The submitReservation replacement. deps: save(record) -> Promise(saved record, with ref), send(saved) -> Promise(name),
-   * markSent(ref, name). Returns the function that reserve.js calls.
+   * The submitReservation replacement. deps (all but save and send optional):
+   *   save(record) -> Promise(saved record, with ref); send(saved) -> Promise(name); markSent(ref, name);
+   *   loadPending() -> { ref: fingerprint } persisted by an earlier page; storePending(map) persists it;
+   *   find(ref) -> the saved record in this browser, or null (a reload has no in-memory copy, so the store is asked).
+   * Returns the function that reserve.js calls.
    */
   function makeSubmit(deps) {
+    var loadPending = deps.loadPending || function () { return {} }
+    var storePending = deps.storePending || function () {}
+    var find = deps.find
     var inflight = null // the promise of the send in progress: a second press gets the same one
-    var pending = null // { key, saved }: a saved record whose ticket has not been created yet; a retry of the SAME request reuses it
+    var pending = {} // ref -> fingerprint: saved here, ticket not created yet; a retry of the SAME request reuses that ref
+    var loaded = loadPending()
+    Object.keys(loaded || {}).forEach(function (ref) { pending[ref] = loaded[ref] })
+    var inThisPage = {} // ref -> saved record, for a page where deps.find is not given
+
+    function persist() {
+      try { storePending(pending) } catch (e) { /* a reload then saves a second copy: rare, and the guest sees the copy in My stays */ }
+    }
+    /** The saved record a retry of this request reuses, or null when there is none (or it was withdrawn or deleted). */
+    function reusable(fp) {
+      var ref = Object.keys(pending).filter(function (r) { return pending[r] === fp })[0]
+      if (!ref) return null
+      var saved = null
+      try { saved = find ? find(ref) : inThisPage[ref] } catch (e) { saved = null }
+      return saved && saved.status !== 'withdrawn' ? saved : null
+    }
+
     return function submitReservation(record) {
       if (inflight) return inflight
       // The guest may have edited the form after a failed send: an edited request is saved and sent as it now reads.
-      var key = JSON.stringify(record)
-      inflight = Promise.resolve(pending && pending.key === key ? pending.saved : deps.save(record))
+      var fp = fingerprint(record)
+      inflight = Promise.resolve(reusable(fp) || deps.save(record))
         .then(function (saved) {
-          pending = { key: key, saved: saved }
-          return Promise.resolve(deps.send(saved)).then(
+          pending[saved.ref] = fp
+          inThisPage[saved.ref] = saved
+          persist()
+          return new Promise(function (resolve) { resolve(deps.send(saved)) }).then(
             function (name) {
-              deps.markSent(saved.ref, name)
-              pending = null
+              delete pending[saved.ref]
+              delete inThisPage[saved.ref]
+              persist()
+              // The ticket exists already: a failure to note it on this page must not turn the send into a failure.
+              try { deps.markSent(saved.ref, name) } catch (e) { /* My stays shows it as not yet sent in this browser only */ }
               return Object.assign({}, saved, { delivery: 'sent', ticket: name })
             },
             function (err) {
@@ -135,9 +191,10 @@
   }
 
   var api = {
-    TICKET_TYPE: TICKET_TYPE, NEW_URL: NEW_URL, LIST_URL: LIST_URL, FAILED: FAILED,
+    TICKET_TYPE: TICKET_TYPE, NEW_URL: NEW_URL, LIST_URL: LIST_URL, FAILED: FAILED, PENDING_KEY: PENDING_KEY,
     subjectFor: subjectFor, descriptionFor: descriptionFor, buildTicketPayload: buildTicketPayload,
     buildLookupPayload: buildLookupPayload, sendTicket: sendTicket, makeSubmit: makeSubmit, normRef: normRef,
+    fingerprint: fingerprint, stayState: stayState,
   }
 
   /* ---------------- browser wiring (not reached in Node) ---------------- */
@@ -180,6 +237,63 @@
 
   function readSent() { try { return JSON.parse(window.localStorage.getItem(SENT_KEY) || '{}') || {} } catch (e) { return {} } }
   function writeSent(map) { try { window.localStorage.setItem(SENT_KEY, JSON.stringify(map)) } catch (e) { /* the sent view is lost on this browser only */ } }
+  /** reference -> fingerprint, only references that are well formed and fingerprints that are strings. */
+  function readPending() {
+    var out = {}
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(PENDING_KEY) || '{}')
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        Object.keys(raw).forEach(function (ref) { if (REF_RE.test(ref) && typeof raw[ref] === 'string') out[ref] = raw[ref] })
+      }
+    } catch (e) { /* unreadable: nothing is pending, and a retry saves a new copy */ }
+    return out
+  }
+  function writePending(map) { window.localStorage.setItem(PENDING_KEY, JSON.stringify(map)) }
+
+  /* ---------------- My stays (connected): a sent or not-yet-sent line per saved request ---------------- */
+
+  /** Adds or replaces the state line under each saved request. Idempotent: a line that is already right is left alone,
+      so the observer that calls this does not loop. Text only (no innerHTML). */
+  function decorateStays(root, sent) {
+    var arts = root.querySelectorAll('article.stay-record[data-ref]')
+    Array.prototype.forEach.call(arts, function (art) {
+      var state = stayState(art.getAttribute('data-ref'), sent, art.getAttribute('data-state') === 'withdrawn')
+      var old = art.querySelector('[data-reserve-state]')
+      if (old && old.getAttribute('data-reserve-state') === state) return
+      if (old && old.parentNode) old.parentNode.removeChild(old)
+      var kind = art.querySelector('.stay-record__kind')
+      if (state === 'none' || !kind || !kind.parentNode) return
+      var p = document.createElement('p')
+      p.className = 'stay-record__state'
+      p.setAttribute('data-reserve-state', state)
+      if (state === 'sent') {
+        p.appendChild(document.createTextNode('Sent to the Haven. It is in '))
+        var a = document.createElement('a')
+        a.href = MY_TICKETS
+        a.textContent = 'My tickets'
+        p.appendChild(a)
+        p.appendChild(document.createTextNode(' under your Haven guest login. Nothing is confirmed until the front desk replies.'))
+      } else {
+        p.appendChild(document.createTextNode('Not yet sent to the Haven. It is saved in this browser only. Send it from '))
+        var b = document.createElement('a')
+        b.href = MY_TICKETS
+        b.textContent = 'My tickets'
+        p.appendChild(b)
+        p.appendChild(document.createTextNode(', or phone the front desk.'))
+      }
+      kind.parentNode.insertBefore(p, kind.nextSibling)
+    })
+  }
+
+  function installStays() {
+    var root = document.getElementById('my-stays')
+    if (!root || typeof MutationObserver !== 'function') return
+    var run = function () { decorateStays(root, readSent()) }
+    new MutationObserver(run).observe(root, { childList: true, subtree: true })
+    run()
+  }
+
+  /* ---------------- reserve form (connected) ---------------- */
 
   function install() {
     var AH = window.AH
@@ -199,6 +313,10 @@
         if (announce) announce.textContent = 'Sending your request to the Haven.'
         return sendTicket(saved, { post: post })
       },
+      loadPending: readPending,
+      storePending: writePending,
+      // The saved record a retry after a reload reuses (its reference is the one the lookup searches for).
+      find: function (ref) { return get.call(booking, ref) },
       markSent: function (ref, name) {
         sent[normRef(ref)] = name
         writeSent(sent)
@@ -241,7 +359,10 @@
     setTimeout(markSentView, 0)
   }
 
-  if (typeof window !== 'undefined' && typeof document !== 'undefined') install()
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    install()
+    installStays()
+  }
 
   if (typeof module === 'object' && module && module.exports) module.exports = api
 })()

@@ -210,3 +210,144 @@ test('an edited request after a failed send is saved again and sent as the edite
   assert.equal(log.saves, 2)
   assert.deepEqual(log.marks, [['AH-2B4C6D', 'HD-TKT-0004']])
 })
+
+/** What the browser keeps across a page reload: the pending map and the saved records (localStorage in the page). */
+function browserStore() {
+  const refs = ['AH-7K3M9Q', 'AH-2B4C6D', 'AH-3C5D7E']
+  const store = { records: [], pending: {} }
+  return {
+    store,
+    loadPending: () => JSON.parse(JSON.stringify(store.pending)),
+    storePending: (map) => { store.pending = JSON.parse(JSON.stringify(map)) },
+    find: (ref) => store.records.find((r) => r.ref === ref) || null,
+    save(record) {
+      const saved = { ...record, ref: refs[store.records.length], status: 'requested', delivery: 'local' }
+      store.records.push(saved)
+      return Promise.resolve(saved)
+    },
+  }
+}
+
+test('a retry after a page reload reuses the pending reference: no second saved record, and nothing personal is persisted', async () => {
+  const b = browserStore()
+  const first = T.makeSubmit({ ...b, send: () => Promise.reject(new Error('down')), markSent() {} })
+  await assert.rejects(first(REC), (e) => e.code === 'send-failed')
+  assert.equal(b.store.records.length, 1)
+  assert.deepEqual(b.store.pending, { 'AH-7K3M9Q': T.fingerprint(REC) })
+  assert.doesNotMatch(JSON.stringify(b.store.pending), /Test Guest|guest@example|555 0100|Late/)
+
+  // the reload: a new submit that knows only what the browser kept
+  const sentRefs = []
+  const marks = []
+  const second = T.makeSubmit({
+    ...b,
+    send: (saved) => { sentRefs.push(saved.ref); return Promise.resolve('HD-TKT-0005') },
+    markSent: (ref, name) => marks.push([ref, name]),
+  })
+  const out = await second(REC)
+  assert.equal(b.store.records.length, 1, 'no second copy in the browser')
+  assert.deepEqual(sentRefs, ['AH-7K3M9Q'])
+  assert.equal(out.ref, 'AH-7K3M9Q')
+  assert.equal(out.delivery, 'sent')
+  assert.deepEqual(marks, [['AH-7K3M9Q', 'HD-TKT-0005']])
+  assert.deepEqual(b.store.pending, {}, 'the pending reference is cleared once the ticket exists')
+})
+
+test('after a reload the lookup finds the ticket a lost reply left behind: one ticket in total', async () => {
+  const b = browserStore()
+  const server = { tickets: [], lookups: [], creates: 0, loseNextReply: true }
+  const io = {
+    post(path, body) {
+      if (path === T.LIST_URL) {
+        const ref = body.filters[0][3].slice(1, -1)
+        server.lookups.push(body.filters[0][3])
+        const hit = server.tickets.find((t) => t.subject.includes(ref))
+        return Promise.resolve({ message: hit ? [{ name: hit.name }] : [] })
+      }
+      server.creates++
+      const name = 'HD-TKT-' + server.creates
+      server.tickets.push({ name, subject: body.doc.subject })
+      if (server.loseNextReply) { server.loseNextReply = false; return Promise.reject(new Error('reply lost')) }
+      return Promise.resolve({ message: { name } })
+    },
+  }
+  const send = (saved) => T.sendTicket(saved, io)
+  const first = T.makeSubmit({ ...b, send, markSent() {} })
+  await assert.rejects(first(REC), (e) => e.code === 'send-failed')
+  const second = T.makeSubmit({ ...b, send, markSent() {} })
+  const out = await second(REC)
+  assert.equal(server.creates, 1, 'the server holds one ticket')
+  assert.equal(out.ticket, 'HD-TKT-1')
+  assert.deepEqual(server.lookups, ['%AH-7K3M9Q%', '%AH-7K3M9Q%'], 'both attempts search for the same reference')
+})
+
+test('a withdrawn or deleted saved record is not reused: the retry saves a new one', async () => {
+  const b = browserStore()
+  const first = T.makeSubmit({ ...b, send: () => Promise.reject(new Error('down')), markSent() {} })
+  await assert.rejects(first(REC))
+  b.store.records[0].status = 'withdrawn'
+  const sentRefs = []
+  const second = T.makeSubmit({ ...b, send: (s) => { sentRefs.push(s.ref); return Promise.resolve('HD-TKT-0007') }, markSent() {} })
+  await second(REC)
+  assert.deepEqual(sentRefs, ['AH-2B4C6D'])
+  assert.equal(b.store.records.length, 2)
+
+  const c = browserStore()
+  const third = T.makeSubmit({ ...c, send: () => Promise.reject(new Error('down')), markSent() {} })
+  await assert.rejects(third(REC))
+  c.store.records.length = 0 // deleted from this browser
+  const sent2 = []
+  const fourth = T.makeSubmit({ ...c, send: (s) => { sent2.push(s.ref); return Promise.resolve('HD-TKT-0008') }, markSent() {} })
+  await fourth(REC)
+  assert.equal(c.store.records.length, 1, 'one new record in the browser')
+  assert.deepEqual(sent2, [c.store.records[0].ref], 'the new record is the one sent')
+})
+
+test('a throw while noting the sent ticket is caught: the guest still sees the request as sent, and nothing stays pending', async () => {
+  const b = browserStore()
+  const submit = T.makeSubmit({
+    ...b,
+    send: () => Promise.resolve('HD-TKT-0006'),
+    markSent() { throw new Error('quota exceeded') },
+  })
+  const out = await submit(REC)
+  assert.equal(out.delivery, 'sent')
+  assert.equal(out.ticket, 'HD-TKT-0006')
+  assert.deepEqual(b.store.pending, {})
+})
+
+test('a throw from the send itself is the fallback message, never the raw error', async () => {
+  const submit = T.makeSubmit({
+    ...browserStore(),
+    send: () => { throw new Error('internal detail') },
+    markSent() {},
+  })
+  await assert.rejects(submit(REC), (e) => e.code === 'send-failed' && e.message === T.FAILED)
+})
+
+test('a pending map that cannot be written does not fail the send (the retry after a reload then saves a copy)', async () => {
+  const b = browserStore()
+  const submit = T.makeSubmit({
+    ...b,
+    storePending: () => { throw new Error('quota') },
+    send: () => Promise.resolve('HD-TKT-0009'),
+    markSent() {},
+  })
+  const out = await submit(REC)
+  assert.equal(out.ticket, 'HD-TKT-0009')
+})
+
+test('the fingerprint is the same for the same request in any key order, and changes with an edit', () => {
+  assert.equal(T.fingerprint({ a: 1, b: { c: 2, d: 3 } }), T.fingerprint({ b: { d: 3, c: 2 }, a: 1 }))
+  assert.equal(T.fingerprint(REC), T.fingerprint({ ...REC }))
+  assert.notEqual(T.fingerprint(REC), T.fingerprint({ ...REC, guests: 3 }))
+  assert.match(T.fingerprint(REC), /^[0-9a-f]{1,8}$/)
+})
+
+test('My stays state per saved request: sent, not yet sent, or none when withdrawn', () => {
+  const sent = { 'AH-7K3M9Q': 'HD-TKT-0003' }
+  assert.equal(T.stayState('ah-7k3m9q', sent, false), 'sent')
+  assert.equal(T.stayState('AH-2B4C6D', sent, false), 'unsent')
+  assert.equal(T.stayState('AH-2B4C6D', {}, false), 'unsent')
+  assert.equal(T.stayState('AH-7K3M9Q', sent, true), 'none')
+})
