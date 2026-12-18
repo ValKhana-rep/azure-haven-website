@@ -1,0 +1,73 @@
+{
+  "_source": "Shapes built from ACC code: ai_call_center boundary.py ai_method wrapper :1178-1182 (success envelope), _write_envelope :1339-1351 (error envelope, replaces the body), api/ticket_ref.py:46 (data = {ticket: name|null}). Frappe wraps the return value in message. Correlation ids are fake fixed hex strings. No host, no owner identity.",
+  "found": {
+    "_from": "boundary.py:1178-1182 + ticket_ref.py:46 (ticket found)",
+    "http": 200,
+    "body": {
+      "message": {
+        "status": "ok",
+        "correlation_id": "0123456789abcdef0123456789abcdef",
+        "data": { "ticket": "HD-TKT-0001" }
+      }
+    }
+  },
+  "not_found": {
+    "_from": "boundary.py:1178-1182 + ticket_ref.py:46 (no ticket for this guest)",
+    "http": 200,
+    "body": {
+      "message": {
+        "status": "ok",
+        "correlation_id": "1123456789abcdef0123456789abcdef",
+        "data": { "ticket": null }
+      }
+    }
+  },
+  "unauthenticated_401": {
+    "_from": "boundary.py:_write_envelope :1339-1351 (Unauthenticated, guest)",
+    "http": 401,
+    "body": {
+      "message": {
+        "status": "rejected",
+        "code": "unauthenticated",
+        "correlation_id": "2123456789abcdef0123456789abcdef",
+        "retryable": false
+      }
+    }
+  },
+  "forbidden_403": {
+    "_from": "boundary.py:_write_envelope :1339-1351 (role_missing: signed in without HD Customer)",
+    "http": 403,
+    "body": {
+      "message": {
+        "status": "rejected",
+        "code": "forbidden",
+        "correlation_id": "3123456789abcdef0123456789abcdef",
+        "retryable": false
+      }
+    }
+  },
+  "invalid_400": {
+    "_from": "boundary.py:_write_envelope :1339-1351 (malformed reference)",
+    "http": 400,
+    "body": {
+      "message": {
+        "status": "rejected",
+        "code": "invalid_request",
+        "correlation_id": "4123456789abcdef0123456789abcdef",
+        "retryable": false
+      }
+    }
+  },
+  "rate_limited_429": {
+    "_from": "boundary.py:_write_envelope :1339-1351 (rate limited, retryable; Retry-After header sent by ACC)",
+    "http": 429,
+    "body": {
+      "message": {
+        "status": "rejected",
+        "code": "rate_limited",
+        "correlation_id": "5123456789abcdef0123456789abcdef",
+        "retryable": true
+      }
+    }
+  }
+}

@@ -1,33 +1,61 @@
 /* Azure Haven: the reservation form sends its request to the Haven's Helpdesk as a ticket (CONNECTED BUILD only).
-   Level 2 (S3-9). Classic deferred script, IIFE, shares only window.AH. It is in src/connected/assets/js, so the public
+   S3-9, Level 2. Classic deferred script, IIFE, shares only window.AH. It is in src/connected/assets/js, so the public
    site never carries it; in the public site and without the reserve form it does nothing at all.
-   It wraps AH.booking.submitReservation (booking-core.js must load first): the request is still saved in this browser
-   first, then a Helpdesk ticket is created through the native portal endpoint, with the booking reference in the subject.
-   Idempotent: a second press while a send is in flight returns the same promise; a retry after a failed send reuses the
-   saved record; before a create, the server is asked (the owner lookup, by reference) for this guest's ticket for it. The
-   create carries the reference as acc_request_ref, and the server keeps one ticket per reference.
-   The pending reference (the saved record whose ticket is not created yet) is kept in this browser under PENDING_KEY as
-   reference -> fingerprint of the request, so a retry after a page reload reuses the same record and reference. No name,
-   email, phone or note is kept there, and no code or token.
-   My stays (connected): the page gets a "sent" or "not yet sent" line per saved request (decorateStays).
-   Every URL is a same-origin path. No host, no XMLHttpRequest. The fetch( calls here are the owner lookup, the create and
-   the sign-in token read (see notes). */
+   It wraps AH.booking.submitReservation (booking-core.js must load first). The request is still saved in this browser first
+   (booking-core), then one state machine per booking reference sends it to Helpdesk. State is kept per reference under
+   azurehaven.req.v2.<REF> and holds no name, email, phone or note. The rules are in CONTRACT.md, "Exception: connected
+   reservation request". Every URL is a same-origin path. No host, no XMLHttpRequest. The fetch( calls here are the owner
+   lookup, the identity check, the create and the sign-in token read. */
 (function () {
   'use strict'
 
   var TICKET_TYPE = 'Booking' // the Helpdesk ticket type for booking-category requests (C2)
   var NEW_URL = '/api/method/helpdesk.helpdesk.doctype.hd_ticket.api.new'
-  // The owner lookup (ACC whitelisted GET): {"ticket": name} or {"ticket": null} for the signed-in guest's own ticket only.
+  // The owner lookup (ACC whitelisted GET). Reply {message:{status:'ok', correlation_id, data:{ticket}}}, or an error
+  // {message:{status, code, correlation_id, retryable}}. The ticket scope is the Frappe session user (raised_by).
   var FIND_URL = '/api/method/ai_call_center.api.ticket_ref.find_my_ticket'
+  var USER_URL = '/api/method/frappe.auth.get_logged_user' // authoritative signed-in user; a guest gets 403 or 401
   var PORTAL_URL = '/help/my-tickets' // read once for the sign-in token when the page has none
   var MY_TICKETS = '/help/my-tickets'
-  var SENT_KEY = 'azurehaven.sent.v1'
-  var PENDING_KEY = 'azurehaven.pending.v1'
-  var UNKNOWN_KEY = 'azurehaven.unknown.v1' // references whose create got no clear reply: checked on the next visit
+  var NEW_TICKET_PATH = '/help/my-tickets/new' // the manual form: it omits acc_request_ref, so it is never offered here
+  var ENTRY_PREFIX = 'azurehaven.req.v2.'
+  var CLAIM_PREFIX = 'azurehaven.claim.v2.'
+  var RESUME_KEY = 'azurehaven.resume.v2' // sessionStorage: the sign-in intent of this tab
+  var TAB_KEY = 'azurehaven.tab.v2' // sessionStorage: this tab's id
+  var LEASE_MS = 15000
+  var RENEW_MS = 5000
+  var RESUME_MS = 30 * 60 * 1000
   var TIMEOUT_MS = 10000
   var REF_RE = /^AH-[A-Z0-9]{6}$/
-  var UNKNOWN = 'We have not had a clear reply from the Haven, so we cannot yet tell whether your request arrived. It is saved in this browser and is checked again on your next visit or when you send it again. The Haven will not get two tickets for it.'
-  var FAILED = 'We could not send your request to the Haven, so the front desk does not have it yet. It is still saved in this browser. Sign in with your Haven guest login and send it from My tickets, or phone the front desk.'
+  var LEGACY_KEYS = ['azurehaven.sent.v1', 'azurehaven.pending.v1', 'azurehaven.unknown.v1'] // never reached main: removed on load
+  // The transition table (d). sent is terminal; the update() check enforces it for every write.
+  var NEXT = {
+    draft: ['sending', 'needs_sign_in'],
+    failed: ['sending', 'needs_sign_in'],
+    sending: ['sent', 'unknown', 'failed', 'draft', 'needs_sign_in'],
+    unknown: ['sending', 'sent', 'needs_sign_in'],
+    needs_sign_in: ['sending', 'sent', 'unknown'],
+    sent: [],
+  }
+  var DEFINITIVE = [400, 404, 405, 413, 417, 429] // 403 is definitive for a signed-in user (see postOutcome)
+  var DUPLICATE_EXC = ['UniqueValidationError', 'DuplicateEntryError']
+  var AUTH_CODES = ['unauthenticated', 'session_expired']
+  var ROLE_CODES = ['forbidden', 'role_missing']
+  var COPY = {
+    draft: 'Saved in this browser. Not sent to the Haven yet.',
+    sending: 'Sending your request to the Haven.',
+    otherTab: 'Being sent from another tab.',
+    sent: 'Sent to the Haven. It is in My tickets under your Haven guest login. Nothing is confirmed until the front desk replies.',
+    withdrawnSent: 'Withdrawing here does not cancel it with the Haven.',
+    unknown: 'We have not had a clear reply from the Haven, so we cannot yet tell whether your request arrived. We check again when you next open this page while signed in. The Haven will not get two tickets for it.',
+    unknownLast: 'The last check could not finish; it will be tried again.',
+    signIn: 'Sign in with your Haven guest login to send this request. It is saved in this browser and will be sent once you are signed in.',
+    signInRole: 'You are signed in with an account that is not a Haven guest login. Sign in with your guest login to send this request.',
+    refused: 'The Haven could not accept this request, so the front desk does not have it. It is still saved in this browser.',
+    unreachable: 'We could not reach the Haven. Nothing was sent. It is still saved in this browser.',
+    suspended: 'Some requests saved on this device belong to another Haven guest login, so they are hidden here.',
+    phone: 'Phone the front desk and quote ',
+  }
 
   /* ---------------- pure helpers (also loaded in Node by the tests) ---------------- */
 
@@ -36,10 +64,9 @@
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
   }
-  /** A failure where the create may have been processed: no reply, a dropped connection, or a 5xx. */
-  function isAmbiguous(err) {
-    return !!err && (err.code === 'timeout' || err.code === 'network' || /^http-5\d\d$/.test(String(err.code)))
-  }
+  function isPlain(x) { return x !== null && typeof x === 'object' && !Array.isArray(x) }
+  function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k) }
+  function clone(x) { return JSON.parse(JSON.stringify(x)) }
   function validRef(ref) {
     if (!REF_RE.test(ref)) throw coded('bad-ref', 'The booking reference is not in the expected form.')
     return ref
@@ -81,7 +108,7 @@
   }
 
   /** The body of helpdesk.helpdesk.doctype.hd_ticket.api.new (the portal's own call). acc_request_ref is the atomic
-      idempotency key: the server holds one ticket per reference per guest, so a second create gets UniqueValidationError. */
+      idempotency key: the server holds one ticket per reference, so a second create gets UniqueValidationError. */
   function buildTicketPayload(rec) {
     return {
       doc: {
@@ -98,70 +125,57 @@
     return FIND_URL + '?ref=' + encodeURIComponent(validRef(normRef(ref)))
   }
 
-  /** The ticket name for a reference, or null when this guest has none for it yet. The reply is {message: {ticket}}, where
-      ticket is a name or null. Any other reply, and any non-200 or transport failure, is a failed lookup: it rejects with
-      code 'unknown', so nothing is created and the request stays unknown (never cleared, never marked sent). */
+  /** The signed-in user from the user_id cookie, as Helpdesk parses it (stores/auth.ts). Missing or "Guest" is null.
+      Used for synchronous gating and rendering only; the server (get_logged_user) is the authoritative check. */
+  function cookieUserOf(cookie) {
+    if (typeof cookie !== 'string' || !cookie) return null
+    var u = new URLSearchParams(cookie.split('; ').join('&')).get('user_id')
+    return !u || u === 'Guest' ? null : u
+  }
+
+  /** The sign-in link for a path (Helpdesk builds its own the same way). The redirect is a same-host path. */
+  function signInHref(path) { return '/login?redirect-to=' + encodeURIComponent(path) }
+
+  /** Reads the ACC envelope. kind 'ok' needs HTTP 200, message.status 'ok' and a plain message.data. kind 'error' needs
+      HTTP >= 400 and a string message.code. Anything else is malformed (including the old {message:{ticket}} shape). */
+  function parseAccEnvelope(http, body) {
+    var m = isPlain(body) ? body.message : undefined
+    if (http === 200 && isPlain(m) && m.status === 'ok' && isPlain(m.data)) return { kind: 'ok', data: m.data }
+    if (typeof http === 'number' && http >= 400 && isPlain(m) && typeof m.code === 'string') {
+      return { kind: 'error', code: m.code, retryable: m.retryable === true, http: http }
+    }
+    return { kind: 'malformed' }
+  }
+
+  /** The owner lookup. Never throws. Resolves to {kind:'ok', ticket: name|null} | {kind:'error', code, http, retryable}
+      | {kind:'failed', code} (malformed reply, or a transport failure). io.get resolves {status, body} for any HTTP reply. */
   function lookupTicket(ref, io) {
-    return io.get(buildLookupUrl(ref)).then(function (reply) {
-      var m = reply && reply.message
-      var shaped = !!m && typeof m === 'object' && Object.prototype.hasOwnProperty.call(m, 'ticket') &&
-        (m.ticket === null || (typeof m.ticket === 'string' && m.ticket !== ''))
-      if (!shaped) throw coded('unknown', UNKNOWN)
-      return m.ticket
-    }, function () {
-      throw coded('unknown', UNKNOWN)
+    return io.get(buildLookupUrl(ref)).then(function (r) {
+      var env = parseAccEnvelope(r && r.status, r && r.body)
+      if (env.kind === 'error') return { kind: 'error', code: env.code, http: env.http, retryable: env.retryable }
+      if (env.kind !== 'ok' || !hasOwn(env.data, 'ticket')) return { kind: 'failed', code: 'malformed' }
+      var t = env.data.ticket
+      if (t === null) return { kind: 'ok', ticket: null }
+      if (typeof t === 'string' && t !== '') return { kind: 'ok', ticket: t }
+      return { kind: 'failed', code: 'malformed' }
+    }, function (err) {
+      return { kind: 'failed', code: (err && err.code) || 'network' }
     })
   }
 
-  /**
-   * Creates the ticket, unless this guest already has one for the reference. io.get(url) and io.post(path, body) return a
-   * Promise of the JSON reply (they reject with err.code, and err.excType from the server's exc_type on an error reply).
-   * Resolves to the ticket name. A failed owner lookup (any non-200, transport failure or malformed reply) rejects with
-   * 'unknown' and no create is sent. A duplicate-reference refusal means an earlier create holds the reference (still
-   * processing, or done), so the owner lookup is asked again. A failure with no clear reply rejects with code 'unknown':
-   * the create may have happened, and so may a 200 create reply with no ticket name. A refusal (4xx, not a duplicate)
-   * rejects as itself: no ticket was made.
-   */
-  function sendTicket(rec, io) {
-    var ref = validRef(normRef(rec.ref))
-    return lookupTicket(ref, io).then(function (name) {
-      if (name) return name
-      return io.post(NEW_URL, buildTicketPayload(rec)).then(
-        function (made) {
-          var doc = made && made.message
-          if (!doc || typeof doc.name !== 'string' || !doc.name) throw coded('unknown', UNKNOWN) // may have committed
-          return doc.name
-        },
-        function (err) {
-          if (!err || err.excType !== 'UniqueValidationError') throw err
-          return lookupTicket(ref, io).then(function (again) {
-            if (again) return again
-            throw coded('unknown', UNKNOWN)
-          })
-        }
-      )
-    }).catch(function (err) {
-      if (err && err.code !== 'unknown' && isAmbiguous(err)) throw coded('unknown', UNKNOWN)
-      throw err
+  /** The signed-in user, from frappe.auth.get_logged_user. Resolves {user} (a user, or null for a guest) or {error}. */
+  function loggedUser(io) {
+    return io.get(USER_URL).then(function (r) {
+      var s = r && r.status
+      var b = r && r.body
+      if (s === 200 && isPlain(b) && typeof b.message === 'string') {
+        return b.message && b.message !== 'Guest' ? { user: b.message } : { user: null }
+      }
+      if (s === 401 || s === 403) return { user: null }
+      return { error: s ? 'http-' + s : 'malformed' }
+    }, function (err) {
+      return { error: (err && err.code) || 'network' }
     })
-  }
-
-  /**
-   * On a later visit: resolves each saved request whose delivery was unknown by sending its create again (sendTicket, the
-   * same reference, so the server's one-ticket rule decides). Resolves to { found: { ref: name }, settled: [ref] }.
-   * found: the ticket exists now. settled: the create was refused (not a duplicate), so no ticket was made; the request
-   * stays saved and pending for a retry. Anything else stays unknown. An empty lookup never clears an unknown delivery.
-   */
-  function checkUnknown(records, io) {
-    var out = { found: {}, settled: [] }
-    return Promise.all(records.map(function (rec) {
-      var ref = normRef(rec.ref)
-      return Promise.resolve().then(function () { return sendTicket(rec, io) }).then(function (name) {
-        out.found[ref] = name
-      }, function (err) {
-        if (err && err.code !== 'unknown') out.settled.push(ref)
-      })
-    })).then(function () { return out })
   }
 
   /** A stable text of a value: object keys sorted, so the same form values always give the same text. */
@@ -182,357 +196,725 @@
     for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) }
     return (h >>> 0).toString(16)
   }
-  /** The My stays state of one saved request: 'sent', 'checking' (delivery unknown), 'unsent' (saved here, not yet
-      sent) or 'none' (withdrawn). */
-  function stayState(ref, sent, withdrawn, unknown) {
-    if (withdrawn) return 'none'
-    if (sent && Object.prototype.hasOwnProperty.call(sent, normRef(ref))) return 'sent'
-    return unknown && unknown.indexOf(normRef(ref)) !== -1 ? 'checking' : 'unsent'
-  }
-  /** The one status line of a saved request on the reserve page: 'sent', 'checking', or null for none. Sent wins over
-      unknown, so the page never shows both. */
-  function savedStatus(ref, sent, unknown) {
-    var s = stayState(ref, sent, false, unknown)
-    return s === 'sent' || s === 'checking' ? s : null
-  }
 
   /**
-   * The submitReservation replacement. deps (all but save and send optional):
-   *   save(record) -> Promise(saved record, with ref); send(saved) -> Promise(name); markSent(ref, name);
-   *   loadPending() -> { ref: fingerprint } persisted by an earlier page; storePending(map) persists it;
-   *   find(ref) -> the saved record in this browser, or null (a reload has no in-memory copy, so the store is asked);
-   *   setUnknown(ref, on) keeps the delivery-unknown flag (optional).
-   * Returns the function that reserve.js calls.
+   * The flow: one state machine per booking reference. env (all but optional ones are required):
+   *   storage {getItem, setItem, removeItem, keys()} (shared by tabs); session {getItem, setItem, removeItem} (this tab);
+   *   tab (this tab's id); now() ms; sleep(ms) -> Promise; cookie() -> document.cookie text;
+   *   io {get(url) -> {status, body}, post(path, body, {owner, stillOwner()}) -> {status, body}}; (both reject with err.code
+   *   'timeout' or 'network' for no reply); booking {save(record), get(ref), withdraw(ref)}; csrf {reset()};
+   *   redraw() (optional); every(ms, fn) -> stop (optional); withLock(ref, fn) (optional); here() -> path + search.
    */
-  function makeSubmit(deps) {
-    var loadPending = deps.loadPending || function () { return {} }
-    var storePending = deps.storePending || function () {}
-    var find = deps.find
-    var inflight = null // the promise of the send in progress: a second press gets the same one
-    var pending = {} // ref -> fingerprint: saved here, ticket not created yet; a retry of the SAME request reuses that ref
-    var loaded = loadPending()
-    Object.keys(loaded || {}).forEach(function (ref) { pending[ref] = loaded[ref] })
-    var inThisPage = {} // ref -> saved record, for a page where deps.find is not given
+  function createFlow(env) {
+    var me = env.tab
+    var store = env.storage
+    var io = env.io
+    var inflightRun = {}
+    var autoTried = {} // ref -> true: the one automatic attempt per reference per page load (I6)
+    var submitting = null
+    var waiting = [] // resolvers of waitChange(), woken by notify()
+    var lastUser = null
 
-    function persist() {
-      try { storePending(pending) } catch (e) { /* a reload then saves a second copy: rare, and the guest sees the copy in My stays */ }
+    function now() { return env.now() }
+    function readJson(key) {
+      try { var raw = store.getItem(key); return raw ? JSON.parse(raw) : null } catch (e) { return null }
     }
-    /** The saved record a retry of this request reuses, or null when there is none (or it was withdrawn or deleted). */
-    function reusable(fp) {
-      var out = null
-      var pruned = false
-      Object.keys(pending).forEach(function (ref) {
-        if (out || pending[ref] !== fp) return
-        var saved
-        try { saved = find ? find(ref) : inThisPage[ref] } catch (e) { return } // unreadable now: the entry stays pending
-        if (saved && saved.status !== 'withdrawn') { out = saved; return }
-        // withdrawn or deleted: nothing to retry, and it must not hide a live entry for the same request
-        delete pending[ref]
-        delete inThisPage[ref]
-        pruned = true
+    function writeJson(key, v) { store.setItem(key, JSON.stringify(v)) }
+    function entryKey(ref) { return ENTRY_PREFIX + ref }
+    function claimKey(fp) { return CLAIM_PREFIX + fp }
+    function currentUser() { return cookieUserOf(env.cookie()) }
+    function liveLeaseOther(e) { return !!e.lease && e.lease.tab !== me && e.lease.until > now() }
+    function isSuspended(e, cur) { return e.owner !== null && e.owner !== cur }
+    function bookingRecord(ref) { try { return env.booking.get(ref) || null } catch (err) { return null } }
+    function isWithdrawn(rec) { return !!rec && (rec.status === 'withdrawn' || rec.status === 'cancelled') }
+    function redraw() { if (env.redraw) env.redraw() }
+
+    /** An entry as stored, or null. Only the fields of (c) are accepted; anything else is treated as absent. */
+    function readEntry(ref) {
+      var r = normRef(ref)
+      var raw = readJson(entryKey(r))
+      if (!isPlain(raw) || raw.v !== 2 || raw.ref !== r || !hasOwn(NEXT, raw.state)) return null
+      if (typeof raw.fp !== 'string' || !(raw.owner === null || typeof raw.owner === 'string')) return null
+      if (typeof raw.ambiguous !== 'boolean' || typeof raw.postStarted !== 'boolean') return null
+      return raw
+    }
+    function listEntries() {
+      var keys
+      try { keys = store.keys() } catch (e) { keys = [] }
+      var out = []
+      keys.forEach(function (k) {
+        if (k.indexOf(ENTRY_PREFIX) === 0) { var e = readEntry(k.slice(ENTRY_PREFIX.length)); if (e) out.push(e) }
       })
-      if (pruned) persist()
       return out
     }
 
-    return function submitReservation(record) {
-      if (inflight) return inflight
-      // The guest may have edited the form after a failed send: an edited request is saved and sent as it now reads.
-      var fp = fingerprint(record)
-      inflight = Promise.resolve(reusable(fp) || deps.save(record))
-        .then(function (saved) {
-          pending[saved.ref] = fp
-          inThisPage[saved.ref] = saved
-          persist()
-          return new Promise(function (resolve) { resolve(deps.send(saved)) }).then(
-            function (name) {
-              delete pending[saved.ref]
-              delete inThisPage[saved.ref]
-              persist()
-              try { if (deps.setUnknown) deps.setUnknown(saved.ref, false) } catch (e) { /* the flag is cleared on the next visit */ }
-              // The ticket exists already: a failure to note it on this page must not turn the send into a failure.
-              try { deps.markSent(saved.ref, name) } catch (e) { /* My stays shows it as not yet sent in this browser only */ }
-              return Object.assign({}, saved, { delivery: 'sent', ticket: name })
-            },
-            function (err) {
-              // a send failure keeps the saved record for the retry; the guest sees the fallback, not a storage error
-              if (err && err.code === 'storage-unavailable') throw err
-              if (err && err.code === 'unknown') {
-                // no clear reply: the ticket may exist. Shown as checking, not as not sent; the retry or a later visit resolves it.
-                try { if (deps.setUnknown) deps.setUnknown(saved.ref, true) } catch (e) { /* shown as not yet sent on this page only */ }
-                throw err
-              }
-              throw coded('send-failed', FAILED)
-            }
-          )
+    /** The transition check of (d) and the invariants I1-I3. A write that breaks one is refused by update(). */
+    function legal(p, n) {
+      if (p.state === 'sent') return n.state === 'sent' && n.ticket === p.ticket
+      if (p.owner !== null && n.owner !== p.owner) return false // the owner is set at most once
+      if (p.postStarted && !n.postStarted) return false
+      if (p.ambiguous && !n.ambiguous && n.state !== 'sent') return false // I1: sticky, leaves only as sent
+      if (p.ambiguous && (n.state === 'failed' || n.state === 'draft')) return false
+      if (n.state !== p.state && NEXT[p.state].indexOf(n.state) === -1) return false
+      if (n.postStarted && n.owner === null) return false // I2
+      if (n.state === 'sent' && !(typeof n.ticket === 'string' && n.ticket !== '')) return false // I3
+      if (n.ambiguous && !n.postStarted) return false // an ambiguous delivery always had a POST
+      if (n.ambiguous && (n.state === 'draft' || n.state === 'failed')) return false // ambiguity lives only in unknown-type states
+      return true
+    }
+    /** The one update path: reads the latest entry, applies fn, writes only when the transition is allowed. */
+    function update(ref, fn) {
+      var cur = readEntry(ref)
+      if (!cur) return null
+      var next = fn(clone(cur))
+      if (!next) return cur
+      next.v = 2
+      next.ref = cur.ref
+      next.updatedAt = now()
+      if (!legal(cur, next)) return cur
+      try { writeJson(entryKey(cur.ref), next) } catch (err) { return cur }
+      redraw()
+      return next
+    }
+    function finish(ref, patch) {
+      return update(ref, function (x) {
+        Object.keys(patch).forEach(function (k) { x[k] = patch[k] })
+        x.lease = null
+        return x
+      })
+    }
+    /** A failed attempt: unknown when a POST may have left (ambiguous), otherwise failed as unreachable. */
+    function failedPatch(e, code) {
+      return e.ambiguous ? { state: 'unknown', lastCode: code } : { state: 'failed', lastCode: 'unreachable' }
+    }
+    function abandonPatch(e) { return { state: e && e.ambiguous ? 'unknown' : 'draft' } }
+    function orphanFix(x) {
+      x.state = x.postStarted ? 'unknown' : 'draft'
+      x.ambiguous = x.ambiguous || x.postStarted
+      x.lease = null
+      return x
+    }
+
+    /** The fingerprint lease (1 per request shape): claim, one macrotask, read back. Waits on a live claim by another tab. */
+    function acquireFp(fp) {
+      var key = claimKey(fp)
+      function attempt() {
+        var c = readJson(key)
+        if (c && c.tab !== me && c.until > now()) return waitChange(c.until).then(attempt)
+        writeJson(key, { tab: me, until: now() + LEASE_MS })
+        return env.sleep(0).then(function () {
+          var back = readJson(key)
+          if (back && back.tab === me) return null
+          return attempt()
         })
-        .then(
-          function (out) { inflight = null; return out },
-          function (err) { inflight = null; throw err }
-        )
-      return inflight
+      }
+      return attempt()
+    }
+    function releaseFp(fp) {
+      var c = readJson(claimKey(fp))
+      if (c && c.tab === me) { try { store.removeItem(claimKey(fp)) } catch (e) { /* the claim expires on its own */ } }
+    }
+    /** Resolves on the next storage change (notify) or after ms, whichever comes first. */
+    function waitChange(until) {
+      return Promise.race([
+        new Promise(function (res) { waiting.push(res) }),
+        env.sleep(Math.max(1, until - now())),
+      ])
+    }
+
+    /** A saved, not withdrawn record that this guest (or a guest-less page) may reuse for this fingerprint. Sent is excluded. */
+    function findReusable(fp) {
+      var cur = currentUser()
+      var hits = listEntries().filter(function (e) {
+        if (e.fp !== fp || e.state === 'sent') return false
+        if (!(e.owner === null || e.owner === cur)) return false
+        var rec = bookingRecord(e.ref)
+        return !!rec && !isWithdrawn(rec)
+      })
+      return hits.length ? hits[0].ref : null
+    }
+    /** Find-or-create under the fingerprint lease. The draft entry is persisted before the lease is released. */
+    function claimRef(record, fp) {
+      return acquireFp(fp).then(function () {
+        var reuse = findReusable(fp)
+        if (reuse) return reuse
+        return Promise.resolve(env.booking.save(record)).then(function (saved) {
+          var ref = normRef(saved && saved.ref)
+          validRef(ref)
+          writeJson(entryKey(ref), {
+            v: 2, ref: ref, fp: fp, owner: null, state: 'draft', ambiguous: false, postStarted: false, ticket: null,
+            attempts: 0, lastCode: null, lease: null, updatedAt: now(),
+          })
+          redraw()
+          return ref
+        })
+      }).then(function (ref) { releaseFp(fp); return ref }, function (err) { releaseFp(fp); throw err })
+    }
+
+    /** Takes the send lease for a reference. Another tab's live lease, or a sent entry, gives the entry back unchanged. */
+    function acquireSend(ref) {
+      var e = readEntry(ref)
+      if (!e || e.state === 'sent') return Promise.resolve(e)
+      if (e.state === 'sending') {
+        if (e.lease && e.lease.until > now()) return Promise.resolve(e)
+        e = update(ref, orphanFix) // an expired lease: unknown when a POST may have left, otherwise draft
+        if (!e || e.state === 'sending') return Promise.resolve(e)
+      }
+      update(ref, function (x) { x.state = 'sending'; x.lease = { tab: me, until: now() + LEASE_MS }; return x })
+      return env.sleep(0).then(function () { return readEntry(ref) })
+    }
+
+    /** The identity check and the owner lookup of one attempt; then the create when the lookup finds no ticket. */
+    function attempt(ref, lookupOnly) {
+      return loggedUser(io).then(function (who) {
+        var e = readEntry(ref)
+        if (!e) return null
+        if (who.error) return finish(ref, failedPatch(e, who.error))
+        if (who.user === null) return finish(ref, { state: 'needs_sign_in', lastCode: null })
+        if (who.user !== currentUser() || (e.owner !== null && e.owner !== who.user)) return finish(ref, abandonPatch(e))
+        return lookupStep(ref, who.user, lookupOnly)
+      })
+    }
+    function lookupStep(ref, user, lookupOnly) {
+      return lookupTicket(ref, io).then(function (lk) {
+        var e = readEntry(ref)
+        if (!e) return null
+        if (lk.kind === 'ok' && lk.ticket) return finish(ref, { state: 'sent', ticket: lk.ticket, owner: e.owner === null ? user : e.owner })
+        if (lk.kind === 'ok') {
+          // No ticket yet. A withdrawn request is never created: lookup-only recovery stays unknown.
+          if (lookupOnly) return finish(ref, { state: 'unknown', ambiguous: true, lastCode: 'no-ticket' })
+          return postStep(ref, user)
+        }
+        if (lk.kind === 'error' && AUTH_CODES.indexOf(lk.code) !== -1) return finish(ref, { state: 'needs_sign_in', lastCode: null })
+        if (lk.kind === 'error' && ROLE_CODES.indexOf(lk.code) !== -1) return finish(ref, { state: 'needs_sign_in', lastCode: 'role' })
+        if (lk.kind === 'error' && lk.http === 400) return finish(ref, e.ambiguous ? { state: 'unknown', lastCode: 400 } : { state: 'failed', lastCode: 400 })
+        return finish(ref, failedPatch(e, lk.code || 'malformed'))
+      })
+    }
+
+    /** The create. From the owner check to the fetch there is no await: the cookie is compared, postStarted is written, and
+        the POST is sent, all in one task. */
+    function postStep(ref, user) {
+      var e = readEntry(ref)
+      var rec = bookingRecord(ref)
+      if (!e || !rec) return finish(ref, e ? abandonPatch(e) : {})
+      if (currentUser() !== user) return finish(ref, abandonPatch(e)) // the session changed: no POST has left
+      var payload
+      try { payload = buildTicketPayload(rec) } catch (err) { return finish(ref, { state: 'failed', lastCode: 'unreachable' }) }
+      var bound = update(ref, function (x) {
+        x.owner = x.owner === null ? user : x.owner
+        x.postStarted = true
+        x.attempts = (x.attempts || 0) + 1
+        return x
+      })
+      if (!bound || !bound.postStarted || bound.owner !== user) return finish(ref, abandonPatch(e))
+      var p
+      try {
+        p = Promise.resolve(io.post(NEW_URL, payload, { owner: user, stillOwner: function () { return currentUser() === user } }))
+      } catch (err) { p = Promise.reject(err) }
+      return p.then(function (r) { return postOutcome(ref, user, r) }, function (err) {
+        return postOutcome(ref, user, { error: err || {} })
+      })
+    }
+    function duplicate(ref) {
+      return lookupTicket(ref, io).then(function (lk) {
+        if (lk.kind === 'ok' && lk.ticket) return finish(ref, { state: 'sent', ticket: lk.ticket })
+        return finish(ref, { state: 'unknown', ambiguous: true, lastCode: lk.kind === 'ok' ? 'no-ticket' : lk.code || 'malformed' })
+      })
+    }
+    /** Classifies the create reply (or the failure to get one) into the table of (d). */
+    function postOutcome(ref, user, r) {
+      var e = readEntry(ref)
+      if (!e) return null
+      function ambiguous(code) { return finish(ref, { state: 'unknown', ambiguous: true, lastCode: code }) }
+      function definitive(code) {
+        return finish(ref, e.ambiguous ? { state: 'unknown', lastCode: code } : { state: 'failed', lastCode: code })
+      }
+      if (r && r.error) {
+        var c = r.error.code
+        if (c === 'identity') return finish(ref, abandonPatch(e)) // refused before the fetch: no POST left
+        if (c === 'no-session') return definitive('no-session') // the sign-in token could not be read: no POST left
+        return ambiguous(c || 'network') // no reply: the create may have committed
+      }
+      var status = r.status
+      var body = r.body
+      if (status === 200) {
+        var m = isPlain(body) ? body.message : null
+        if (isPlain(m) && typeof m.name === 'string' && m.name !== '') return finish(ref, { state: 'sent', ticket: m.name })
+        return ambiguous('no-name') // 200 without a ticket name, or an unreadable body: the create may have committed
+      }
+      if (status === 409 || (isPlain(body) && DUPLICATE_EXC.indexOf(body.exc_type) !== -1)) return duplicate(ref)
+      if (status === 401 || status === 403) {
+        return loggedUser(io).then(function (who) {
+          if (who.error) return ambiguous(status)
+          if (who.user === null) return finish(ref, { state: 'needs_sign_in', lastCode: null })
+          return status === 403 ? definitive(status) : ambiguous(status)
+        })
+      }
+      if (DEFINITIVE.indexOf(status) !== -1) return definitive(status)
+      return ambiguous(status)
+    }
+
+    /** Starts one attempt for a reference (send, recovery or sign-in resume). The browser's lock (if any) and the send
+        lease keep two tabs from sending the same reference. */
+    function doRun(ref, o) {
+      var e0 = readEntry(ref)
+      if (!e0 || e0.state === 'sent') return Promise.resolve(e0)
+      var cur = currentUser()
+      if (isSuspended(e0, cur)) return Promise.resolve(e0) // I5: nothing is sent for another owner
+      if (o.auto) {
+        if (autoTried[ref]) return Promise.resolve(e0) // I6
+        autoTried[ref] = true
+      }
+      if (e0.state === 'sending' && e0.lease && e0.lease.until > now()) return Promise.resolve(e0)
+      if (cur === null) return Promise.resolve(finish(ref, { state: 'needs_sign_in', lastCode: null }))
+      var rec = bookingRecord(ref)
+      var withdrawn = isWithdrawn(rec)
+      if (!rec || (withdrawn && !e0.ambiguous)) {
+        if (e0.ambiguous) return Promise.resolve(e0)
+        try { store.removeItem(entryKey(ref)) } catch (err) { /* left in place: it is never sent */ }
+        redraw()
+        return Promise.resolve(null)
+      }
+      var go = function () {
+        return acquireSend(ref).then(function (e) {
+          if (!e || e.state !== 'sending' || !e.lease || e.lease.tab !== me) return e
+          var stop = startRenewal(ref)
+          return attempt(ref, withdrawn).then(function (out) { stop(); return out }, function (err) { stop(); throw err })
+        })
+      }
+      if (!env.withLock) return go()
+      return env.withLock(ref, go).then(function (out) { return out === null ? readEntry(ref) : out })
+    }
+    function startRenewal(ref) {
+      if (!env.every) return function () {}
+      return env.every(RENEW_MS, function () {
+        update(ref, function (x) {
+          if (x.state === 'sending' && x.lease && x.lease.tab === me) x.lease = { tab: me, until: now() + LEASE_MS }
+          return x
+        })
+      }) || function () {}
+    }
+    function run(ref, o) {
+      var r = normRef(ref)
+      if (inflightRun[r]) return inflightRun[r]
+      var p = doRun(r, o || {}).then(function (e) { delete inflightRun[r]; return e }, function (err) {
+        delete inflightRun[r]
+        throw err
+      })
+      inflightRun[r] = p
+      return p
+    }
+
+    /** Result of submitReservation: sent, or saved here with the state shown on the page (no reject for a state). */
+    function resultFor(e) {
+      if (!e) throw coded('not-saved', 'The request was not kept. Nothing was sent.')
+      if (e.state === 'sent') return { ref: e.ref, delivery: 'sent', ticket: e.ticket, state: 'sent' }
+      return { ref: e.ref, delivery: 'local', state: e.state, lastCode: e.lastCode }
+    }
+    /** The reserve form's submit. A second press while one is in progress gets the same promise. */
+    function submit(record) {
+      if (submitting) return submitting
+      var fp = fingerprint(record)
+      submitting = claimRef(record, fp)
+        .then(function (ref) { return run(ref, { auto: false }) })
+        .then(function (e) { submitting = null; return resultFor(e) }, function (err) { submitting = null; throw err })
+      return submitting
+    }
+
+    /** The sign-in intent (e): written when the sign-in link is pressed, read once on the next page load. */
+    function beginSignIn(ref) {
+      try { env.session.setItem(RESUME_KEY, JSON.stringify({ ref: normRef(ref), at: now() })) } catch (e) { /* no resume: the guest sends it after signing in */ }
+      return signInHref(env.here())
+    }
+    function readIntent() {
+      try {
+        var v = JSON.parse(env.session.getItem(RESUME_KEY) || 'null')
+        if (isPlain(v) && typeof v.ref === 'string' && typeof v.at === 'number' && now() - v.at < RESUME_MS) return v
+      } catch (e) { /* unreadable: no intent */ }
+      return null
+    }
+
+    /** A page load: a sent-or-not check per visit (no timers). Unknown deliveries are checked when this guest is signed in.
+        A needs_sign_in entry resumes only with a fresh intent for it (owner null or the current user), or when it is
+        ambiguous and the current user owns it. Each reference gets at most one automatic attempt per page load. */
+    function visit() {
+      listEntries().forEach(function (e) {
+        if (e.state === 'sending' && !(e.lease && e.lease.until > now())) update(e.ref, orphanFix)
+      })
+      var cur = currentUser()
+      var intent = readIntent()
+      try { env.session.removeItem(RESUME_KEY) } catch (e) { /* the intent expires in 30 minutes */ }
+      var jobs = []
+      function go(ref) { jobs.push(run(ref, { auto: true }).catch(function () { /* the entry keeps its state */ })) }
+      listEntries().forEach(function (e) {
+        if (isSuspended(e, cur) || cur === null) return
+        if (e.state === 'unknown') go(e.ref)
+        else if (e.state === 'needs_sign_in') {
+          var resume = intent && intent.ref === e.ref && (e.owner === null || e.owner === cur)
+          if (resume || (e.ambiguous && e.owner === cur)) go(e.ref)
+        }
+      })
+      return Promise.all(jobs)
+    }
+
+    /** Withdraw from My stays: a draft or failed entry is removed. Others stay; a withdrawn reference never gets a new create. */
+    function afterWithdraw(ref) {
+      var e = readEntry(ref)
+      if (!e) return
+      if (e.state === 'draft' || e.state === 'failed') {
+        try { store.removeItem(entryKey(e.ref)) } catch (err) { /* left in place: doRun removes it */ }
+        redraw()
+      }
+    }
+
+    /** The one status view of a saved request (the same for the reserve page and My stays). */
+    function viewOf(e) {
+      if (!e) return null
+      var cur = currentUser()
+      if (isSuspended(e, cur)) return { kind: 'suspended', ref: e.ref, text: COPY.suspended, actions: [] }
+      var rec = bookingRecord(e.ref)
+      var out = { kind: e.state, ref: e.ref, text: '', extra: '', actions: [], user: cur }
+      if (e.state === 'draft') { out.text = COPY.draft; out.actions = ['send'] }
+      else if (e.state === 'sending') { out.text = e.lease && e.lease.tab !== me ? COPY.otherTab : COPY.sending }
+      else if (e.state === 'sent') {
+        out.text = COPY.sent
+        out.actions = ['mytickets']
+        if (isWithdrawn(rec)) out.extra = COPY.withdrawnSent
+      } else if (e.state === 'unknown') {
+        out.text = COPY.unknown
+        if (e.lastCode !== null && e.lastCode !== undefined) out.extra = COPY.unknownLast
+        out.actions = ['check', 'phone']
+      } else if (e.state === 'needs_sign_in') {
+        out.text = e.lastCode === 'role' ? COPY.signInRole : COPY.signIn
+        out.actions = ['signin']
+        if (cur !== null) out.actions.push('sendnow')
+      } else if (e.state === 'failed') {
+        out.text = e.lastCode === 'unreachable' ? COPY.unreachable : COPY.refused
+        out.actions = e.lastCode === 'unreachable' ? ['retry'] : ['retry', 'phone']
+      }
+      if (out.actions.indexOf('phone') !== -1) out.phone = COPY.phone + e.ref + '.'
+      return out
+    }
+
+    /** Re-reads the cookie. A changed user resets the CSRF cache (a token from one session fails on another), then redraws. */
+    function refresh() {
+      var cur = currentUser()
+      if (cur !== lastUser) {
+        lastUser = cur
+        if (env.csrf) env.csrf.reset()
+      }
+      redraw()
+    }
+    /** A storage change in another tab: wakes a waiting fingerprint claim and redraws. */
+    function notify() {
+      var w = waiting
+      waiting = []
+      w.forEach(function (res) { res() })
+      redraw()
+    }
+
+    lastUser = currentUser()
+    return {
+      submit: submit,
+      run: function (ref) { return run(ref, { auto: false }) },
+      visit: visit,
+      here: function () { return env.here() },
+      afterWithdraw: afterWithdraw,
+      beginSignIn: beginSignIn,
+      view: function (ref) { return viewOf(readEntry(ref)) },
+      viewOf: viewOf,
+      entry: readEntry,
+      entries: listEntries,
+      update: update,
+      refresh: refresh,
+      notify: notify,
+      currentUser: currentUser,
     }
   }
 
   var api = {
-    TICKET_TYPE: TICKET_TYPE, NEW_URL: NEW_URL, FIND_URL: FIND_URL, FAILED: FAILED, PENDING_KEY: PENDING_KEY,
+    TICKET_TYPE: TICKET_TYPE, NEW_URL: NEW_URL, FIND_URL: FIND_URL, USER_URL: USER_URL, ENTRY_PREFIX: ENTRY_PREFIX,
+    CLAIM_PREFIX: CLAIM_PREFIX, RESUME_KEY: RESUME_KEY, LEGACY_KEYS: LEGACY_KEYS, COPY: COPY, MY_TICKETS: MY_TICKETS,
+    NEW_TICKET_PATH: NEW_TICKET_PATH, LEASE_MS: LEASE_MS, RESUME_MS: RESUME_MS,
     subjectFor: subjectFor, descriptionFor: descriptionFor, buildTicketPayload: buildTicketPayload,
-    buildLookupUrl: buildLookupUrl, sendTicket: sendTicket, checkUnknown: checkUnknown, makeSubmit: makeSubmit,
-    normRef: normRef, fingerprint: fingerprint, stayState: stayState, savedStatus: savedStatus,
-    isAmbiguous: isAmbiguous, UNKNOWN: UNKNOWN,
+    buildLookupUrl: buildLookupUrl, lookupTicket: lookupTicket, loggedUser: loggedUser,
+    parseAccEnvelope: parseAccEnvelope, cookieUserOf: cookieUserOf, signInHref: signInHref,
+    normRef: normRef, fingerprint: fingerprint, createFlow: createFlow,
   }
 
   /* ---------------- browser wiring (not reached in Node) ---------------- */
 
-  var tokenPromise = null
-  /** The Frappe sign-in token. The Helpdesk pages carry it as window.csrf_token; without one on this page it is read
-      once from the portal page of the same origin. Unverified on the Hub: see the commit message. */
-  function token() {
-    if (window.csrf_token) return Promise.resolve(window.csrf_token)
-    if (!tokenPromise) {
-      tokenPromise = fetch(PORTAL_URL, { credentials: 'same-origin', headers: { Accept: 'text/html' }, cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.text() : '' })
-        .then(function (html) {
-          var m = /csrf_token["']?\s*[:=]\s*["']([A-Za-z0-9_\-]{8,})["']/.exec(html || '')
-          if (!m) throw coded('no-session', FAILED)
-          return m[1]
-        })
-        .catch(function () { tokenPromise = null; throw coded('no-session', FAILED) })
+  /** The Frappe sign-in token for the create: window.csrf_token, else read once from the portal page. The cache is keyed by
+      the owner and reset when the owner changes. */
+  function makeCsrf() {
+    var user = null
+    var token = null
+    var pending = null
+    return {
+      reset: function () { user = null; token = null; pending = null },
+      forUser: function (owner) {
+        if (owner !== user) { user = owner; token = null; pending = null }
+        if (window.csrf_token) return Promise.resolve(window.csrf_token)
+        if (token) return Promise.resolve(token)
+        if (!pending) {
+          pending = fetch(PORTAL_URL, { credentials: 'same-origin', headers: { Accept: 'text/html' }, cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.text() : '' })
+            .then(function (html) {
+              var m = /csrf_token["']?\s*[:=]\s*["']([A-Za-z0-9_\-]{8,})["']/.exec(html || '')
+              if (!m) throw coded('no-session', '')
+              token = m[1]
+              return token
+            })
+            .catch(function () { pending = null; throw coded('no-session', '') })
+        }
+        return pending
+      },
     }
-    return tokenPromise
   }
 
-  /** One same-origin request with a timeout. An error reply keeps the server's exception class (exc_type, e.g.
-      UniqueValidationError), never its text. */
-  function call(url, init) {
+  /** One same-origin request with a timeout. Resolves {status, body}; body is null when the reply is not JSON. */
+  function request(url, init) {
     var ctrl = typeof AbortController === 'function' ? new AbortController() : null
     var timer = ctrl ? setTimeout(function () { ctrl.abort() }, TIMEOUT_MS) : null
     init.credentials = 'same-origin'
     init.cache = 'no-store'
     if (ctrl) init.signal = ctrl.signal
     return fetch(url, init).then(function (r) {
-      if (r.ok) return r.json()
-      return r.json().catch(function () { return {} }).then(function (body) {
-        var e = coded('http-' + r.status, FAILED)
-        e.excType = body && typeof body.exc_type === 'string' ? body.exc_type : ''
-        throw e
+      return r.text().then(function (t) {
+        var body = null
+        try { body = t ? JSON.parse(t) : null } catch (e) { body = null }
+        return { status: r.status, body: body }
       })
-    }).finally(function () { if (timer) clearTimeout(timer) })
-  }
-  /** Maps a transport failure to a code: an aborted request got no reply, so the server may still have processed it. */
-  function transport(p) {
-    return p.catch(function (err) {
+    }).catch(function (err) {
       if (err && err.code) throw err
-      throw err && err.name === 'AbortError' ? coded('timeout', FAILED) : coded('network', FAILED)
+      throw coded(err && err.name === 'AbortError' ? 'timeout' : 'network', '')
+    }).then(function (out) { if (timer) clearTimeout(timer); return out }, function (err) {
+      if (timer) clearTimeout(timer)
+      throw err
     })
   }
-  /** The owner lookup: GET, no token needed (the session cookie identifies the guest). */
-  function getJson(url) {
-    return transport(call(url, { method: 'GET', headers: { Accept: 'application/json' } }))
-  }
-  /** The create: POST with the sign-in token. */
-  function postJson(path, body) {
-    return transport(token().then(function (csrf) {
-      return call(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Frappe-CSRF-Token': csrf },
-        body: JSON.stringify(body),
-      })
-    }))
+
+  function browserEnv(booking, csrf) {
+    var ls = window.localStorage
+    var ss = window.sessionStorage
+    var storage = {
+      getItem: function (k) { return ls.getItem(k) },
+      setItem: function (k, v) { ls.setItem(k, v) },
+      removeItem: function (k) { ls.removeItem(k) },
+      keys: function () {
+        var out = []
+        for (var i = 0; i < ls.length; i++) out.push(ls.key(i))
+        return out
+      },
+    }
+    var session = {
+      getItem: function (k) { return ss.getItem(k) },
+      setItem: function (k, v) { ss.setItem(k, v) },
+      removeItem: function (k) { ss.removeItem(k) },
+    }
+    var tab = ss.getItem(TAB_KEY)
+    if (!tab) { tab = Math.random().toString(36).slice(2) + Date.now().toString(36); ss.setItem(TAB_KEY, tab) }
+    var liveLock = typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function'
+    return {
+      storage: storage,
+      session: session,
+      tab: tab,
+      now: function () { return Date.now() },
+      sleep: function (ms) { return new Promise(function (r) { setTimeout(r, ms) }) },
+      cookie: function () { return document.cookie },
+      here: function () { return location.pathname + location.search },
+      io: {
+        get: function (url) {
+          return request(url, { method: 'GET', headers: { Accept: 'application/json' } })
+        },
+        post: function (path, body, meta) {
+          return csrf.forUser(meta.owner).then(function (token) {
+            if (!meta.stillOwner()) throw coded('identity', '') // the session changed after the token: no POST leaves
+            return request(path, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Frappe-CSRF-Token': token },
+              body: JSON.stringify(body),
+            })
+          })
+        },
+      },
+      csrf: csrf,
+      booking: {
+        save: function (record) { return booking.origSave.call(booking.obj, record) },
+        get: function (ref) { return booking.origGet.call(booking.obj, ref) },
+        withdraw: function (ref) { return booking.origWithdraw.call(booking.obj, ref) },
+      },
+      every: function (ms, fn) { var id = setInterval(fn, ms); return function () { clearInterval(id) } },
+      // The lock is per reference and only where the API exists (secure contexts). The send lease is the primary guard.
+      withLock: liveLock ? function (ref, fn) {
+        return navigator.locks.request('azurehaven.send.v2.' + ref, { ifAvailable: true }, function (lock) {
+          return lock ? fn() : null
+        })
+      } : null,
+    }
   }
 
-  function readSent() { try { return JSON.parse(window.localStorage.getItem(SENT_KEY) || '{}') || {} } catch (e) { return {} } }
-  function writeSent(map) { try { window.localStorage.setItem(SENT_KEY, JSON.stringify(map)) } catch (e) { /* the sent view is lost on this browser only */ } }
-  /** reference -> fingerprint, only references that are well formed and fingerprints that are strings. */
-  function readPending() {
-    var out = {}
-    try {
-      var raw = JSON.parse(window.localStorage.getItem(PENDING_KEY) || '{}')
-      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-        Object.keys(raw).forEach(function (ref) { if (REF_RE.test(ref) && typeof raw[ref] === 'string') out[ref] = raw[ref] })
-      }
-    } catch (e) { /* unreadable: nothing is pending, and a retry saves a new copy */ }
-    return out
-  }
-  function writePending(map) { window.localStorage.setItem(PENDING_KEY, JSON.stringify(map)) }
-  /** The references whose delivery is unknown (a list of well-formed references). */
-  function readUnknown() {
-    try {
-      var raw = JSON.parse(window.localStorage.getItem(UNKNOWN_KEY) || '[]')
-      return Array.isArray(raw) ? raw.filter(function (r) { return typeof r === 'string' && REF_RE.test(r) }) : []
-    } catch (e) { return [] }
-  }
-  function writeUnknown(list) { try { window.localStorage.setItem(UNKNOWN_KEY, JSON.stringify(list)) } catch (e) { /* shown as not yet sent on this browser only */ } }
-  function setUnknown(ref, on) {
-    var r = normRef(ref)
-    var list = readUnknown().filter(function (x) { return x !== r })
-    if (on) list.push(r)
-    writeUnknown(list)
-  }
-  /** The saved record in this browser for a reference (through AH.booking), or null when there is none. */
-  function findSaved(ref) {
-    var b = window.AH && window.AH.booking
-    if (!b || typeof b.get !== 'function') return null
-    try { return b.get(ref) || null } catch (e) { return null }
-  }
-  /** On a visit: resends the create of each unknown delivery (see checkUnknown). A ticket found is recorded as sent and its
-      pending entry is cleared. A refused create clears the unknown flag and leaves the request pending for a retry. A
-      reference with no saved record here, or with an unclear reply, stays unknown. */
-  function resolveUnknownOnVisit(onDone) {
-    var refs = readUnknown()
-    if (!refs.length) return
-    var records = refs.map(findSaved).filter(function (r) { return r && r.ref && r.status !== 'withdrawn' })
-    if (!records.length) return
-    checkUnknown(records, { get: getJson, post: postJson }).then(function (res) {
-      var found = Object.keys(res.found)
-      if (found.length) {
-        var sent = readSent()
-        var pend = readPending()
-        found.forEach(function (ref) { sent[ref] = res.found[ref]; delete pend[ref] })
-        writeSent(sent)
-        try { writePending(pend) } catch (e) { /* a stale pending entry only means a retry reuses it: the lookup finds the ticket */ }
-      }
-      var done = found.concat(res.settled.map(normRef))
-      writeUnknown(readUnknown().filter(function (r) { return done.indexOf(r) === -1 }))
-      if (onDone) onDone()
-    }).catch(function () { /* nothing changes: the references stay unknown */ })
-  }
+  /* ---------------- My stays (connected): one status line per saved request, owner-scoped ---------------- */
 
-  /* ---------------- My stays (connected): a sent or not-yet-sent line per saved request ---------------- */
-
-  /** Adds or replaces the state line under each saved request. Idempotent: a line that is already right is left alone,
-      so the observer that calls this does not loop. Text only (no innerHTML). */
-  function decorateStays(root, sent, unknown) {
-    var arts = root.querySelectorAll('article.stay-record[data-ref]')
-    Array.prototype.forEach.call(arts, function (art) {
-      var state = stayState(art.getAttribute('data-ref'), sent, art.getAttribute('data-state') === 'withdrawn', unknown)
-      var old = art.querySelector('[data-reserve-state]')
-      if (old && old.getAttribute('data-reserve-state') === state) return
-      if (old && old.parentNode) old.parentNode.removeChild(old)
-      var kind = art.querySelector('.stay-record__kind')
-      if (state === 'none' || !kind || !kind.parentNode) return
-      var p = document.createElement('p')
-      p.className = 'stay-record__state'
-      p.setAttribute('data-reserve-state', state)
-      if (state === 'checking') {
-        p.appendChild(document.createTextNode('Delivery unknown, checking. The Haven has not confirmed this request yet. It is checked again on your next visit, or send it again from '))
-        var c = document.createElement('a')
-        c.href = MY_TICKETS
-        c.textContent = 'My tickets'
-        p.appendChild(c)
-        p.appendChild(document.createTextNode('.'))
-      } else if (state === 'sent') {
-        p.appendChild(document.createTextNode('Sent to the Haven. It is in '))
-        var a = document.createElement('a')
-        a.href = MY_TICKETS
-        a.textContent = 'My tickets'
-        p.appendChild(a)
-        p.appendChild(document.createTextNode(' under your Haven guest login. Nothing is confirmed until the front desk replies.'))
+  function lineText(view) { return view.text + (view.extra ? ' ' + view.extra : '') }
+  function lineFor(view, flow) {
+    var p = document.createElement('p')
+    p.className = 'stay-record__state'
+    p.setAttribute('data-reserve-state', view.kind)
+    p.setAttribute('data-ref', view.ref)
+    p.setAttribute('data-text', lineText(view))
+    p.appendChild(document.createTextNode(lineText(view)))
+    addActions(p, view, flow)
+    return p
+  }
+  /** The buttons and links of a status view. Text nodes and attributes only. */
+  function addActions(parent, view, flow) {
+    view.actions.forEach(function (a) {
+      if (a === 'mytickets') {
+        var l = document.createElement('a')
+        l.href = MY_TICKETS
+        l.textContent = 'My tickets'
+        parent.appendChild(document.createTextNode(' '))
+        parent.appendChild(l)
+      } else if (a === 'signin') {
+        var s = document.createElement('a')
+        s.href = signInHref(flow.here())
+        s.setAttribute('data-reserve-action', 'signin')
+        s.setAttribute('data-ref', view.ref)
+        s.textContent = 'Sign in'
+        parent.appendChild(document.createTextNode(' '))
+        parent.appendChild(s)
       } else {
-        p.appendChild(document.createTextNode('Not yet sent to the Haven. It is saved in this browser only. Send it from '))
-        var b = document.createElement('a')
-        b.href = MY_TICKETS
-        b.textContent = 'My tickets'
-        p.appendChild(b)
-        p.appendChild(document.createTextNode(', or phone the front desk.'))
+        var b = document.createElement('button')
+        b.type = 'button'
+        b.setAttribute('data-reserve-action', a)
+        b.setAttribute('data-ref', view.ref)
+        b.textContent = a === 'send' ? 'Send' : a === 'retry' ? 'Try again' : a === 'check' ? 'Check now' : a === 'sendnow' ? 'Send now as ' + view.user : ''
+        if (b.textContent) { parent.appendChild(document.createTextNode(' ')); parent.appendChild(b) }
       }
-      kind.parentNode.insertBefore(p, kind.nextSibling)
     })
+    if (view.phone) parent.appendChild(document.createTextNode(' ' + view.phone))
   }
 
-  function installStays() {
-    var root = document.getElementById('my-stays')
-    if (!root || typeof MutationObserver !== 'function') return
-    var run = function () { decorateStays(root, readSent(), readUnknown()) }
-    new MutationObserver(run).observe(root, { childList: true, subtree: true })
-    run()
-    return run
+  /** Idempotent: a line that is already right is left alone, so the observer that calls this does not loop. */
+  function decorateStays(root, flow) {
+    var anyHidden = false
+    Array.prototype.forEach.call(root.querySelectorAll('article.stay-record[data-ref]'), function (art) {
+      var e = flow.entry(art.getAttribute('data-ref'))
+      var view = e ? flow.viewOf(e) : null
+      var hidden = !!view && view.kind === 'suspended'
+      if (art.hidden !== hidden) art.hidden = hidden
+      if (hidden) anyHidden = true
+      var withdrawn = art.getAttribute('data-state') === 'withdrawn'
+      var want = view && !hidden && !withdrawn ? view : null
+      var line = art.querySelector('[data-reserve-state]')
+      if (line && want && line.getAttribute('data-reserve-state') === want.kind &&
+          line.getAttribute('data-ref') === want.ref && line.getAttribute('data-text') === lineText(want)) return
+      if (line && line.parentNode) line.parentNode.removeChild(line)
+      if (!want) return
+      var kind = art.querySelector('.stay-record__kind')
+      if (!kind || !kind.parentNode) return
+      kind.parentNode.insertBefore(lineFor(want, flow), kind.nextSibling)
+    })
+    var old = root.querySelector('[data-reserve-suspended]')
+    if (anyHidden && !old) {
+      var s = document.createElement('p')
+      s.className = 'my-stays__hidden'
+      s.setAttribute('data-reserve-suspended', '')
+      s.setAttribute('role', 'status')
+      s.textContent = api.COPY.suspended
+      root.insertBefore(s, root.firstChild)
+    } else if (!anyHidden && old) {
+      old.parentNode.removeChild(old)
+    }
   }
 
-  /* ---------------- reserve form (connected) ---------------- */
+  /* ---------------- reserve saved view: one status line; the manual form link is hidden for every connected entry ---------------- */
 
-  var refreshReserve = null // redraws the saved view after a visit check (set by install)
+  function markSentView(flow) {
+    var saved = document.querySelector('[data-reserve-saved]')
+    var refEl = document.querySelector('[data-reserve-reference]')
+    if (!saved || saved.hidden || !refEl) return
+    var ref = normRef(refEl.textContent)
+    var e = flow.entry(ref)
+    Array.prototype.forEach.call(saved.querySelectorAll('[data-reserve-state]'), function (el) { el.parentNode.removeChild(el) })
+    if (!e) return
+    saved.querySelectorAll('a[href="' + NEW_TICKET_PATH + '"]').forEach(function (el) { el.hidden = true })
+    var view = flow.viewOf(e)
+    if (!view || view.kind === 'suspended') return
+    if (view.kind === 'sent') saved.querySelectorAll('.reserve-saved__hub').forEach(function (el) { el.hidden = true })
+    var line = lineFor(view, flow)
+    line.className = 'reserve-saved__sent'
+    line.setAttribute('data-ref', view.ref)
+    var title = saved.querySelector('[data-reserve-saved-title]')
+    if (title && title.parentNode) title.parentNode.insertBefore(line, title.nextSibling)
+    else saved.insertBefore(line, saved.firstChild)
+  }
 
   function install() {
     var AH = window.AH
     if (!AH || !AH.booking || typeof AH.booking.submitReservation !== 'function') return
-    if (!document.querySelector('[data-reserve]')) return
     var booking = AH.booking
-    var announce = document.querySelector('[data-reserve-announce]')
-    var notice = document.querySelector('[data-reserve-notice]')
-    if (notice) notice.setAttribute('aria-live', 'assertive')
+    var csrf = makeCsrf()
+    var env = browserEnv({
+      obj: booking,
+      origSave: booking.submitReservation,
+      origGet: booking.get,
+      origWithdraw: booking.withdraw,
+    }, csrf)
+    env.redraw = function () { redrawAll() }
+    var flow = createFlow(env)
+    var origSave = booking.submitReservation
+    var origGet = booking.get
+    var origWithdraw = booking.withdraw
 
-    var save = booking.submitReservation
-    var get = booking.get
-    var submit = makeSubmit({
-      save: function (record) { return save.call(booking, record) },
-      send: function (saved) {
-        if (announce) announce.textContent = 'Sending your request to the Haven.'
-        return sendTicket(saved, { get: getJson, post: postJson })
-      },
-      loadPending: readPending,
-      storePending: writePending,
-      // The saved record a retry after a reload reuses.
-      find: function (ref) { return get.call(booking, ref) },
-      setUnknown: setUnknown,
-      markSent: function (ref, name) {
-        var sent = readSent()
-        sent[normRef(ref)] = name
-        writeSent(sent)
-        if (announce) announce.textContent = 'Your request has been sent to the Haven.'
-      },
-    })
-    booking.submitReservation = submit
+    // Legacy keys from the earlier build (never on main): removed on load, no migration.
+    LEGACY_KEYS.forEach(function (k) { try { window.localStorage.removeItem(k) } catch (e) { /* nothing to remove */ } })
+
+    booking.submitReservation = function (record) { return flow.submit(record) }
     booking.get = function (ref) {
-      var r = get.call(booking, ref)
-      var name = r && readSent()[normRef(r.ref)]
-      return name ? Object.assign({}, r, { delivery: 'sent', ticket: name }) : r
+      var r = origGet.call(booking, ref)
+      var e = flow.entry(ref)
+      return r && e && e.state === 'sent' ? Object.assign({}, r, { delivery: 'sent', ticket: e.ticket }) : r
+    }
+    booking.withdraw = function (ref) {
+      var r = origWithdraw.call(booking, ref)
+      flow.afterWithdraw(ref)
+      return r
     }
 
-    /* The saved view is built by reserve.js, which shows the "send" link. This adds exactly one status line for the request
-       (sent, or delivery unknown; none when neither) and removes any status line an earlier run added, so the view never
-       shows two. For a sent request it also hides the "send" links. It runs after reserve.js has drawn the view. */
-    function markSentView() {
-      var saved = document.querySelector('[data-reserve-saved]')
-      var refEl = document.querySelector('[data-reserve-reference]')
-      if (!saved || saved.hidden || !refEl) return
-      var status = savedStatus(refEl.textContent, readSent(), readUnknown())
-      Array.prototype.forEach.call(saved.querySelectorAll('[data-reserve-sent], [data-reserve-checking]'), function (el) {
-        if (el.parentNode) el.parentNode.removeChild(el)
-      })
-      if (!status) return
-      var line = document.createElement('p')
-      line.className = 'reserve-saved__sent'
-      line.setAttribute('role', 'status')
-      if (status === 'sent') {
-        saved.querySelectorAll('a[href="' + MY_TICKETS + '/new"], .reserve-saved__hub').forEach(function (el) { el.hidden = true })
-        line.setAttribute('data-reserve-sent', '')
-        line.appendChild(document.createTextNode('Sent to the Haven. Your request is in '))
-        var a = document.createElement('a')
-        a.href = MY_TICKETS
-        a.textContent = 'My tickets'
-        line.appendChild(a)
-        line.appendChild(document.createTextNode(' under your Haven guest login. Nothing is confirmed until the front desk replies.'))
-      } else {
-        line.setAttribute('data-reserve-checking', '')
-        line.appendChild(document.createTextNode('Delivery unknown, checking. The Haven has not confirmed this request yet; it is checked again on your next visit.'))
-      }
-      var title = saved.querySelector('[data-reserve-saved-title]')
-      if (title && title.parentNode) title.parentNode.insertBefore(line, title.nextSibling)
-      else saved.insertBefore(line, saved.firstChild)
+    function redrawAll() {
+      var stays = document.getElementById('my-stays')
+      if (stays) decorateStays(stays, flow)
+      markSentView(flow)
     }
-    refreshReserve = markSentView
-    window.addEventListener('hashchange', function () { setTimeout(markSentView, 0) })
-    setTimeout(markSentView, 0)
+
+    // The saved view is drawn by reserve.js; this runs after it (hashchange), and on each redraw.
+    window.addEventListener('hashchange', function () { setTimeout(redrawAll, 0) })
+    window.addEventListener('storage', function () { flow.notify() })
+    window.addEventListener('focus', function () { flow.refresh() })
+    document.addEventListener('visibilitychange', function () { flow.refresh() })
+    // The action buttons and sign-in links on both pages (event delegation).
+    document.addEventListener('click', function (ev) {
+      var t = ev.target && ev.target.closest ? ev.target.closest('[data-reserve-action]') : null
+      if (!t) return
+      var ref = t.getAttribute('data-ref')
+      var action = t.getAttribute('data-reserve-action')
+      if (action === 'signin') { flow.beginSignIn(ref); return }
+      ev.preventDefault()
+      flow.run(ref)
+    })
+    var stays = document.getElementById('my-stays')
+    if (stays && typeof MutationObserver === 'function') {
+      new MutationObserver(function () { decorateStays(stays, flow) }).observe(stays, { childList: true, subtree: true })
+    }
+    redrawAll()
+    flow.visit().then(redrawAll, redrawAll)
   }
 
-  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.AH) {
     install()
-    var refreshStays = installStays()
-    resolveUnknownOnVisit(function () {
-      if (refreshStays) refreshStays()
-      if (refreshReserve) refreshReserve()
-    })
   }
 
   if (typeof module === 'object' && module && module.exports) module.exports = api
