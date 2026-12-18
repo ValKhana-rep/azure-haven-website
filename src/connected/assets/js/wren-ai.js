@@ -83,6 +83,13 @@
     }
   }
 
+  /** The call panel's token request (wren-call.js asks for it): a POST with no cookie and no referrer. This script is the one
+   *  place the connected build makes its own network requests, so the call panel does not call fetch itself. */
+  function postCallToken(url, init) {
+    if (!HAS_DOM || typeof window.fetch !== 'function') return Promise.reject(new Error('this browser cannot start a call'))
+    return window.fetch(url, init)
+  }
+
   /** The page's file name, as the site's own links write it (index.html for the folder itself). */
   function pageName(pathname) {
     var last = String(pathname || '').split('/').pop()
@@ -102,7 +109,7 @@
     if (!attach() && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach)
   }
 
-  AH.wrenAi = { readEndpoint: readEndpoint, validate: validate, createRemote: createRemote, pageName: pageName, TIMEOUT_MS: TIMEOUT_MS, MAX_ANSWER: MAX_ANSWER }
+  AH.wrenAi = { readEndpoint: readEndpoint, validate: validate, createRemote: createRemote, pageName: pageName, postCallToken: postCallToken, TIMEOUT_MS: TIMEOUT_MS, MAX_ANSWER: MAX_ANSWER }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = AH
 

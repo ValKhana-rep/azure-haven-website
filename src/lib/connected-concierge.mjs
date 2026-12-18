@@ -155,10 +155,64 @@ export const EDITS = [
             : ${GREETING}])
 `),
   replace('exports', '  var api = { createEngine: createEngine, buildEntries: buildEntries, mount: mount }\n',
-    String.raw`  var api = {
-    createEngine: createEngine, buildEntries: buildEntries, mount: mount,
-    setRemote: setRemote, safeSources: safeSources, askRemote: askRemote, SOURCE_HREF: SOURCE_HREF, AI_NOTE: AI_NOTE
+    String.raw`  // The call hook (wren-call.js, connected build only): AH.concierge.setCall(handler) shows the "Call front desk" chips and
+  // turns on the typed-intent trigger. handler = { isCallRequest(question), start({ turns }) }. Without a handler, nothing changes.
+  var CALL_REPLY = "I can connect you to the AI receptionist. It can also bring in a member of the team."
+  var callHandler = null
+  var onCallChange = null
+  function setCall(handler) {
+    callHandler = handler && typeof handler.start === 'function' && typeof handler.isCallRequest === 'function' ? handler : null
+    if (onCallChange) onCallChange()
   }
+
+  var api = {
+    createEngine: createEngine, buildEntries: buildEntries, mount: mount,
+    setRemote: setRemote, safeSources: safeSources, askRemote: askRemote, SOURCE_HREF: SOURCE_HREF, AI_NOTE: AI_NOTE,
+    setCall: setCall
+  }
+`),
+
+  // "Call front desk": one chip beside the launcher (visible with Wren closed or open), one in the panel under the suggestions.
+  after('call chip beside the launcher', '    host.appendChild(launcher)\n',
+    String.raw`    var callChip = el('button', { type: 'button', class: 'wren__chip wren__chip--call', 'data-testid': 'wren-call', hidden: '' }, 'Call front desk')
+    host.appendChild(callChip)
+    // Both chips start the call. They stay hidden until a call handler is set (wren-call.js), and are shown with it.
+    function startCall() { if (callHandler) callHandler.start({ turns: recentTurns() }) }
+    function syncCallChips() { var on = !!callHandler; callChip.hidden = !on; callWrap.hidden = !on }
+    onCallChange = syncCallChips
+    syncCallChips()
+    callChip.addEventListener('click', startCall)
+    callChipInPanel.addEventListener('click', startCall)
+`),
+  after('call chip in the panel', '    dlg.appendChild(suggestWrap)\n',
+    String.raw`    var callWrap = el('div', { class: 'wren__call', hidden: '' })
+    var callChipInPanel = el('button', { type: 'button', class: 'wren__chip wren__chip--call', 'data-testid': 'wren-call-panel' }, 'Call front desk')
+    callWrap.appendChild(callChipInPanel)
+    dlg.appendChild(callWrap)
+`),
+  // The last turns of the chat, for the call's context (sanitised by wren-call.js before anything leaves the page).
+  before('turn history', '    function addMessage(who, build) {\n',
+    String.raw`    var turns = []
+    function recentTurns() { return turns.slice(-8) }
+`),
+  after('record each turn', '      log.appendChild(m)\n',
+    String.raw`      turns.push({ who: who === 'You' ? 'guest' : 'wren', text: body.textContent })
+      if (turns.length > 12) turns.splice(0, turns.length - 12)
+`),
+  // Typed intent: "can I speak to someone" starts the call with the chat so far, and no AI or local answer is given.
+  before('typed call intent', "      q = String(q || '').trim()\n",
+    String.raw`      // Typed intent ("can I speak to someone"): the call starts with the chat so far, and no AI or local answer is given.
+      if (callHandler && q && callHandler.isCallRequest(q)) {
+        if (busy) return
+        if (!dlg.open) openPanel()
+        addMessage('You', function (b) { paragraphs(b, [q]) })
+        suggestWrap.hidden = true
+        input.value = ''
+        addMessage('Wren', function (b) { paragraphs(b, [CALL_REPLY]) })
+        callHandler.start({ turns: recentTurns() })
+        input.focus()
+        return
+      }
 `),
 ]
 
