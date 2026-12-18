@@ -579,7 +579,7 @@
       if (isGuardWord(word) && !vocab[word] && !CANON[word]) return { t: word, known: false }
       // A word the site knows, in any form ('taxi' and 'taxis', 'pack' and 'packing'), is not a near-miss of a guard word.
       var singular = word.replace(/s$/, '')
-      if (!vocab[word] && !CANON[word] && !COMMON[word] && !vocab[stem(word)] && !CANON[stem(word)] && !vocab[singular] && !CANON[singular]) { var ng = nearGuard(word); if (ng) return { t: ng, known: false } }
+      if (!vocab[word] && !CANON[word] && !COMMON[word] && !vocab[stem(word)] && !CANON[stem(word)] && !vocab[singular] && !CANON[singular]) { if (nearGuard(word)) return { t: word, known: false } }
       var c = canon(word)
       if (vocab[c]) return { t: c, known: true }
       if (/^\d/.test(word) || word.length < 5 || COMMON[word] || COMMON[stem(word)]) return { t: c, known: false }
@@ -615,7 +615,7 @@
     }
 
     // Topics the site publishes nothing about. If the data ever gains one, it is in the vocabulary and this guard steps aside.
-    var UNPUBLISHED = { pet: 1, park: 1, parking: 1, wheelchair: 1, accessible: 1, accessibility: 1, gym: 1, visa: 1, passport: 1, insurance: 1, smoking: 1, smoke: 1, laundry: 1, tax: 1, taxes: 1, deposit: 1, payment: 1, pay: 1, card: 1, visa2: 1, disabled: 1, disability: 1, allergy: 1, allergies: 1, allergic: 1, intolerant: 1, intolerance: 1, diet: 1, dietary: 1, dairy: 1, celiac: 1, coeliac: 1, lactose: 1, gluten: 1, halal: 1, kosher: 1, casino: 1, nightclub: 1, conditioning: 1, aircon: 1, ac: 1 }
+    var UNPUBLISHED = { pet: 1, park: 1, parking: 1, wheelchair: 1, accessible: 1, accessibility: 1, gym: 1, visa: 1, passport: 1, insurance: 1, smoking: 1, smoke: 1, laundry: 1, tax: 1, taxes: 1, deposit: 1, payment: 1, pay: 1, card: 1, disabled: 1, disability: 1, allergy: 1, allergies: 1, allergic: 1, intolerant: 1, intolerance: 1, diet: 1, dietary: 1, dairy: 1, celiac: 1, coeliac: 1, lactose: 1, gluten: 1, halal: 1, kosher: 1, casino: 1, nightclub: 1, conditioning: 1, aircon: 1, ac: 1 }
 
     // Topics with no published answer, and what to tell the guest about each.
     var UNKNOWN_TOPICS = [
@@ -632,19 +632,19 @@
     var DAY_WORDS = { monday: 1, tuesday: 1, wednesday: 1, thursday: 1, friday: 1, saturday: 1, sunday: 1 }
     // One headcount matcher for the meal and guard rules: 'for 4', 'for two', 'table for 4', 'party of 6', '4 of us', and the
     // 4 people or guests forms of PARTY_PEOPLE. 'for 2 nights' is a stay, not a headcount.
-    var NUM_TO_20 = '(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)'
+    var NUM_TO_20 = '(20|1[0-9]|[1-9]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)'
     var HEADCOUNT_RE = new RegExp('\\b(?:for|party of|table for)\\s+' + NUM_TO_20 + '\\b(?!\\s*(nights?|days?|minutes?|hours?|weeks?|years?|am|pm|%|usd|jmd|dollars?))|\\b' + NUM_TO_20 + '\\s+of us\\b')
     function headcount(s) { return PARTY_PEOPLE.test(s) || PARTY_FOR.test(s) || HEADCOUNT_RE.test(s) }
-    var NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }
+    var NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 }
     // "4 people", "4 guests", "4 of us" and "a room for 4" (but not "a stay for 3 nights").
-    var PARTY_PEOPLE = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(people|persons?|guests?|adults?|of us|pax|travell?ers)\b/
-    var PARTY_FOR = /\b(room|rooms|suite|suites|villa|villas|house|stay|stays|accommodation|sleep|sleeps)\b.*\bfor\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b(?!\s*(nights?|days?|minutes?|am|pm))/
+    var PARTY_PEOPLE = new RegExp('\\b(' + NUM_TO_20 + '|\\d{1,3})\\s*(people|persons?|guests?|adults?|of us|pax|travell?ers)\\b')
+    var PARTY_FOR = new RegExp('\\b(room|rooms|suite|suites|villa|villas|house|stay|stays|accommodation|sleep|sleeps)\\b.*\\bfor\\s+(' + NUM_TO_20 + '|\\d{1,3})\\b(?!\\s*(nights?|days?|minutes?|am|pm))')
     // A question about price ("cheapest place for one person") is answered by the price search, not the stays list.
     var PRICE_RE = /\b(cheap\w*|price\w*|cost\w*|how much|afford\w*|budget|expensive|rates?)\b/
     var PACKAGE_RE = /\b(packages?|offers?|deals?|holidays?|festive|christmas|new\s*year|nye|solstice|twelve days|family escape|special|discount|save)\b/
     // "What time is breakfast?" asks for that meal's hours: the outlet that serves it, or what the site does say about it and the front desk when the data names none.
     var MEAL_RE = /\b(breakfast|brunch|lunch|dinner|supper)\b/
-    var MEAL_ASK_RE = /\b(what time|times|when|hours?|opens?|closes?|served?|serving|where)\b/
+    var MEAL_ASK_RE = /\b(what time|times?|when|hours?|opens?|closes?|served?|serving|where)\b/
     // A booking verb only (no 'eat' or 'order'): the diet guard reads a booking, so 'what do vegans eat for dinner' stays a dining question.
     var BOOKING_VERB_RE = /\b(book|booking|reserve|reservation|table|request(s|ing|ed)?|dine|dining[\s-]in|(can|could|shall|may|to|like to) (we |i |us )?have (a |an )?(dinner|lunch|breakfast|brunch|supper)|(get|save) (a |us a |me a )?table)\b/
     var MEAL_BOOK_RE = /\b(book|booking|reserve|reservation|table|eat|order|request(s|ing|ed)?|dine|dining[\s-]in|(can|could|shall|may|to|like to) (we |i |us )?have (a |an )?(dinner|lunch|breakfast|brunch|supper)|(get|save) (a |us a |me a )?table)\b/
@@ -844,7 +844,8 @@
     // Guard words: the repair never rewrites one of them ('dairy' is not 'daily'), and the guard regexes below read them.
     var SAFETY_WORDS = { safe: 1, safety: 1, unsafe: 1, dangerous: 1, danger: 1, crime: 1, crimes: 1 }
     function isGuardWord(w) { return !!(UNPUBLISHED[w] || SAFETY_WORDS[w]) }
-    // A near-miss of a guard word ('dairi', 'alergy') is that guard word. Only guard words of five or more letters, and words of
+    // A near-miss of a guard word ('dairi', 'prime', 'ranger') is never repaired: it stays as typed, and is never mapped to a
+    // guard word or to any other word. Only guard words of five or more letters, and words of
     // five or more letters, so short words ('day', 'get', 'at') are never read as 'pay', 'pet' or 'at'.
     function nearGuard(w) {
       if (w.length < 5) return null
@@ -865,6 +866,17 @@
     var ALLERGEN_RE = /\b(peanuts?|nuts?|tree[\s-]nuts?|shellfish|sesame|soy|soya|eggs?|wheat|mustard|sulph?ites?|fish|seafood)\b/
     var ALLERGEN_CONTEXT_RE = /\b(allerg\w*|sensitiv\w*|intoleran\w*|intolerance|avoid\w*|(can|cant|cannot|wont|dont|do not) eat)\b/
     var ALLERGEN_FREE_RE = /\b(peanut|nut|tree[\s-]nut|shellfish|sesame|soy|soya|egg|wheat|mustard|sulph?ite|fish|seafood)[\s-]free\b/
+    var FREE_DIETS = ['gluten', 'dairy', 'nut', 'nuts', 'peanut', 'peanuts', 'lactose', 'egg', 'eggs', 'soy', 'soya', 'wheat', 'sugar', 'meat', 'fish', 'pork', 'shellfish', 'seafood', 'fat', 'animal', 'sesame', 'mustard', 'sulphite', 'sulfite', 'vegan', 'vegetarian', 'plant']
+    function freeDietNear(s) {
+      var re = /\b([a-z]{3,})[\s-]free\b/g, m
+      while ((m = re.exec(s))) {
+        for (var i = 0; i < FREE_DIETS.length; i++) {
+          var d = FREE_DIETS[i], w = m[1]
+          if (w === d || (w.length >= 5 && d.length >= 5 && distance(w, d, 1) <= 1)) return true
+        }
+      }
+      return false
+    }
     function stripReef(s) { return s.replace(/\breef[\s-]?safe\b/g, ' ') }
 
     function search(q) {
@@ -898,7 +910,7 @@
       if (guardHit(SAFETY_RE)) return { type: 'none', tokens: repaired }
       if (repaired.some(function (x) { return !x.known && UNPUBLISHED[x.t] })) return { type: 'none', tokens: repaired }
       var bookingOrMeal = BOOKING_VERB_RE.test(lower0) || headcount(lower0) || asksRoom
-      if (bookingOrMeal && guardHit(DIET_RE)) return { type: 'none', tokens: repaired }
+      if (bookingOrMeal && (guardHit(DIET_RE) || guardTexts.some(freeDietNear))) return { type: 'none', tokens: repaired }
       if (guardHit(ALLERGEN_RE) && (bookingOrMeal || ALLERGEN_CONTEXT_RE.test(lower0) || ALLERGEN_FREE_RE.test(lower0))) return { type: 'none', tokens: repaired }
       if (byId.demo && REAL_RE.test(lower0)) return { type: 'answer', entry: byId.demo, score: 99, cov: 1, alts: [], tokens: [] }
       // 'Is my booking confirmed?', 'where is my reservation?': what a saved request is. 'Can I book online?': how to reserve.
@@ -926,6 +938,8 @@
       var party = partySize(lower0, asksRoom)
       // 'A wedding for 50 guests', 'can Blue Mahoe House host a reception for 60': an event headcount, not a room search.
       if (party && byId['events-and-weddings'] && EVENT_RE.test(lower0) && !namedEntry(q) && !NOT_ROOM_RE.test(lower0) && !PACKAGE_RE.test(lower0) && !/\b(spa|day guests?|restaurants?|eat|meals?|lunch|dinner|breakfast|massages?)\b/.test(lower0) && !(MEAL_RE.test(lower0) && MEAL_ASK_RE.test(lower0)) && (!asksRoom || (/\b(host|hold)\b/.test(lower0) && !/\b(rooms?|suites?|villas?|stays?|accommodations?|lodging|sleeps?)\b/.test(whereless))) && !(!asksRoom && GETTING_THERE.test(lower0))) return { type: 'answer', entry: byId['events-and-weddings'], score: 99, cov: 1, alts: [], tokens: [] }
+      // An event being arranged, with no headcount: 'can we hire a dancer for our wedding' is about weddings and events.
+      if (byId['events-and-weddings'] && EVENT_RE.test(lower0) && /\b(hire|host|arrange|organi[sz]e|plan)\b/.test(lower0) && !asksRoom && !namedEntry(q) && !MEAL_RE.test(lower0)) return { type: 'answer', entry: byId['events-and-weddings'], score: 99, cov: 1, alts: [], tokens: [] }
       // 'a shuttle for four from the villa': the number is the party travelling, not a room or a package
       if (!asksRoom && !ROOM_SEARCH.test(lower0) && GETTING_THERE.test(lower0)) { party = null; q = withoutParty(lower0).replace(/\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/g, ' ') }
       if (party && !asksRoom) {

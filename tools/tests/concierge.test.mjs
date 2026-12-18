@@ -476,10 +476,6 @@ R3.forEach(([q, want]) => check('Hydrogen r3 routes: ' + q, (() => { const r = w
 ;['Can I book dinner with a fish allergy?', 'I am sensitive to nuts, what can I eat for lunch?', 'Do you have sesame-free dishes?', 'Can I book a table for 2, sesame-free please?', 'Do you serve fish at dinner for 4?', 'Dinner for 4, vegan', 'Lunch for 2 and do you have egg-free options?', 'I avoid shellfish, what is for lunch?', 'I have a mustard intolerance, is there a dinner menu?', 'Can I book lunch for 2 with a sulphite sensitivity?'].forEach((q) =>
   check('Hydrogen r3 guard: ' + q, wren.search(q).type === 'none' && !wren.search(q).entry))
 // Fuzzy repair: a near-miss of a guard word is that guard word; a word the site knows in another form is not.
-check('Hydrogen r3 repair: "dairi" is dairy, "alergy" is allergy', (() => {
-  const d = wren.analyze('dairi')[0], a = wren.analyze('alergy')[0]
-  return d.t === 'dairy' && !d.known && a.t === 'allergy' && !a.known
-})())
 check('Hydrogen r3 repair: "day" stays day, so it is not pay', wren.analyze('day')[0].t === 'day')
 check('Hydrogen r3 repair: "taxis" is not guarded', wren.analyze('taxis')[0].t !== 'taxes' && wren.search('Are there taxis?').type === 'answer')
 check('Hydrogen r3 guard: a near-miss diet word still reaches the guard', wren.search('Can I book dinner if I am dairi-free?').type === 'none')
@@ -535,6 +531,28 @@ const HYDROGEN_R3 = [
   ['Do you have a safe in the room?', 'none'],
 ]
 HYDROGEN_R3.forEach(([q, want]) => check('Hydrogen r3 exact: ' + q, (() => {
+  const r = wren.search(q)
+  return want === 'none' ? r.type === 'none' && !r.entry : r.type === 'answer' && r.entry.id === want
+})()))
+
+// Hydrogen r4: a near-miss of a guard word stays as typed. The fuzzy mapping is gone, so 'spoke', 'prime', 'smoky', 'dancer',
+// 'fairy', 'ranger', 'tales', 'safely' are never read as smoke, crime, danger, dairy, taxes or safety.
+check('Hydrogen r4 repair: "dairi" and "alergy" stay as typed, and "dairi-free" still reaches the front desk', (() => {
+  const d = wren.analyze('dairi')[0], a = wren.analyze('alergy')[0]
+  return d.t === 'dairi' && !d.known && a.t === 'alergy' && !a.known && wren.search('Can I book a dairi-free dinner?').type === 'none'
+})())
+;['fairy', 'hairy', 'diary', 'ranger', 'grime', 'tales', 'tapes', 'safely', 'spoke', 'prime', 'smoky', 'dancer'].forEach((w) =>
+  check('Hydrogen r4 repair: "' + w + '" is kept as typed, never a guard word', (() => { const t = wren.analyze(w)[0]; return t.t === w && !t.known })()))
+const HYDROGEN_R4 = [
+  ['I spoke to someone about airport transfers', 'airport-transfers'],
+  ['what is the prime time for dinner', 'the-cascade'],
+  ['do you have a smoky snapper dish at The Cascade', 'the-cascade'],
+  ['can we hire a dancer for our wedding', 'events-and-weddings'],
+  ['Can I book a dairi-free dinner?', 'none'],
+  ['Dinner for twenty', 'the-cascade'],
+  ['Can I book a wedding for 50 guests?', 'events-and-weddings'],
+]
+HYDROGEN_R4.forEach(([q, want]) => check('Hydrogen r4 exact: ' + q, (() => {
   const r = wren.search(q)
   return want === 'none' ? r.type === 'none' && !r.entry : r.type === 'answer' && r.entry.id === want
 })()))
