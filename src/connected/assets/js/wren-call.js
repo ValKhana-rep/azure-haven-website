@@ -147,21 +147,33 @@
     return reason === 'staff_hangup' ? 'The team member ended the call.' : 'Call ended.'
   }
 
+  /** The room-metadata state names (room-metadata.md section 2, call-state.md section 1): the panel's data-call-state. */
+  var METADATA_STATES = Object.freeze([
+    'connecting', 'ai_active', 'escalation_requested', 'initial_hold', 'staff_admitting', 'transferred', 'staff_hold',
+    'ai_recovery', 'returned_to_ai', 'ended',
+  ])
+
   /**
-   * The fields the panel reads from room metadata (room-metadata.md): floor, end reason and the hold's elapsed time. Anything
-   * missing or of the wrong type gives the safe default. Pure.
+   * The fields the panel reads from one room-metadata document (room-metadata.md): state, floor, end reason and the hold's
+   * elapsed time. Anything missing or of the wrong type gives the safe default ('connecting' before any metadata). Pure.
    */
-  function roomFields(raw) {
-    var out = { floor: 'none', endReason: '', holdElapsedMs: 0 }
-    if (typeof raw !== 'string' || !raw) return out
-    var doc
-    try { doc = JSON.parse(raw) } catch (e) { return out }
+  function fieldsOf(doc) {
+    var out = { state: 'connecting', floor: 'none', endReason: '', holdElapsedMs: 0 }
     if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return out
+    if (METADATA_STATES.indexOf(doc.state) > -1) out.state = doc.state
     if (doc.floor === 'ai' || doc.floor === 'staff') out.floor = doc.floor
     if (doc.end && typeof doc.end.reason === 'string') out.endReason = doc.end.reason.slice(0, 40)
     var clock = doc.clock
     if (clock && Number.isInteger(clock.hold_elapsed_ms) && clock.hold_elapsed_ms >= 0) out.holdElapsedMs = clock.hold_elapsed_ms
     return out
+  }
+
+  /** fieldsOf for the raw document string (room.metadata). Pure. */
+  function roomFields(raw) {
+    if (typeof raw !== 'string' || !raw) return fieldsOf(null)
+    var doc
+    try { doc = JSON.parse(raw) } catch (e) { return fieldsOf(null) }
+    return fieldsOf(doc)
   }
 
   /** mm:ss from milliseconds (floored; minutes may exceed 59). Pure. */
@@ -364,7 +376,7 @@
     var holdBase = 0 // the hold's elapsed time from the metadata clock, and when it was read (clock.hold_elapsed_ms, room-metadata.md)
     var holdAt = 0
     var noticeSeq = 0
-    var fields = roomFields(null)
+    var fields = fieldsOf(null) // the metadata fields; replaced on every accepted metadata document (the core's 'metadata' event)
     var live = false // a call is up (not ended, not idle): beforeunload warns
     var currentState = 'idle' // the core's last state (or 'connecting' when a start is under way): decides whether Close shows
     var audioUnlocked = false
@@ -372,7 +384,7 @@
     function build() {
       panel = el('section', {
         class: 'wren-call', id: 'wren-call-panel', 'aria-labelledby': 'wren-call-title', 'data-testid': TESTIDS.panel,
-        'data-call-state': 'idle', 'data-floor': 'none', 'data-hold': 'none', 'data-epoch': '0', hidden: '',
+        'data-call-state': 'connecting', 'data-floor': 'none', 'data-hold': 'none', 'data-epoch': '0', hidden: '',
       })
       refs.title = el('h2', { class: 'wren-call__title', id: 'wren-call-title', tabindex: '-1' }, PANEL_TITLE)
       panel.appendChild(refs.title)
@@ -481,10 +493,15 @@
       refs.error.textContent = text || ''
     }
 
-    function startHoldTimers() {
+    /** Re-reads the hold's elapsed time from the metadata clock (on hold start and on every accepted metadata while holding). */
+    function rebaseHold() {
       holdBase = fields.holdElapsedMs
       holdAt = nowMs()
       refs.holdTimer.textContent = formatMmSs(holdBase)
+    }
+
+    function startHoldTimers() {
+      rebaseHold()
       holdTickTimer = setInterval(function () {
         refs.holdTimer.textContent = formatMmSs(holdBase + nowMs() - holdAt)
       }, 1000)
@@ -522,20 +539,27 @@
       announceNotice(holdAnnouncement(kind, false))
     }
 
-    /** Reads floor and the end reason from the room metadata the core holds (the only source for them). */
-    function refreshFields() {
-      if (core && core.room && typeof core.room.metadata === 'string') fields = roomFields(core.room.metadata)
+    /** Puts the metadata state and floor on the panel root. */
+    function applyFields() {
+      panel.setAttribute('data-call-state', fields.state)
+      panel.setAttribute('data-floor', fields.floor)
+    }
+
+    /** One accepted metadata document (the core emits it on every higher epoch, and once more with the last one at the end). */
+    function applyMetadata(doc) {
+      fields = fieldsOf(doc)
+      applyFields()
+      panel.setAttribute('data-epoch', String(doc.epoch))
+      if (holding !== 'none') rebaseHold()
     }
 
     function render(snap) {
       var state = snap.state
       live = state !== 'idle' && state !== 'ended'
       refs.label.textContent = STATE_COPY[state] || STATE_COPY.idle
-      panel.setAttribute('data-call-state', state)
       panel.setAttribute('data-epoch', String(snap.epoch || 0))
       syncClose(state)
-      refreshFields()
-      panel.setAttribute('data-floor', fields.floor)
+      applyFields()
       if (state === 'ended') {
         applyHold('none')
         setMuted(false)
@@ -559,6 +583,7 @@
           if (element && element.parentNode) element.parentNode.removeChild(element)
         },
       })
+      core.on('metadata', function (doc) { applyMetadata(doc) })
       core.on('state', function (snap) { render(snap) })
       core.on('hold', function (h) {
         panel.setAttribute('data-epoch', String(h.epoch || 0))
@@ -601,6 +626,8 @@
       refs.timer.textContent = '00:00'
       refs.ended.textContent = ''
       refs.label.textContent = STATE_COPY.connecting
+      fields = fieldsOf(null) // a new call: no fields from the last one until its metadata arrives
+      applyFields()
       syncClose('connecting') // a call is starting: no Close until it ends or fails
       var request = createTokenRequest({
         send: function (u, init) { return AH.wrenAi && AH.wrenAi.postCallToken ? AH.wrenAi.postCallToken(u, init) : Promise.reject(new Error('this browser cannot start a call')) },
@@ -613,7 +640,7 @@
         live = false
         applyHold('none')
         refs.label.textContent = STATE_COPY.idle // a failed start is not a call that ended
-        panel.setAttribute('data-call-state', 'idle')
+        applyFields()
         syncClose('idle')
       })
       refs.title.focus()

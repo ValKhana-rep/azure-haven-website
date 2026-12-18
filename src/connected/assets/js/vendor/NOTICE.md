@@ -6,10 +6,15 @@ starts in the ACC repository; the new bytes then come here with new pins in `src
 
 | File | Source | SHA-256 |
 | --- | --- | --- |
-| `acc-call-core.js` | `acc-call-core.js` (IIFE, sets `window.AccCall`) | `426f6da3eb83c211d2700407471dabd1149972f7e3b93c00de11d9f7865e8916` |
+| `acc-call-core.js` | `acc-call-core.js` (IIFE, sets `window.AccCall`) | `568f0ef8c1a3e463fb813c02406edbdbfaab7f21c21e40a35dfccfa5b6dc4006` |
 | `acc-call-core.mjs` | `acc-call-core.mjs` (ES module wrapper, not loaded by the page) | `b7fd66f459578a5c2a7db08be4fb2e05058ed2dedc3cd1c263988936f3e6644c` |
 | `livekit-client.umd.js` | livekit-client 2.26.2, UMD bundle (sets `window.LivekitClient`) | `98f28b9999472f45fb933b1ee566fefb6abed399f8154345642fce8de4aa2494` |
 | `LICENSE-livekit-client` | Apache License 2.0, the licence text for livekit-client | `09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b` |
+
+Changed copy: `acc-call-core.js` differs from the S2-1 source above by one change (S2-4, branch `air/s2-4-call-ui`). A new
+`acceptMetadata()` emits a `metadata` event with the parsed document on every accepted (higher-epoch) update, and `finish()`
+captures the last metadata (end.reason) before `room` is cleared. The ACC copy must get the same change, then the pin is
+updated again.
 
 Licences: livekit-client is Apache-2.0, copyright LiveKit, Inc. (see `LICENSE-livekit-client`). `acc-call-core.js` and
 `acc-call-core.mjs` are the project's own code under the project's licence. The build checks every hash above

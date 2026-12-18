@@ -266,13 +266,13 @@ describe('chat history: the contract vectors, client part (chat-context.vectors.
 
 describe('token reply and errors (call-token.response and call-token.error schemas)', () => {
   const reply = (over) => Object.assign({
-    server_url: 'wss://lk.livekit.cloud', participant_token: 'abcdefghijklmnop.qrstuvwx.yz012345', room_name: 'acc-call-01jf3x8q2v7m4k9n6p5r3t2w1y',
+    server_url: 'wss://lk.livekit.cloud', participant_token: 'test-token-placeholder', room_name: 'acc-call-01jf3x8q2v7m4k9n6p5r3t2w1y',
     participant_identity: 'guest-01jf3x8q2v7m4k9n6p5r3t2w1y', call_key: 'acc-call-01jf3x8q2v7m4k9n6p5r3t2w1y', expires_in_s: 120, max_call_s: 900,
     contract: 'acc-receptionist/1',
   }, over)
 
   test('a 201 body maps server_url and participant_token to { url, token } for the core', () => {
-    assert.deepEqual(plain(wrenCall.validateTokenReply(reply())), { url: 'wss://lk.livekit.cloud', token: 'abcdefghijklmnop.qrstuvwx.yz012345' })
+    assert.deepEqual(plain(wrenCall.validateTokenReply(reply())), { url: 'wss://lk.livekit.cloud', token: 'test-token-placeholder' })
     assert.deepEqual(plain(wrenCall.validateTokenReply(reply({ server_url: 'wss://lk.example.test:7881/' }))).url, 'wss://lk.example.test:7881/')
   })
 
@@ -404,7 +404,7 @@ describe('tokenRequestBody: the serialised request stays under the client limit 
 
   test('the request function sends the trimmed body under the limit', async () => {
     const calls = []
-    const send = (url, init) => { calls.push(init); return Promise.resolve({ status: 201, json: () => Promise.resolve({ server_url: 'wss://lk.livekit.cloud', participant_token: 'abcdefghijklmnop.qrstuvwx.yz012345', contract: 'acc-receptionist/1' }) }) }
+    const send = (url, init) => { calls.push(init); return Promise.resolve({ status: 201, json: () => Promise.resolve({ server_url: 'wss://lk.livekit.cloud', participant_token: 'test-token-placeholder', contract: 'acc-receptionist/1' }) }) }
     const { turns } = history(12, heavy)
     await wrenCall.createTokenRequest({ send, page: '/' })({ v: 1, turns, dropped_turns: 0 })
     assert.ok(Buffer.byteLength(calls[0].body, 'utf8') <= LIMIT)
@@ -416,14 +416,14 @@ describe('tokenRequestBody: the serialised request stays under the client limit 
 
 describe('createTokenRequest: POST { v: 1, chat, page } to the connected token endpoint', () => {
   const res = (status, json) => Promise.resolve({ status, json: () => (json === undefined ? Promise.reject(new Error('no body')) : Promise.resolve(json)) })
-  const good = { server_url: 'wss://lk.livekit.cloud', participant_token: 'abcdefghijklmnop.qrstuvwx.yz012345', contract: 'acc-receptionist/1' }
+  const good = { server_url: 'wss://lk.livekit.cloud', participant_token: 'test-token-placeholder', contract: 'acc-receptionist/1' }
   const chat = { v: 1, turns: [{ role: 'guest', text: 'Hi' }], dropped_turns: 0 }
 
   test('posts exactly { v, chat, page } to /azure-haven/api/call-token with no cookie, no referrer and no context field', async () => {
     const calls = []
     const send = (url, init) => { calls.push({ url, init }); return res(201, good) }
     const got = await wrenCall.createTokenRequest({ send, page: '/reserve.html' })(chat)
-    assert.deepEqual(plain(got), { url: 'wss://lk.livekit.cloud', token: 'abcdefghijklmnop.qrstuvwx.yz012345' })
+    assert.deepEqual(plain(got), { url: 'wss://lk.livekit.cloud', token: 'test-token-placeholder' })
     assert.equal(calls.length, 1)
     assert.equal(calls[0].url, '/azure-haven/api/call-token')
     assert.equal(wrenCall.CALL_TOKEN_PATH, '/azure-haven/api/call-token')
@@ -601,14 +601,20 @@ describe('copy and test ids', () => {
     assert.match(CALL_SRC, /bring in a member of the team/)
   })
 
-  test('the metadata reads: floor, end reason and hold elapsed, with safe defaults for anything else', () => {
-    assert.deepEqual(plain(wrenCall.roomFields(JSON.stringify({ v: 1, epoch: 3, floor: 'staff', hold: 'staff', end: null, clock: { hold_elapsed_ms: 4500 } }))),
-      { floor: 'staff', endReason: '', holdElapsedMs: 4500 })
-    assert.deepEqual(plain(wrenCall.roomFields(JSON.stringify({ v: 1, floor: 'ai', end: { reason: 'staff_hangup', by: 'staff' } }))),
-      { floor: 'ai', endReason: 'staff_hangup', holdElapsedMs: 0 })
-    assert.deepEqual(plain(wrenCall.roomFields(JSON.stringify({ floor: 'guest', clock: { hold_elapsed_ms: -1 } }))), { floor: 'none', endReason: '', holdElapsedMs: 0 })
-    assert.deepEqual(plain(wrenCall.roomFields('not json')), { floor: 'none', endReason: '', holdElapsedMs: 0 })
-    assert.deepEqual(plain(wrenCall.roomFields(null)), { floor: 'none', endReason: '', holdElapsedMs: 0 })
+  test('the metadata reads: state, floor, end reason and hold elapsed, with safe defaults for anything else', () => {
+    assert.deepEqual(plain(wrenCall.roomFields(JSON.stringify({ v: 1, epoch: 3, state: 'staff_hold', floor: 'staff', hold: 'staff', end: null, clock: { hold_elapsed_ms: 4500 } }))),
+      { state: 'staff_hold', floor: 'staff', endReason: '', holdElapsedMs: 4500 })
+    assert.deepEqual(plain(wrenCall.roomFields(JSON.stringify({ v: 1, state: 'ended', floor: 'ai', end: { reason: 'staff_hangup', by: 'staff' } }))),
+      { state: 'ended', floor: 'ai', endReason: 'staff_hangup', holdElapsedMs: 0 })
+    assert.deepEqual(plain(wrenCall.roomFields(JSON.stringify({ floor: 'guest', clock: { hold_elapsed_ms: -1 } }))), { state: 'connecting', floor: 'none', endReason: '', holdElapsedMs: 0 })
+    assert.deepEqual(plain(wrenCall.roomFields('not json')), { state: 'connecting', floor: 'none', endReason: '', holdElapsedMs: 0 })
+    assert.deepEqual(plain(wrenCall.roomFields(null)), { state: 'connecting', floor: 'none', endReason: '', holdElapsedMs: 0 })
+  })
+
+  test('the state is one of the room-metadata enum; anything else, or none, gives connecting', () => {
+    const enumValues = ['connecting', 'ai_active', 'escalation_requested', 'initial_hold', 'staff_admitting', 'transferred', 'staff_hold', 'ai_recovery', 'returned_to_ai', 'ended']
+    for (const state of enumValues) assert.equal(wrenCall.roomFields(JSON.stringify({ state })).state, state)
+    for (const state of ['idle', 'connected', 'ai-speaking', 'ON_HOLD', '', 7, null]) assert.equal(wrenCall.roomFields(JSON.stringify({ state })).state, 'connecting', String(state))
   })
 
   test('the data-hold values follow the core: null is none, initial and staff are themselves, anything else is none', () => {
@@ -941,8 +947,9 @@ describe('the live regions: one polite region (the state label), notices inside 
 
 describe('the panel root carries the contract attributes, the voice is hidden from AT, the audio sink is hidden', () => {
   test('data-call-state, data-floor, data-hold and data-epoch are on the panel root and set from the core or the metadata', () => {
-    assert.match(CALL_SRC, /'data-call-state': 'idle', 'data-floor': 'none', 'data-hold': 'none', 'data-epoch': '0', hidden: ''/)
-    assert.match(CALL_SRC, /panel\.setAttribute\('data-call-state', state\)/)
+    assert.match(CALL_SRC, /'data-call-state': 'connecting', 'data-floor': 'none', 'data-hold': 'none', 'data-epoch': '0', hidden: ''/)
+    assert.match(CALL_SRC, /panel\.setAttribute\('data-call-state', fields\.state\)/)
+    assert.doesNotMatch(CALL_SRC, /setAttribute\('data-call-state', (?:state|snap\.state)\)/)
     assert.match(CALL_SRC, /panel\.setAttribute\('data-floor', fields\.floor\)/)
     assert.match(CALL_SRC, /panel\.setAttribute\('data-hold', kind\)/)
     assert.match(CALL_SRC, /panel\.setAttribute\('data-epoch', String\(snap\.epoch \|\| 0\)\)/)
@@ -968,9 +975,125 @@ describe('the panel root carries the contract attributes, the voice is hidden fr
 })
 
 describe('the room metadata drives the floor and the end, never the participants', () => {
-  test('the floor and the end reason are read from the core room metadata only', () => {
-    assert.match(CALL_SRC, /core\.room\.metadata/)
+  test('the state, floor and the end reason come from the core metadata event only (every accepted document)', () => {
+    assert.match(CALL_SRC, /core\.on\('metadata', function \(doc\) \{ applyMetadata\(doc\) \}\)/)
+    assert.doesNotMatch(CALL_SRC, /core\.room\.metadata/)
     assert.doesNotMatch(CALL_SRC, /participants?\.(?:attributes|metadata)|attributes\[/)
+  })
+})
+
+// ------------------------------------------------------------------ the metadata event (the core) and the panel that follows it
+
+/** A fake livekit-client: a Room whose events the test fires, and whose metadata the test sets. */
+function fakeLivekit() {
+  const shared = { metadata: null, rooms: [] }
+  const byName = (name) => new Proxy({}, { get: (_, key) => (typeof key === 'string' ? key : undefined) })
+  class Room {
+    constructor() {
+      this.handlers = {}
+      this.metadata = undefined
+      this.remoteParticipants = new Map()
+      this.canPlaybackAudio = true
+      this.localParticipant = { isMicrophoneEnabled: false, setMicrophoneEnabled: async (on) => { this.localParticipant.isMicrophoneEnabled = on } }
+      shared.rooms.push(this)
+    }
+    on(name, fn) { (this.handlers[name] = this.handlers[name] || []).push(fn); return this }
+    fire(name, ...args) { for (const fn of this.handlers[name] || []) fn(...args) }
+    prepareConnection() { return Promise.resolve() }
+    startAudio() { return Promise.resolve() }
+    async connect() { this.metadata = shared.metadata }
+    async disconnect() {}
+  }
+  const LK = {
+    setLogLevel() {}, Room, RoomEvent: byName(), ParticipantKind: byName(),
+    Track: { Kind: { Audio: 'audio' }, Source: { Microphone: 'microphone' } },
+  }
+  return { LK, shared }
+}
+
+const metaDoc = (epoch, extra) => JSON.stringify({ v: 1, epoch, state: 'ai_active', floor: 'ai', agent_phase: 'live', hold: null, notice: null, end: null, clock: { hold_elapsed_ms: 0 }, ...extra })
+const flush = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)) }
+
+describe('the core emits metadata on every accepted epoch, and its last document when the room finishes', () => {
+  test('an equal or lower epoch is not emitted; the document with end.reason is emitted before the ended event', async () => {
+    const lk = fakeLivekit()
+    const log = []
+    const call = core.createCall({ LK: lk.LK, isSecureContext: true, now: () => 0, setInterval: () => 0, clearInterval: () => {} })
+    call.on('metadata', (doc) => log.push(`metadata:${doc.epoch}:${doc.floor}`))
+    call.on('ended', (e) => log.push(`ended:${e.reason}`))
+    lk.shared.metadata = metaDoc(1, {})
+    await call.join(async () => ({ url: 'wss://lk.example.test', token: 'test-token-placeholder' }))
+    const room = lk.shared.rooms[0]
+    room.metadata = metaDoc(1, { floor: 'staff' }) // same epoch: a duplicate, not applied
+    room.fire('RoomMetadataChanged')
+    room.metadata = metaDoc(2, { floor: 'staff' })
+    room.fire('RoomMetadataChanged')
+    room.metadata = metaDoc(3, { state: 'ended', floor: 'none', end: { reason: 'staff_hangup', by: 'staff' } }) // no event for this one
+    room.fire('Disconnected', 'SERVER_SHUTDOWN')
+    assert.deepEqual(log, ['metadata:1:ai', 'metadata:2:staff', 'metadata:3:none', 'ended:SERVER_SHUTDOWN'])
+    assert.equal(call.room, null)
+  })
+})
+
+describe('the panel follows the metadata: floor, state, epoch, hold clock and the end reason', () => {
+  // A fake DOM (only what wren-call.js touches) and the real core and panel, loaded in one vm context.
+  function mountPanel(metadata) {
+    class FakeNode {
+      constructor(tag) { this.tagName = tag; this.attrs = {}; this.children = []; this.textContent = ''; this.hidden = false; this.parentNode = null; this.listeners = {} }
+      setAttribute(k, v) { this.attrs[k] = String(v) }
+      getAttribute(k) { return k in this.attrs ? this.attrs[k] : null }
+      appendChild(c) { c.parentNode = this; this.children.push(c); return c }
+      get firstChild() { return this.children[0] || null }
+      addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn) }
+      focus() {}
+    }
+    const lk = fakeLivekit()
+    lk.shared.metadata = metadata
+    const ctx = { performance: { now: () => 0 }, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {}, AbortController, Promise, isSecureContext: true, module: undefined }
+    ctx.window = ctx
+    ctx.addEventListener = () => {}
+    ctx.location = { pathname: '/azure-haven/' }
+    ctx.document = { body: new FakeNode('body'), readyState: 'complete', activeElement: null, createElement: (t) => new FakeNode(t), querySelector: () => null, addEventListener() {} }
+    ctx.LivekitClient = lk.LK
+    ctx.AH = {
+      concierge: { setCall(handler) { ctx.handler = handler } },
+      wrenAi: { postCallToken: async () => ({ status: 201, json: async () => ({ server_url: 'wss://lk.example.test', participant_token: 'test-token-placeholder', contract: 'acc-receptionist/1' }) }) },
+    }
+    vm.runInNewContext(fs.readFileSync(path.join(VENDOR, 'acc-call-core.js'), 'utf8'), ctx, { filename: 'acc-call-core.js' })
+    vm.runInNewContext(CALL_SRC, ctx, { filename: 'wren-call.js' })
+    const find = (node, testid) => {
+      if (node.attrs['data-testid'] === testid) return node
+      for (const c of node.children) { const hit = find(c, testid); if (hit) return hit }
+      return null
+    }
+    const env = { ctx, lk, panel: null, find: (id) => find(ctx.document.body, id) }
+    // The panel is built on the first start (wren-call.js build), so it is looked up then.
+    env.start = async () => { ctx.handler.start({ chat: { v: 1, turns: [], dropped_turns: 0 } }); await flush(); env.panel = env.find('wren-call-panel') }
+    return env
+  }
+
+  test('a floor change with the same hold kind updates data-floor (the core emits no hold event for it)', async () => {
+    const env = mountPanel(metaDoc(1, { state: 'staff_hold', floor: 'none', hold: 'staff', clock: { hold_elapsed_ms: 1000 } }))
+    await env.start()
+    assert.equal(env.panel.attrs['data-hold'], 'staff')
+    assert.equal(env.panel.attrs['data-floor'], 'none')
+    const room = env.lk.shared.rooms[0]
+    room.metadata = metaDoc(2, { state: 'staff_hold', floor: 'staff', hold: 'staff', clock: { hold_elapsed_ms: 2000 } })
+    room.fire('RoomMetadataChanged')
+    assert.equal(env.panel.attrs['data-hold'], 'staff')
+    assert.equal(env.panel.attrs['data-floor'], 'staff')
+    assert.equal(env.panel.attrs['data-call-state'], 'staff_hold')
+    assert.equal(env.panel.attrs['data-epoch'], '2')
+  })
+
+  test('the end reason is shown after the guest disconnects, from the last metadata captured before the room is cleared', async () => {
+    const env = mountPanel(metaDoc(1, {}))
+    await env.start()
+    const room = env.lk.shared.rooms[0]
+    room.metadata = metaDoc(4, { state: 'ended', floor: 'none', end: { reason: 'staff_hangup', by: 'staff' } }) // not announced by an event
+    room.fire('Disconnected', 'SERVER_SHUTDOWN')
+    assert.equal(env.panel.attrs['data-call-state'], 'ended')
+    assert.equal(env.find('wren-call-ended').textContent, 'The team member ended the call.')
   })
 })
 
