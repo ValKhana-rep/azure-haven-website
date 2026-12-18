@@ -1,6 +1,7 @@
 // Ask Wren's AI path in a real browser, on the connected build. Run after: node tools/build.mjs --target=connected
 //   node tools/qa/wren-ai.e2e.mjs [--site=<dir>]     default: dist-connected/
-// No server: every request is answered by page.route, the pages from the folder and /azure-haven/api/wren by a stub.
+// No server: every request is answered by a context route, the pages from the folder and /azure-haven/api/wren by a stub.
+// Any request to another host is aborted and counted; a case that lets one out fails.
 // Exit code 1 if any check fails.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -24,20 +25,26 @@ if (!fs.existsSync(path.join(SITE, 'index.html'))) {
 }
 const browser = await chromium.launch(chromiumLaunchOptions())
 
+// Every request from every page of the context (popups included) goes through this route: the site's own files and the
+// stubbed API are answered, anything else is aborted and recorded. Service workers are blocked, so they cannot answer for us.
+let external = [] // URLs aborted during the current case; the runner fails the case if any were recorded
+let abortedCount = 0 // every abort in the run, for the summary line
+
 /** Opens the home page with Wren open and the API answered by api(route). Returns { page, calls, errors, ctx }. */
 async function open(api) {
-  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, reducedMotion: 'reduce' })
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
   const page = await ctx.newPage()
   const calls = []
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.route('**/*', (route) => {
+  await ctx.route('**/*', (route) => {
     const url = new URL(route.request().url())
+    if (url.host !== 'haven.test') { external.push(route.request().url()); abortedCount++; return route.abort() }
     const file = path.join(SITE, decodeURIComponent(url.pathname).replace('/azure-haven/', ''))
-    if (url.host !== 'haven.test' || !fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({ status: 404, body: '' })
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({ status: 404, body: '' })
     return route.fulfill({ body: fs.readFileSync(file), contentType: TYPES[path.extname(file)] || 'application/octet-stream' })
   })
-  await page.route('**/azure-haven/api/wren', (route) => { calls.push(route.request().postDataJSON()); return api(route) })
+  await ctx.route('**/azure-haven/api/wren', (route) => { calls.push(route.request().postDataJSON()); return api(route) })
   await page.goto(`${BASE}index.html`)
   await page.getByTestId('wren-launcher').click()
   return { page, calls, errors, ctx }
@@ -107,12 +114,28 @@ const tests = {
     assert.deepEqual(errors, [])
     return ctx
   },
+  'a popup opened from the page is contained: its outside request is aborted, and the site still answers inside it': async () => {
+    const { page, errors, ctx } = await open(reply(500, {}))
+    const target = 'https://evil.example/popup.html'
+    const [popup] = await Promise.all([
+      ctx.waitForEvent('page'),
+      page.evaluate((url) => window.open(url, '_blank'), target),
+    ])
+    for (let i = 0; i < 100 && !external.includes(target); i++) await page.waitForTimeout(50) // the abort is asynchronous
+    // The popup's outside request is the only one that left the site, and it was aborted, not answered.
+    assert.deepEqual(external, [target])
+    external = [] // expected here; any other outside request still fails the case
+    assert.deepEqual(errors, [])
+    return ctx
+  },
 }
 
 let failed = 0
 for (const [name, fn] of Object.entries(tests)) {
+  external = []
   try {
     await (await fn()).close()
+    if (external.length) throw new Error(`${external.length} request(s) left the site and were aborted:\n          ${external.join('\n          ')}`)
     console.log(`ok      ${name}`)
   } catch (e) {
     failed++
@@ -120,5 +143,6 @@ for (const [name, fn] of Object.entries(tests)) {
   }
 }
 await browser.close()
+console.log(`external requests aborted: ${abortedCount}`)
 console.log(`wren-ai.e2e: ${Object.keys(tests).length - failed} passed, ${failed} failed`)
 process.exitCode = failed ? 1 : 0

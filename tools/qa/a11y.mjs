@@ -8,6 +8,7 @@
 //   --impact=minor|moderate|serious|critical   minimum axe impact that counts (default minor)
 //   --fail-on=serious,critical   exit 1 only for axe violations at these impacts (and runs that could not complete);
 //                                other findings are still printed. Without it every finding exits 1.
+//                                Exits 2 (refuses to run) for an empty list, with --skip=axe, or with an --impact above a listed impact.
 //   --max-tabs=300   --json=report.json   --quiet   --help
 //
 // Checks per page, width and motion mode:
@@ -30,7 +31,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromiumLaunchOptions } from './chromium.mjs'
 import { inNextColumn, orderIssue } from './reading-order.mjs'
-import { parseFailOn, blockingFindings } from './a11y-gate.mjs'
+import { parseFailOn, blockingFindings, gateConflict } from './a11y-gate.mjs'
 
 process.env.DISABLE_TELEMETRY = '1'
 process.env.DO_NOT_TRACK = '1'
@@ -56,6 +57,8 @@ const withStates = !args['no-states']
 const quiet = !!args.quiet
 let failOn = null
 try { failOn = args['fail-on'] === undefined ? null : parseFailOn(args['fail-on'] === true ? '' : args['fail-on']) } catch (e) { console.error(e.message); process.exit(2) }
+const conflict = gateConflict(failOn, { skip: [...skip], impact: String(args.impact || 'minor') })
+if (conflict) { console.error(conflict); process.exit(2) }
 
 // ---------- pages ----------
 let pages
