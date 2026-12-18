@@ -117,9 +117,80 @@ test('sendTicket: no ticket yet, so one is created with the payload', async () =
   assert.deepEqual(io.calls, [T.FIND_URL, T.NEW_URL])
 })
 
-test('sendTicket: a create that returns no ticket name is a failure, with the fallback message', async () => {
+test('sendTicket: a 200 create reply with no ticket name is unknown, not a plain failure: the create may have committed', async () => {
+  for (const reply of [{ message: {} }, {}, { message: { name: '' } }, { message: { name: 7 } }]) {
+    const io = fakeIo(seq(NONE, reply))
+    await assert.rejects(T.sendTicket(REC, io), (e) => e.code === 'unknown' && e.message === T.UNKNOWN, JSON.stringify(reply))
+    assert.deepEqual(io.calls, [T.FIND_URL, T.NEW_URL])
+  }
+})
+
+test('makeSubmit: a 200 create reply with no ticket name leaves the request unknown (flagged, pending, not marked sent)', async () => {
+  const b = browserStore()
+  const unknownFlags = []
+  const marks = []
   const io = fakeIo(seq(NONE, { message: {} }))
-  await assert.rejects(T.sendTicket(REC, io), (e) => e.code === 'no-ticket' && e.message === T.FAILED)
+  const submit = T.makeSubmit({
+    ...b,
+    send: (saved) => T.sendTicket(saved, io),
+    setUnknown: (ref, on) => unknownFlags.push([ref, on]),
+    markSent: (ref, name) => marks.push([ref, name]),
+  })
+  await assert.rejects(submit(REC), (e) => e.code === 'unknown' && e.message === T.UNKNOWN)
+  assert.deepEqual(unknownFlags, [['AH-7K3M9Q', true]])
+  assert.deepEqual(marks, [])
+  assert.deepEqual(b.store.pending, { 'AH-7K3M9Q': T.fingerprint(REC) })
+})
+
+// --- owner lookup failures: any non-200, transport failure or malformed reply leaves the request unknown; no create ---
+
+test('owner lookup: a non-200 reply (401 guest not signed in, 403 no HD Customer role, 400, 5xx) is a failed lookup, unknown, and no create is sent', async () => {
+  for (const code of ['http-401', 'http-403', 'http-400', 'http-500', 'timeout', 'network']) {
+    const io = fakeIo((method) => (method === 'GET' ? Object.assign(new Error('x'), { code }) : assert.fail('no create after a failed lookup')))
+    await assert.rejects(T.sendTicket(REC, io), (e) => e.code === 'unknown' && e.message === T.UNKNOWN, code)
+    assert.deepEqual(io.calls, [T.FIND_URL], code)
+  }
+})
+
+test('owner lookup: a malformed 200 reply is a failed lookup, unknown, and no create is sent', async () => {
+  const malformed = [{}, { message: null }, { message: 'HD-TKT-0001' }, { message: {} }, { message: { ticket: 5 } }, { message: { ticket: '' } }, null, 'ok']
+  for (const reply of malformed) {
+    const io = fakeIo((method) => (method === 'GET' ? reply : assert.fail('no create after a malformed lookup')))
+    await assert.rejects(T.sendTicket(REC, io), (e) => e.code === 'unknown' && e.message === T.UNKNOWN, JSON.stringify(reply))
+    assert.deepEqual(io.calls, [T.FIND_URL], JSON.stringify(reply))
+  }
+})
+
+test('owner lookup: a lookup that says no ticket (ticket null) is the one reply that goes on to create', async () => {
+  const io = fakeIo(seq(NONE, CREATED('HD-TKT-0070')))
+  assert.equal(await T.sendTicket(REC, io), 'HD-TKT-0070')
+})
+
+test('owner lookup failure through the submit: unknown and flagged, never cleared, never marked sent', async () => {
+  const b = browserStore()
+  const unknownFlags = []
+  const marks = []
+  const io = fakeIo((method) => (method === 'GET' ? Object.assign(new Error('x'), { code: 'http-401' }) : assert.fail('no create')))
+  const submit = T.makeSubmit({
+    ...b,
+    send: (saved) => T.sendTicket(saved, io),
+    setUnknown: (ref, on) => unknownFlags.push([ref, on]),
+    markSent: (ref, name) => marks.push([ref, name]),
+  })
+  await assert.rejects(submit(REC), (e) => e.code === 'unknown' && e.message === T.UNKNOWN)
+  assert.deepEqual(unknownFlags, [['AH-7K3M9Q', true]], 'the flag is set, and never set to false by this attempt')
+  assert.deepEqual(marks, [])
+  assert.deepEqual(b.store.pending, { 'AH-7K3M9Q': T.fingerprint(REC) }, 'still pending for the retry')
+})
+
+test('owner lookup failure on a later visit: the create is not sent, and the reference is not settled or cleared', async () => {
+  for (const code of ['http-401', 'http-403', 'http-400', 'http-500']) {
+    const io = fakeIo((method) => (method === 'GET' ? Object.assign(new Error('x'), { code }) : assert.fail('no create')))
+    const res = await T.checkUnknown([REC], io)
+    assert.deepEqual(plain(res.found), {}, code)
+    assert.deepEqual(plain(res.settled), [], code + ': a failed lookup is not a refused create, so the flag stays')
+    assert.deepEqual(io.calls, [T.FIND_URL], code)
+  }
 })
 
 test('lookup by endpoint after the subject is edited: the ticket is still found, and no second ticket is made', async () => {

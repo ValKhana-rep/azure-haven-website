@@ -63,6 +63,18 @@ any create (double press and retry are idempotent).
 - Honesty on the connected build: when the send succeeds the saved view says "Sent to the Haven" and nothing is confirmed; when it
   fails the guest sees the fallback (sign in and send from My tickets, or phone the front desk). Blocked browser storage still
   means nothing is sent, and the form says so.
+- Owner lookup: `GET /api/method/ai_call_center.api.ticket_ref.find_my_ticket?ref=AH-XXXXXX` (ACC whitelisted, GET only; the
+  portal role HD Customer only). Reply shape `{message: {ticket}}`, where ticket is the guest's Helpdesk ticket name or null.
+  Codes: 200 with a valid shape is the answer (a name reuses that ticket; null goes on to the create); 401 guest not signed
+  in; 403 signed in without the HD Customer role; 400 malformed reference; any other non-200, a transport failure, or a
+  200 whose shape is not `{message: {ticket}}` is a failed lookup. A failed lookup leaves the request unknown: no create is
+  sent, the unknown flag is never cleared and the request is never marked sent.
+- Create reply: a 200 without a ticket name (`message.name`) is unknown too, since the create may have committed. A 4xx
+  refusal that is not a duplicate is a plain failure (no ticket made): the guest sees the fallback and it stays pending.
+- Unknown resolution by resend: on a later visit each unknown reference is sent again through the same lookup-then-create
+  path with the same reference (the server's one-ticket-per-reference rule decides). A ticket found is recorded as sent. A
+  refused create settles it as not sent (pending for a retry). Anything else, including a failed lookup, stays unknown.
+  No loop: one attempt per reference per page visit.
 - Open on the Hub (follow-up, not built here): the sign-in token is read from the portal page (`window.csrf_token` or the page
   boot); the Booking ticket type must exist; the Helpdesk API path must be reachable through the Hub proxy at the root.
 

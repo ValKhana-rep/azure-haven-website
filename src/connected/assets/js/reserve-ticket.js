@@ -98,21 +98,29 @@
     return FIND_URL + '?ref=' + encodeURIComponent(validRef(normRef(ref)))
   }
 
-  /** The ticket name for a reference, or null when this guest has none for it yet. Only a reply that names a ticket
-      counts: an empty or unclear reply is null, and a null never settles an unknown delivery by itself. */
+  /** The ticket name for a reference, or null when this guest has none for it yet. The reply is {message: {ticket}}, where
+      ticket is a name or null. Any other reply, and any non-200 or transport failure, is a failed lookup: it rejects with
+      code 'unknown', so nothing is created and the request stays unknown (never cleared, never marked sent). */
   function lookupTicket(ref, io) {
     return io.get(buildLookupUrl(ref)).then(function (reply) {
       var m = reply && reply.message
-      return m && typeof m.ticket === 'string' && m.ticket ? m.ticket : null
+      var shaped = !!m && typeof m === 'object' && Object.prototype.hasOwnProperty.call(m, 'ticket') &&
+        (m.ticket === null || (typeof m.ticket === 'string' && m.ticket !== ''))
+      if (!shaped) throw coded('unknown', UNKNOWN)
+      return m.ticket
+    }, function () {
+      throw coded('unknown', UNKNOWN)
     })
   }
 
   /**
    * Creates the ticket, unless this guest already has one for the reference. io.get(url) and io.post(path, body) return a
    * Promise of the JSON reply (they reject with err.code, and err.excType from the server's exc_type on an error reply).
-   * Resolves to the ticket name. A duplicate-reference refusal means an earlier create holds the reference (still
+   * Resolves to the ticket name. A failed owner lookup (any non-200, transport failure or malformed reply) rejects with
+   * 'unknown' and no create is sent. A duplicate-reference refusal means an earlier create holds the reference (still
    * processing, or done), so the owner lookup is asked again. A failure with no clear reply rejects with code 'unknown':
-   * the create may have happened. A refusal (4xx, not a duplicate) rejects as itself: no ticket was made.
+   * the create may have happened, and so may a 200 create reply with no ticket name. A refusal (4xx, not a duplicate)
+   * rejects as itself: no ticket was made.
    */
   function sendTicket(rec, io) {
     var ref = validRef(normRef(rec.ref))
@@ -121,7 +129,7 @@
       return io.post(NEW_URL, buildTicketPayload(rec)).then(
         function (made) {
           var doc = made && made.message
-          if (!doc || !doc.name) throw coded('no-ticket', FAILED)
+          if (!doc || typeof doc.name !== 'string' || !doc.name) throw coded('unknown', UNKNOWN) // may have committed
           return doc.name
         },
         function (err) {
