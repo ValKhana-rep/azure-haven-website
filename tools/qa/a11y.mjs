@@ -526,4 +526,5 @@ if (!grouped.size) {
 }
 if (notes.length && !quiet) console.log('\nnotes (states not present on these pages):\n' + [...new Set(notes)].map(n => '  ' + n).join('\n'))
 if (args.json) fs.writeFileSync(path.resolve(String(args.json)), JSON.stringify({ pages: pages.map(p => p.name), findings }, null, 2))
-process.exit(blocking.length ? 1 : 0)
+// exitCode, not exit(): the browser is closed above, and process.exit() can cut off piped stdout before the report is written.
+process.exitCode = blocking.length ? 1 : 0
