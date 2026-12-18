@@ -385,7 +385,69 @@ check('Hydrogen c785f27: any question about ages at the spa is unanswered', ['Wh
 check('Neon c785f27: answers main gave are kept', [["We have 4 people in our party, can we book a table at The Cascade?","the-cascade"],["Our party has 4 people, can we book a massage?","spa"],["Can 4 people in our party do the yard cooking class?","yard-cooking-class"],["I can't make my stay reservation, how do I book?","reserve"],["I can't make my massage appointment, how do I book?","spa"],["I can't make my booking today, can I call tomorrow?","reserve"],["Can we arrive early for our stay? We are a family of 4.","check-in-and-check-out"],["Does Mango Walk Villa have a plunge pool? We are a family of 4.","mango-walk-villa"],["Is there wifi in Blue Mahoe House for a family of 6?","blue-mahoe-house"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }))
 check('Sol 4f40df6: answers main gave are kept', [["Can I book Bamboo Deep Tissue for my parents and their friends? They are two couples.","bamboo-deep-tissue"],["I can't make my dinner reservation before I find out when dinner starts.","the-cascade"],["For a wedding party of 8 guests, what time do you serve dinner?","the-cascade"],["Can 4 guests fit in our room? We also need an airport transfer.","party-4"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }))
 check('Hydrogen 3f07119: fitting on a boat or at a table is not a room search', [["does an airport transfer fit 4 people?","airport-transfers"],["does the catamaran fit 8 people?","sunrise-catamaran"],["can The Cascade fit 6 people?","the-cascade"],["does the cooking class fit 6 people?","yard-cooking-class"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }) && wren.search('we are 2 adults and 2 kids, is the spa fit for kids?').type === 'none')
-check('Sol 3f07119: answers main gave are kept', [["We need a room for 5 guests: 3 adults, 2 kids (a 5-year-old and a 7-year-old).","party-5"],["Where can 6 of us spend the night after the wedding?","party-6"],["Will you have space for 6 of us overnight before our airport pickup?","party-6"],["I can't make my spa reservation over the phone. Is the spa open to day guests?","spa-day-guests"],["Where do you serve dinner? Is it safe to walk there after dark?","the-cascade"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }) && wren.search('Can my adult daughter and her child book a Bamboo Deep Tissue massage?').type === 'none' && wren.search('Will we get picked up at the hotel for the cooking class?').entry?.id !== 'airport-transfers')
+// Sol r2: the five bypasses, with link-level checks. Precedence: guards, then room, then meal and outlet, then party size.
+check('Sol r2 1: dairy-free is guarded, and the repair keeps the word (it is not read as "daily")', (() => {
+  const dairy = wren.analyze('dairy')
+  return dairy.length === 1 && dairy[0].t === 'dairy' && !dairy[0].known && wren.search('Can I book dinner at The Cascade for 4 people, dairy-free?').type === 'none' && wren.search('Can I book dinner if I am dairy-free?').type === 'none'
+})())
+check('Sol r2 2: a vegetarian dinner booking at The Cascade for 4 goes to the front desk, with no Cascade reservation link', (() => {
+  const r = wren.search('Can I book a vegetarian dinner at The Cascade for 4 people?')
+  const a = wren.noAnswer(r.topic)
+  return r.type === 'none' && !r.entry && a.links.some((l) => l.href === data.contact.phoneHref) && !a.links.some((l) => /item=the-cascade/.test(l.href))
+})())
+check('Sol r2 3: safety at dinner outside after dark goes to the front desk', wren.search('Is it safe for 4 people to eat dinner outside after dark?').type === 'none')
+check('Sol r2 4: a room for 4 near where lunch is served is the room answer, not a meal', (() => {
+  const r = wren.search('Can I get a room for 4 people near where lunch is served?')
+  return r.type === 'answer' && r.entry.id === 'party-4' && !r.entry.links.some((l) => /item=(firefly|the-cascade|sorrel)/.test(l.href))
+})())
+check('Sol r2 5: lunch for 4 at The Cascade, please, is served at Firefly, with no Cascade reservation link', (() => {
+  const r = wren.search('Lunch for 4 people at The Cascade, please')
+  return r.type === 'answer' && r.entry.links.some((l) => l.href === 'reserve.html?item=firefly-beach-kitchen') && !r.entry.links.some((l) => /item=the-cascade/.test(l.href) || /Request The Cascade/.test(l.label))
+})())
+check('Sol r2: dinner at Sorrel for 2 people is routed to the outlet that serves dinner, with no Sorrel reservation link', (() => {
+  const r = wren.search('Dinner at Sorrel for 2 people')
+  return r.type === 'answer' && r.entry.id === 'sorrel-and-sea-moss' && !r.entry.links.some((l) => /item=sorrel/.test(l.href)) && r.entry.links.some((l) => l.href === 'reserve.html?item=the-cascade')
+})())
+
+// Sol r2 matrix: every safety, diet and allergy word, with each of room, meal, outlet and party size, reaches the guard.
+const MX = []
+for (const ctx of ['a room for 4 people', 'dinner', 'at The Cascade', 'for 4 people']) {
+  for (const w of ['safe', 'unsafe', 'dangerous']) MX.push(['Is it ' + w + ' to book ' + ctx + '?', 'safety ' + w + ' / ' + ctx])
+  for (const w of ['vegan', 'vegetarian', 'plant-based', 'dairy-free', 'gluten-free']) MX.push(['Can I book ' + ctx + ' if I am ' + w + '?', 'diet ' + w + ' / ' + ctx])
+  for (const w of ['a nut allergy', 'allergic to shellfish', 'an intolerance to lactose', 'celiac disease']) MX.push(['Can I book ' + ctx + ' if I have ' + w + '?', 'allergy ' + w + ' / ' + ctx])
+}
+MX.forEach(([q, name]) => check('Sol r2 matrix (reaches the guard): ' + name, (() => { const r = wren.search(q); return r.type === 'none' && !r.entry })()))
+
+// Sol r2 adversarial: mixed intents, each routed as the precedence says. 'none' is the front desk; otherwise the entry id.
+const ADV = [
+  ['I want lunch and a room for 4 people', 'party-4'],
+  ['Can I get a room for 4 people near where lunch is served?', 'party-4'],
+  ['Is the room safe for 4 guests?', 'none'],
+  ['Lunch for 4 people at Sorrel, dairy-free', 'none'],
+  ['Dinner at Sorrel for 2 people', 'sorrel-and-sea-moss'],
+  ['Lunch for four at The Cascade please', 'the-cascade'],
+  ['Can I book a room for 4 people if I am dairy-free?', 'none'],
+  ['Brunch for 6 people, we are vegetarian', 'none'],
+  ['Can I book lunch at Firefly for 4 people, is it dangerous?', 'none'],
+  ['I have a nut allergy, can I book a room for 2?', 'none'],
+  ['Can a wedding party of 8 guests have lunch?', 'dining'],
+  ['Can I book a plant-based lunch for 3 people?', 'none'],
+  ['Can I get a vegan room for 4 people?', 'none'],
+  ['What time is lunch at The Cascade for 4 people?', 'the-cascade'],
+  ['Is there parking for 4 people for dinner?', 'none'],
+  ['What is the dinner menu like for vegetarians?', 'dining'],
+  ['Can I book a vegan massage for 2?', 'none'],
+  ['Do you sell reef-safe sunscreen?', 'what-to-pack'],
+  ['Are you vegan friendly?', 'dining'],
+  ['Can I book a table for 2 at The Cascade, I am allergic to nuts?', 'none'],
+]
+ADV.forEach(([q, want]) => check('Sol r2 adversarial: ' + q, (() => {
+  const r = wren.search(q)
+  return want === 'none' ? r.type === 'none' && !r.entry : r.type === 'answer' && r.entry.id === want
+})()))
+
+check('Sol 3f07119 (safety wins over dinner): a safety question about a meal goes to the front desk', wren.search('Where do you serve dinner? Is it safe to walk there after dark?').type === 'none')
+check('Sol 3f07119: answers main gave are kept', [["We need a room for 5 guests: 3 adults, 2 kids (a 5-year-old and a 7-year-old).","party-5"],["Where can 6 of us spend the night after the wedding?","party-6"],["Will you have space for 6 of us overnight before our airport pickup?","party-6"],["I can't make my spa reservation over the phone. Is the spa open to day guests?","spa-day-guests"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }) && wren.search('Can my adult daughter and her child book a Bamboo Deep Tissue massage?').type === 'none' && wren.search('Will we get picked up at the hotel for the cooking class?').entry?.id !== 'airport-transfers')
 check('Neon 3f07119: answers main gave are kept', [["Can we book massages for a wedding party of 6 people?","spa"],["Can a wedding party of 8 guests have lunch?","dining"],["Can our birthday party of 6 people book a catamaran tour?","sunrise-catamaran"],["What is included in Mango Walk Villa for a family of 4?","mango-walk-villa"],["I can't make my booking today, what time is check-in?","check-in-and-check-out"],["I can't make my dinner reservation yet, when is dinner?","the-cascade"],["Room for 8 people and 2 are kids","party-8"],["Villa for 5 people and one is a baby","party-5"],["Room for 4 adults and a 2-week-old newborn","party-5"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }) && wren.search('Do you have wheelchair accessible rooms for a family of 4?').type === 'none')
 check('Council R3 (Sol): booking questions get the reserve page or what a saved request is', [["Can I book online?","reserve"],["Is my booking confirmed?","request-status"],["Where is my booking?","request-status"],["Has my reservation been received?","request-status"],["How do I reserve the cooking class?","yard-cooking-class"],["Can I book a massage?","spa"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }))
 check('Hydrogen PR #22: specific booking questions keep their answers', [["How do I book a wedding?","events-and-weddings"],["How do I book Mango Walk Villa?","mango-walk-villa"],["How do I book a holiday package?","offers"],["How do I book a room for 4 people?","party-4"],["How do I request a reservation?","reserve"],["Can I book dinner online?","the-cascade"]].every(([q, want]) => { const r = wren.search(q); return r.type === 'answer' && r.entry.id === want }))

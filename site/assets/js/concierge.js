@@ -574,7 +574,9 @@
     var synList = Object.keys(CANON)
 
     function repair(word) {
-      // Returns {t, known}. word is one raw token.
+      // Returns {t, known}. word is one raw token. A guard word (dairy, safe, allergic) is kept as it is: a repair must not
+      // turn it into another word ('dairy' into 'daily') and so hide it from the guard.
+      if (isGuardWord(word) && !vocab[word] && !CANON[word]) return { t: word, known: false }
       var c = canon(word)
       if (vocab[c]) return { t: c, known: true }
       if (/^\d/.test(word) || word.length < 5 || COMMON[word] || COMMON[stem(word)]) return { t: c, known: false }
@@ -610,7 +612,7 @@
     }
 
     // Topics the site publishes nothing about. If the data ever gains one, it is in the vocabulary and this guard steps aside.
-    var UNPUBLISHED = { pet: 1, park: 1, parking: 1, wheelchair: 1, accessible: 1, accessibility: 1, gym: 1, visa: 1, passport: 1, insurance: 1, smoking: 1, smoke: 1, laundry: 1, tax: 1, taxes: 1, deposit: 1, payment: 1, pay: 1, card: 1, visa2: 1, disabled: 1, disability: 1, allergy: 1, allergies: 1, allergic: 1, diet: 1, dietary: 1, dairy: 1, celiac: 1, coeliac: 1, lactose: 1, gluten: 1, halal: 1, kosher: 1, casino: 1, nightclub: 1, conditioning: 1, aircon: 1, ac: 1 }
+    var UNPUBLISHED = { pet: 1, park: 1, parking: 1, wheelchair: 1, accessible: 1, accessibility: 1, gym: 1, visa: 1, passport: 1, insurance: 1, smoking: 1, smoke: 1, laundry: 1, tax: 1, taxes: 1, deposit: 1, payment: 1, pay: 1, card: 1, visa2: 1, disabled: 1, disability: 1, allergy: 1, allergies: 1, allergic: 1, intolerant: 1, intolerance: 1, diet: 1, dietary: 1, dairy: 1, celiac: 1, coeliac: 1, lactose: 1, gluten: 1, halal: 1, kosher: 1, casino: 1, nightclub: 1, conditioning: 1, aircon: 1, ac: 1 }
 
     // Topics with no published answer, and what to tell the guest about each.
     var UNKNOWN_TOPICS = [
@@ -819,6 +821,25 @@
     var SMALLTALK = /^(hi|hello|hey|hiya|good (morning|afternoon|evening)|yo|greetings|howdy|wah gwaan|wagwan|irie)\b[\s!.,?]*(wren)?[\s!.?]*$/i
     var THANKS = /^(thanks?|thank you|thx|cheers|nice one|ta|appreciate it|great thanks|perfect|brilliant|cool)\b[^a-z]*(wren)?[\s!.]*$/i
 
+    // Wren's router. Precedence, the first match wins:
+    //   1. trivial turns (empty, too long, small talk, thanks), then cancellation, whose published policy answer comes first
+    //   2. guards: safety questions, unpublished topics (allergy, diet, parking...), and a diet word with a booking or meal
+    //      request all go to the front desk. Each is matched on the raw words and on the spelling-repaired words, and the
+    //      repair never rewrites a guard word. Also kids at the spa and the topics the site does not publish.
+    //   3. fixed answers: how to book, request status and the demo. They already exclude room, meal and named-entry terms.
+    //   4. room: a question that asks for a room is answered by the room-capacity branch, even when a meal is mentioned.
+    //   5. meal and outlet validation: a meal is routed by mealRoute, which checks a named outlet against the outlets that serve it.
+    //   6. party size: a named entry with a bare number, events, getting there, then the stays that fit.
+    //   7. everything else: keyword search over the published answers.
+    // Guard words: the repair never rewrites one of them ('dairy' is not 'daily'), and the guard regexes below read them.
+    var SAFETY_WORDS = { safe: 1, safety: 1, unsafe: 1, dangerous: 1, danger: 1, crime: 1, crimes: 1 }
+    function isGuardWord(w) { return !!(UNPUBLISHED[w] || SAFETY_WORDS[w]) }
+    var SAFETY_RE = /\b(safe|safety|unsafe|dangerous|danger|crime|crimes)\b/
+    // A diet the kitchen would need to know: vegan, vegetarian, plant-based, pescatarian, or any food '-free' diet.
+    // 'alcohol-free' is a fact about the bar, not a diet, so it is not here.
+    var DIET_RE = /\b(vegans?|vegetarians?|pescatarians?|plant[\s-]based|(gluten|dairy|nut|nuts|peanut|lactose|egg|eggs|soy|soya|wheat|sugar|meat|fish|pork|shellfish|seafood|fat|animal|vegan|vegetarian|plant)[\s-]free)\b/
+    function stripReef(s) { return s.replace(/\breef[\s-]?safe\b/g, ' ') }
+
     function search(q) {
       q = String(q == null ? '' : q).trim()
       if (!q) return { type: 'empty' }
@@ -828,13 +849,6 @@
       // First of all, so that no other word in the question (a pet, a date, a deposit) can lead anywhere else.
       if (byId['cancellation-policy'] && asksToCancel(q)) return { type: 'answer', entry: byId['cancellation-policy'], score: 99, cov: 1, alts: [], tokens: [] }
       var lower0 = q.toLowerCase()
-      if (byId.demo && REAL_RE.test(lower0)) return { type: 'answer', entry: byId.demo, score: 99, cov: 1, alts: [], tokens: [] }
-      // 'Is my booking confirmed?', 'where is my reservation?': what a saved request is. 'Can I book online?': how to reserve.
-      if (byId['request-status'] && REQUEST_STATUS_RE.test(lower0)) return { type: 'answer', entry: byId['request-status'], score: 99, cov: 1, alts: [], tokens: [] }
-      if (byId.reserve && HOW_TO_BOOK_RE.test(lower0)) {
-        if (!namedEntry(q) && !NOT_ROOM_RE.test(lower0) && !EVENT_RE.test(lower0) && !PACKAGE_RE.test(lower0)) return { type: 'answer', entry: byId.reserve, score: 99, cov: 1, alts: [], tokens: [] }
-        q = q.replace(/\b(online|on (the|your) (web)?site)\b/gi, ' ') // 'can I book dinner online' is about dinner
-      }
       // Topics the site says nothing about are checked on the raw words before any stemmed matching: "smoke" must not
       // find "pimento-smoked snapper" (smoked is a different word, and the regex is whole-word).
       // 'our room', 'my villa', 'during our stay' says where, not what is asked for
@@ -848,26 +862,39 @@
       for (var u = 0; u < UNKNOWN_TOPICS.length; u++) {
         if (UNKNOWN_TOPICS[u][0].test(lower0)) return { type: 'none', tokens: [], topic: UNKNOWN_TOPICS[u][1] }
       }
+      // Guard tier, before any routing. Safety questions, unpublished topics (an allergy, a diet, parking) and a diet word with
+      // a booking or meal request go to the front desk. Each is matched on the raw words and on the spelling-repaired words.
+      var repaired = analyze(q)
+      var repairedText = repaired.map(function (x) { return x.t }).join(' ')
+      var guardTexts = [stripReef(lower0), stripReef(repairedText)]
+      function guardHit(re) { return guardTexts.some(function (s) { return re.test(s) }) }
+      if (guardHit(SAFETY_RE)) return { type: 'none', tokens: repaired }
+      if (repaired.some(function (x) { return !x.known && UNPUBLISHED[x.t] })) return { type: 'none', tokens: repaired }
+      var bookingOrMeal = MEAL_BOOK_RE.test(lower0) || PARTY_PEOPLE.test(lower0) || PARTY_FOR.test(lower0) || asksRoom
+      if (bookingOrMeal && guardHit(DIET_RE)) return { type: 'none', tokens: repaired }
+      if (byId.demo && REAL_RE.test(lower0)) return { type: 'answer', entry: byId.demo, score: 99, cov: 1, alts: [], tokens: [] }
+      // 'Is my booking confirmed?', 'where is my reservation?': what a saved request is. 'Can I book online?': how to reserve.
+      if (byId['request-status'] && REQUEST_STATUS_RE.test(lower0)) return { type: 'answer', entry: byId['request-status'], score: 99, cov: 1, alts: [], tokens: [] }
+      if (byId.reserve && HOW_TO_BOOK_RE.test(lower0)) {
+        if (!namedEntry(q) && !NOT_ROOM_RE.test(lower0) && !EVENT_RE.test(lower0) && !PACKAGE_RE.test(lower0)) return { type: 'answer', entry: byId.reserve, score: 99, cov: 1, alts: [], tokens: [] }
+        q = q.replace(/\b(online|on (the|your) (web)?site)\b/gi, ' ') // 'can I book dinner online' is about dinner
+      }
+      // Room intent wins: a room asked for is answered by the room-capacity branch below, even with a meal in the question.
+      // Meal and outlet validation: a named outlet is resolved first (mealRoute), so a meal it does not serve is never silently
+      // sent to another outlet. Any other named treatment, package or stay leaves the question to its own answer.
+      var meal = MEAL_RE.exec(lower0)
+      if (meal && !asksRoom && !MEAL_OTHER_RE.test(lower0) && !PACKAGE_RE.test(lower0) && !/\binclud/.test(lower0)) {
+        var namedMeal = namedEntry(q)
+        // A meal asked about (its times, where it is served), or booked, or a meal for a headcount ('lunch for 4 people') or at a
+        // named outlet ('lunch at The Cascade'). A wedding or event is about the event, so only its meal times reach the meal.
+        var mealWanted = MEAL_ASK_RE.test(lower0) || (!EVENT_RE.test(lower0) && (MEAL_BOOK_RE.test(lower0) || PARTY_PEOPLE.test(lower0) || (namedMeal && namedMeal.kind === 'outlet')))
+        if (mealWanted && (!namedMeal || namedMeal.kind === 'outlet')) return { type: 'answer', entry: mealRoute(meal[1], namedMeal), score: 99, cov: 1, alts: [], tokens: [] }
+      }
       // "Room for 4 people" asks for the stays that fit. Packages come only when the guest asks about them.
       // "The Cascade for four": a named restaurant, treatment, experience or package with a bare number is about that thing.
-      // Before any party-size return below: an unpublished topic (an allergy, a diet, parking) is the front desk's answer,
-      // whatever the headcount, named entry or outlet in the same question.
-      var earlyToks = analyze(q)
-      if (earlyToks.some(function (x) { return !x.known && UNPUBLISHED[x.t] })) return { type: 'none', tokens: earlyToks }
-      // A meal asked about or booked, checked before the party-size returns. A named outlet is resolved first (mealRoute), so
-      // a meal it does not serve is never silently sent to another outlet. Any other named treatment, package or stay leaves
-      // the question to its own answer.
-      var meal = MEAL_RE.exec(lower0)
-      // A booking of a meal is kept apart from rooms, events and other services; a question about meal times is not.
-      var mealBook = MEAL_BOOK_RE.test(lower0) && !asksRoom && !EVENT_RE.test(lower0) && !MEAL_OTHER_RE.test(lower0)
-      if (meal && (MEAL_ASK_RE.test(lower0) || mealBook) && !PACKAGE_RE.test(lower0) && !/\binclud/.test(lower0)) {
-        var namedMeal = namedEntry(q)
-        if (!namedMeal || namedMeal.kind === 'outlet') return { type: 'answer', entry: mealRoute(meal[1], namedMeal), score: 99, cov: 1, alts: [], tokens: [] }
-      }
       var forN = /\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten)\b/.test(lower0) && !ROOM_RE.test(lower0) && namedEntry(q)
       if (forN) return { type: 'answer', entry: forN, score: 99, cov: 1, alts: [], tokens: [] }
       var party = partySize(lower0, asksRoom)
-      if (party && !asksRoom && /\b(safe|safety|unsafe|dangerous|crime)\b/.test(lower0) && !/\breef[\s-]?safe\b/.test(lower0)) return { type: 'none', tokens: [] }
       // 'A wedding for 50 guests', 'can Blue Mahoe House host a reception for 60': an event headcount, not a room search.
       if (party && byId['events-and-weddings'] && EVENT_RE.test(lower0) && !namedEntry(q) && !NOT_ROOM_RE.test(lower0) && !PACKAGE_RE.test(lower0) && !/\b(spa|day guests?|restaurants?|eat|meals?|lunch|dinner|breakfast|massages?)\b/.test(lower0) && !(MEAL_RE.test(lower0) && MEAL_ASK_RE.test(lower0)) && (!asksRoom || (/\b(host|hold)\b/.test(lower0) && !/\b(rooms?|suites?|villas?|stays?|accommodations?|lodging|sleeps?)\b/.test(whereless))) && !(!asksRoom && GETTING_THERE.test(lower0))) return { type: 'answer', entry: byId['events-and-weddings'], score: 99, cov: 1, alts: [], tokens: [] }
       // 'a shuttle for four from the villa': the number is the party travelling, not a room or a package
