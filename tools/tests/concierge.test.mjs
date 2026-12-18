@@ -309,6 +309,17 @@ const cases = [
   // the owner's figures of 2026-12-17
   ['How far is it from Montego Bay?', 'airport-transfers'],
   ['How long is the cooking class?', 'yard-cooking-class'],
+  // S2-6: no published breakfast or brunch venue, so the front desk; no outlet is preselected
+  ['Can I book breakfast?', 'meal-breakfast'],
+  ['Can I reserve brunch?', 'meal-brunch'],
+  ['Can I book a table for breakfast?', 'meal-breakfast'],
+  ['Can I reserve brunch at Sorrel & Sea Moss?', 'sorrel-and-sea-moss'],
+  // S2-6: a named outlet that does not serve the meal keeps its own answer; the outlet that does is offered, never switched to
+  ['Can I book lunch at The Cascade?', 'the-cascade'],
+  ['Can I book dinner at Firefly Beach Kitchen?', 'firefly-beach-kitchen'],
+  ['Can I book dinner?', 'the-cascade'],
+  ['Can I book lunch?', 'firefly-beach-kitchen'],
+  ['Can I book a table for dinner?', 'the-cascade'],
 ]
 
 let failed = 0
@@ -373,6 +384,34 @@ check('the cooking class takes 5 hours', /\b5 hours\b/.test(wren.byId['yard-cook
 check('taxes, tips and all-inclusive: Wren says what the site does not say, with the front desk', [['Are taxes included?', /taxes, service charges or other fees/], ['Should I tip?', /tips are included/], ['Are you all inclusive?', /all-inclusive/]].every(([q, re]) => { const a = wren.noAnswer(wren.search(q).topic); return re.test(a.lines[0]) && /front desk/.test(a.lines[0]) && a.lines.join(' ').includes(data.contact.phone) }))
 check('the demo answer is the notice with the phone number, and the emails are marked as examples', wren.byId.demo.lines[0] === data.demoNotice && data.demoNotice.includes(data.contact.phone) && all0().split(data.contact.email).slice(1).every((t) => t.startsWith(' (example address)')))
 check('empty and too-long input are handled', wren.search('   ').type === 'empty' && wren.search('x'.repeat(501)).type === 'toolong')
+// S2-6 structural checks
+const preselects = (e) => e.links.filter((l) => /^reserve\.html\?item=/.test(l.href)).map((l) => l.href)
+check('S2-6: breakfast and brunch name no outlet and preselect none', ['Can I book breakfast?', 'Can I reserve brunch?', 'Can I book a table for breakfast?'].every((q) => {
+  const e = wren.search(q).entry
+  return preselects(e).length === 0 && !/Sorrel|Cascade|Firefly/.test(e.lines.join(' ')) && /front desk is open 24 hours/.test(e.lines.join(' ')) && !/Sorrel|Cascade|Firefly/.test(e.links.map((l) => l.label).join(' '))
+}))
+check('S2-6: Sorrel & Sea Moss is found by its published all-day menu only', (() => {
+  const words = (x) => wren.search(x).type === 'answer' && wren.search(x).entry.id === 'sorrel-and-sea-moss'
+  return words('Can I book an all-day menu item at Sorrel?') && !wren.byId['sorrel-and-sea-moss'].keys.split(' ').some((w) => /^(breakfast|brunch)$/.test(w))
+})())
+check('S2-6: lunch at The Cascade gives its real evening hours and offers Firefly, with no silent switch', (() => {
+  const e = wren.search('Can I book lunch at The Cascade?').entry
+  const t = e.lines.join(' ')
+  return e.id === 'the-cascade' && t.includes('6:00 pm – 10:30 pm') && /does not list lunch at The Cascade/.test(t) &&
+    /Firefly Beach Kitchen serves lunch/.test(t) && preselects(e).includes('reserve.html?item=firefly-beach-kitchen')
+})())
+check('S2-6: dinner at Firefly gives its lunch-only answer and offers The Cascade for dinner', (() => {
+  const e = wren.search('Can I book dinner at Firefly Beach Kitchen?').entry
+  const t = e.lines.join(' ')
+  return e.id === 'firefly-beach-kitchen' && /does not list dinner at Firefly Beach Kitchen/.test(t) && /The Cascade serves dinner: 6:00 pm – 10:30 pm/.test(t)
+})())
+check('S2-6: the FAQ check-in answer gives the Stay page phone wording, in every copy of it', (() => {
+  const t = wren.search('What time is check-in?').entry.lines.join(' ')
+  const faq = data.faq.items.find((f) => f.id === 'check-in-and-check-out')
+  return t.includes('Phone the front desk the day before you travel.') && !/write to the front desk/i.test(t) &&
+    faq.answer.includes('Phone the front desk the day before you travel.') && !/write to/i.test(faq.answer) &&
+    !wren.entries.some((e) => /write to the front desk the day before/i.test(e.lines.join(' ')))
+})())
 const none = wren.noAnswer()
 const noneText = none.lines.join(' ') + none.links.map((l) => l.href).join(' ')
 check('no-answer gives the front desk phone and email', noneText.includes(data.contact.phone) && noneText.includes(data.contact.email))

@@ -241,13 +241,18 @@
   /** An outlet's meal. Without hours in the data it is called a menu ("All-day menu"), so it cannot be read as hours. */
   function mealLabel(o) { return o.hours ? o.meal : o.meal.replace(/^all day$/i, 'All-day') + ' menu' }
 
-  /** The meal words an outlet is found by. Each outlet names only its own meal: "dinner" must find The Cascade, not the all-day kitchen. */
-  function outletMealWords(o) {
-    var m = String(o.meal || '').toLowerCase()
-    if (m === 'evening') return 'dinner supper evening night'
-    if (m === 'lunch') return 'lunch'
-    if (/^all day$/.test(m)) return 'breakfast brunch all day'
-    return m
+  var MEAL_WORD_RE = /\b(breakfast|brunch|lunch|dinner|supper)\b/
+  /** The meal words an outlet is found by: only the meals the site publishes for that outlet (its meal label, and a meal
+      named in its own hours, such as "The Cascade (dinner)"). "Dinner" must find The Cascade, not the all-day kitchen, and no
+      unpublished meal (breakfast or brunch at Sorrel & Sea Moss) is ever a keyword. */
+  function outletMealWords(o, hours) {
+    var words = [String(o.meal || '').toLowerCase()]
+    ;(hours || []).forEach(function (h) {
+      var place = String(h.place || '').toLowerCase()
+      var m = place.indexOf(String(o.name).toLowerCase()) === 0 && MEAL_WORD_RE.exec(place)
+      if (m) words.push(m[1])
+    })
+    return words.join(' ')
   }
 
   /** "8:00 am" -> "8 am". */
@@ -465,7 +470,7 @@
           desc: o.description,
           id: o.id, kind: 'outlet', title: o.name, question: 'Tell me about ' + o.name + '.',
           lines: [o.description, mealLabel(o) + (o.hours ? ': ' + o.hours : '') + '. ' + (o.hours ? '' : 'Ask the front desk for its hours. ') + 'Rated ' + o.rating.toFixed(1) + ' from ' + o.reviews + ' reviews. ' + String(o.priceLabel || '').trim() + ' ' + money(o.price) + unitWords(o) + '. ' + NOTE_CURRENCY],
-          keys: o.name + ' dining table book reservation ' + outletMealWords(o) + ' food rating review',
+          keys: o.name + ' dining table book reservation ' + outletMealWords(o, data.hours) + ' food rating review',
           links: [{ label: 'See the dining', href: 'dining.html' }, reserveLink(o.id, 'Request ' + o.name)], related: ['dining', 'hours']
         })
       })
@@ -630,6 +635,9 @@
     // "What time is breakfast?" asks for that meal's hours: the outlet that serves it, or what the site does say about it and the front desk when the data names none.
     var MEAL_RE = /\b(breakfast|brunch|lunch|dinner|supper)\b/
     var MEAL_ASK_RE = /\b(what time|times|when|hours?|opens?|closes?|served?|serving|where)\b/
+    var MEAL_BOOK_RE = /\b(book|booking|reserve|reservation|table|eat|order)\b/
+    // A meal in the same question as a service: "a massage after dinner" is about the massage.
+    var MEAL_OTHER_RE = /\b(massages?|spa|treatments?|tours?|class(es)?|catamaran|transfers?|taxis?|rituals?|wraps?|scrubs?|sessions?|trips?|excursions?|packages?)\b/
     function mealOutlet(meal) {
       var re = new RegExp('\\b' + (meal === 'supper' ? 'dinner' : meal) + '\\b', 'i')
       var hours = (data && data.hours) || []
@@ -657,6 +665,32 @@
       Object.keys(e).forEach(function (k) { copy[k] = e[k] })
       copy.lines = e.lines.concat(plain(frontDeskLine(data && data.contact)))
       copy.links = e.links.concat(frontDeskLinks(data && data.contact))
+      return copy
+    }
+    /** A meal question. With no outlet named: the outlet that publishes the meal, or the front desk answer. With an outlet
+        named: its own answer when it serves the meal; otherwise its own hours, then the outlet that does serve the meal
+        (never a silent switch). A meal no outlet publishes gets the front desk, whichever outlet is named. */
+    function mealRoute(meal, named) {
+      var mo = mealOutlet(meal)
+      if (!named) return mo && byId[mo.id] ? mealOutletAnswer(mo) : mealAnswer(meal)
+      if (mo && mo.id === named.id) return mealOutletAnswer(mo)
+      var e = byId[named.id]
+      var copy = {}
+      Object.keys(e).forEach(function (k) { copy[k] = e[k] })
+      copy.lines = e.lines.concat('The site does not list ' + meal + ' at ' + e.title + '.')
+      copy.links = e.links.slice()
+      if (mo && byId[mo.id]) {
+        copy.lines.push(mo.name + ' serves ' + meal + (mo.hours ? ': ' + mo.hours : ', and its hours are not published') + '.')
+        copy.links.push({ label: 'Request ' + mo.name, href: 'reserve.html?item=' + encodeURIComponent(mo.id) })
+        if (!mo.hours) {
+          copy.lines.push(plain(frontDeskLine(data && data.contact)))
+          copy.links = copy.links.concat(frontDeskLinks(data && data.contact))
+        }
+      } else {
+        copy.lines.push('No published venue serves ' + meal + '.', plain(frontDeskLine(data && data.contact)))
+        copy.links = copy.links.concat(frontDeskLinks(data && data.contact))
+      }
+      copy.lines = copy.lines.map(plain)
       return copy
     }
     // "I can't make it" is about cancelling only at the end of its clause, with a day, or for something booked. "Can't make it
@@ -829,12 +863,14 @@
         if (NOT_ROOM_RE.test(lower0)) { party = null; q = withoutParty(lower0) } // the number is not what it is about
       }
       if (party && !PACKAGE_RE.test(lower0) && !PRICE_RE.test(lower0)) return { type: 'answer', entry: partyAnswer(party, q), score: 99, cov: 1, alts: [], tokens: [] }
+      // A meal asked about or booked. A named outlet is resolved first (mealRoute), so a meal it does not serve is never
+      // silently sent to another outlet. Any other named treatment, package or stay leaves the question to its own answer.
       var meal = MEAL_RE.exec(lower0)
-      if (meal && MEAL_ASK_RE.test(lower0) && !PACKAGE_RE.test(lower0) && !/\binclud/.test(lower0) &&
-        !((data && data.outlets) || []).some(function (o) { return lower0.indexOf(o.name.toLowerCase()) >= 0 })) {
-        var mo = mealOutlet(meal[1])
-        if (mo && byId[mo.id]) return { type: 'answer', entry: mealOutletAnswer(mo), score: 99, cov: 1, alts: [], tokens: [] }
-        return { type: 'answer', entry: mealAnswer(meal[1]), score: 99, cov: 1, alts: [], tokens: [] }
+      // A booking of a meal is kept apart from rooms, events and other services; a question about meal times is not.
+      var mealBook = MEAL_BOOK_RE.test(lower0) && !asksRoom && !EVENT_RE.test(lower0) && !MEAL_OTHER_RE.test(lower0)
+      if (meal && (MEAL_ASK_RE.test(lower0) || mealBook) && !PACKAGE_RE.test(lower0) && !/\binclud/.test(lower0)) {
+        var namedMeal = namedEntry(q)
+        if (!namedMeal || namedMeal.kind === 'outlet') return { type: 'answer', entry: mealRoute(meal[1], namedMeal), score: 99, cov: 1, alts: [], tokens: [] }
       }
       // Questions the site publishes no answer to, checked on the raw words so a near-spelling (weather -> whether) or an
       // unrelated mention (reef-safe sunscreen) cannot produce a confident but wrong answer.

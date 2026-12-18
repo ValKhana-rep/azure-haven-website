@@ -437,7 +437,7 @@ const siteData = {
         id: "check-in-and-check-out",
         question: "What time is check-in and check-out?",
         answer:
-          "Check-in from 3:00 pm and check-out by 11:00 am. Early arrival and late departure can usually be arranged: write to the front desk the day before you travel.",
+          "Check-in from 3:00 pm and check-out by 11:00 am. Early arrival and late departure can usually be arranged. Phone the front desk the day before you travel.",
         // "usually" is not a policy. No fee or condition is stated (WI-08).
       },
       {
