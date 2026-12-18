@@ -678,7 +678,8 @@
       var copy = {}
       Object.keys(e).forEach(function (k) { copy[k] = e[k] })
       copy.lines = e.lines.concat('The site does not list ' + meal + ' at ' + e.title + '.')
-      copy.links = e.links.slice()
+      // The named outlet does not serve this meal, so its own reservation link is not offered (only its other links are kept).
+      copy.links = e.links.filter(function (l) { return !/^reserve\.html\?item=/.test(l.href) })
       if (mo && byId[mo.id]) {
         copy.lines.push(mo.name + ' serves ' + meal + (mo.hours ? ': ' + mo.hours : ', and its hours are not published') + '.')
         copy.links.push({ label: 'Request ' + mo.name, href: 'reserve.html?item=' + encodeURIComponent(mo.id) })
@@ -869,6 +870,9 @@
       // A booking of a meal is kept apart from rooms, events and other services; a question about meal times is not.
       var mealBook = MEAL_BOOK_RE.test(lower0) && !asksRoom && !EVENT_RE.test(lower0) && !MEAL_OTHER_RE.test(lower0)
       if (meal && (MEAL_ASK_RE.test(lower0) || mealBook) && !PACKAGE_RE.test(lower0) && !/\binclud/.test(lower0)) {
+        // An allergy, diet or other unpublished topic is checked before any outlet is returned: the front desk answers it.
+        var mealToks = analyze(q)
+        if (mealToks.some(function (x) { return !x.known && UNPUBLISHED[x.t] })) return { type: 'none', tokens: mealToks }
         var namedMeal = namedEntry(q)
         if (!namedMeal || namedMeal.kind === 'outlet') return { type: 'answer', entry: mealRoute(meal[1], namedMeal), score: 99, cov: 1, alts: [], tokens: [] }
       }

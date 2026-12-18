@@ -320,6 +320,15 @@ const cases = [
   ['Can I book dinner?', 'the-cascade'],
   ['Can I book lunch?', 'firefly-beach-kitchen'],
   ['Can I book a table for dinner?', 'the-cascade'],
+  // S2-6 review: a meal the site does not publish at a named outlet keeps that outlet's answer, with no reservation link for it
+  ['Can I reserve breakfast at Sorrel & Sea Moss?', 'sorrel-and-sea-moss'],
+  ['Can I book brunch at Sorrel?', 'sorrel-and-sea-moss'],
+  // S2-6 review: an allergy or diet question about a meal is the front desk's, never an outlet's reservation
+  ['Can I book dinner if I have a nut allergy?', 'none'],
+  ['Can I book dinner if I have a gluten allergy?', 'none'],
+  ['Can I book breakfast if I have a nut allergy?', 'none'],
+  ['Can I book lunch at Firefly Beach Kitchen with a gluten allergy?', 'none'],
+  ['Can I book dinner at The Cascade with a nut allergy?', 'none'],
 ]
 
 let failed = 0
@@ -405,6 +414,27 @@ check('S2-6: dinner at Firefly gives its lunch-only answer and offers The Cascad
   const t = e.lines.join(' ')
   return e.id === 'firefly-beach-kitchen' && /does not list dinner at Firefly Beach Kitchen/.test(t) && /The Cascade serves dinner: 6:00 pm – 10:30 pm/.test(t)
 })())
+check('S2-6 review: brunch or breakfast at Sorrel offers no Sorrel reservation link, only the front desk', ['Can I reserve brunch at Sorrel & Sea Moss?', 'Can I reserve breakfast at Sorrel & Sea Moss?', 'Can I book brunch at Sorrel?'].every((q) => {
+  const e = wren.search(q).entry
+  return e.id === 'sorrel-and-sea-moss' && preselects(e).length === 0 && !e.links.some((l) => /sorrel/i.test(l.href) || /Request Sorrel/.test(l.label)) &&
+    /The site does not list (brunch|breakfast) at Sorrel/.test(e.lines.join(' ')) && /front desk is open 24 hours/.test(e.lines.join(' ')) &&
+    e.links.some((l) => l.href === data.contact.phoneHref) && e.links.some((l) => l.href === 'contact.html')
+}))
+check('S2-6 review: lunch at The Cascade offers Firefly and the front desk, never The Cascade', (() => {
+  const e = wren.search('Can I book lunch at The Cascade?').entry
+  return e.id === 'the-cascade' && JSON.stringify(preselects(e)) === JSON.stringify(['reserve.html?item=firefly-beach-kitchen']) &&
+    !e.links.some((l) => /the-cascade/.test(l.href) || /Request The Cascade/.test(l.label)) &&
+    e.links[0].label !== 'Request The Cascade' && e.links.some((l) => l.href === data.contact.phoneHref) && e.links.some((l) => l.href === 'contact.html')
+})())
+check('S2-6 review: lunch at Firefly with a gluten allergy is a front desk answer, not a reservation', (() => {
+  const r = wren.search('Can I book lunch at Firefly Beach Kitchen with a gluten allergy?')
+  return r.type === 'none' && !r.entry
+})())
+check('S2-6 review: allergy and diet questions about meals reach the front desk, with its phone and email', ['Can I book dinner if I have a nut allergy?', 'Can I book dinner if I have a gluten allergy?', 'Can I book breakfast if I have a nut allergy?'].every((q) => {
+  const r = wren.search(q)
+  const a = wren.noAnswer(r.topic)
+  return r.type === 'none' && a.lines.join(' ').includes(data.contact.phone) && a.lines.join(' ').includes(data.contact.email) && a.links.some((l) => l.href === data.contact.phoneHref)
+}))
 check('S2-6: the FAQ check-in answer gives the Stay page phone wording, in every copy of it', (() => {
   const t = wren.search('What time is check-in?').entry.lines.join(' ')
   const faq = data.faq.items.find((f) => f.id === 'check-in-and-check-out')
