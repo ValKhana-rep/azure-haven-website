@@ -366,3 +366,136 @@ test('My stays state per saved request: sent, not yet sent, or none when withdra
   assert.equal(T.stayState('AH-2B4C6D', {}, false), 'unsent')
   assert.equal(T.stayState('AH-7K3M9Q', sent, true), 'none')
 })
+
+// --- S3-9 atomic reference: the create carries the reference, a duplicate is a lookup, an unclear reply is "checking" ---
+
+/** A Helpdesk stand-in with the server's rules: one ticket per reference (the ACC unique key), and an insert that can
+    still be processing when the client gives up. The lookup sees committed tickets only. */
+function slowInsertServer() {
+  const io = { calls: [], rows: [], finishers: {} }
+  const inFlight = {}
+  let n = 0
+  const duplicate = () => Promise.reject(Object.assign(new Error('exists'), { code: 'http-417', excType: 'UniqueValidationError' }))
+  io.post = (path, body) => {
+    io.calls.push(path)
+    if (path === T.LIST_URL) {
+      const ref = body.filters[0][3].slice(1, -1)
+      const hit = io.rows.find((r) => r.subject.includes(ref))
+      return Promise.resolve({ message: hit ? [{ name: hit.name }] : [] })
+    }
+    const ref = body.doc.acc_request_ref
+    if (io.rows.some((r) => r.ref === ref)) return duplicate()
+    if (inFlight[ref]) return inFlight[ref].then(duplicate) // waits for the insert in progress, as the unique index does
+    const name = 'HD-TKT-' + ++n
+    const insert = new Promise((resolve) => { io.finishers[ref] = () => resolve() })
+    inFlight[ref] = insert
+    insert.then(() => io.rows.push({ ref, name, subject: body.doc.subject }))
+    // the client gives up with no reply; the insert itself carries on in the server
+    return Promise.reject(Object.assign(new Error('timeout'), { code: 'timeout' }))
+  }
+  return io
+}
+
+test('the create carries the plain reference in acc_request_ref, and the subject still carries it', () => {
+  const body = T.buildTicketPayload({ ...REC, ref: ' ah-7k3m9q ' })
+  assert.equal(body.doc.acc_request_ref, 'AH-7K3M9Q')
+  assert.match(body.doc.subject, /AH-7K3M9Q/)
+})
+
+test('a create refused as a duplicate reference is a lookup: the existing ticket is returned, nothing is thrown', async () => {
+  const io = fakeIo((path) => (path === T.LIST_URL
+    ? { message: [] }
+    : Promise.reject(Object.assign(new Error('x'), { code: 'http-417', excType: 'UniqueValidationError' }))))
+  let lookups = 0
+  const origPost = io.post
+  io.post = (path, body) => {
+    if (path === T.LIST_URL && ++lookups === 2) { io.calls.push({ path, body }); return Promise.resolve({ message: [{ name: 'HD-TKT-0010' }] }) }
+    return origPost(path, body)
+  }
+  assert.equal(await T.sendTicket(REC, io), 'HD-TKT-0010')
+  assert.deepEqual(io.calls.map((c) => c.path), [T.LIST_URL, T.NEW_URL, T.LIST_URL])
+})
+
+test('a duplicate refusal with no ticket found after it is an unknown delivery, not a failed one', async () => {
+  const io = fakeIo((path) => (path === T.LIST_URL
+    ? { message: [] }
+    : Promise.reject(Object.assign(new Error('x'), { code: 'http-417', excType: 'UniqueValidationError' }))))
+  await assert.rejects(T.sendTicket(REC, io), (e) => e.code === 'unknown' && e.message === T.UNKNOWN)
+})
+
+test('a validation refusal (not a duplicate) is a plain failure: the create did not happen', async () => {
+  const io = fakeIo((path) => (path === T.LIST_URL
+    ? { message: [] }
+    : Promise.reject(Object.assign(new Error('bad'), { code: 'http-417', excType: 'ValidationError' }))))
+  await assert.rejects(T.sendTicket(REC, io), (e) => e.code === 'http-417')
+})
+
+test('a create with no reply (timeout, dropped connection or 5xx) is unknown; a 4xx refusal is not', async () => {
+  for (const code of ['timeout', 'network', 'http-502', 'http-504']) {
+    assert.equal(T.isAmbiguous({ code }), true, code)
+    const io = fakeIo((path) => (path === T.LIST_URL ? { message: [] } : Promise.reject(Object.assign(new Error('x'), { code }))))
+    await assert.rejects(T.sendTicket(REC, io), (e) => e.code === 'unknown' && e.message === T.UNKNOWN, code)
+  }
+  for (const code of ['http-403', 'http-417', 'no-session']) {
+    assert.equal(T.isAmbiguous({ code }), false, code)
+  }
+})
+
+test('Sol scenario: a create still processing when the client gives up, then a retry, gives ONE ticket', async () => {
+  const io = slowInsertServer()
+  // first attempt: the reply never comes, the insert is still running in the server
+  await assert.rejects(T.sendTicket(REC, io), (e) => e.code === 'unknown')
+  assert.equal(io.rows.length, 0, 'not committed yet')
+  // the retry starts while the insert is still in progress: its lookup finds nothing, its create waits on the reference
+  const retry = T.sendTicket(REC, io)
+  while (io.calls.filter((p) => p === T.NEW_URL).length < 2) await new Promise((r) => setTimeout(r, 0))
+  io.finishers['AH-7K3M9Q']() // the first insert commits now
+  assert.equal(await retry, 'HD-TKT-1')
+  assert.equal(io.rows.length, 1, 'the server holds one ticket')
+  assert.deepEqual(io.calls, [T.LIST_URL, T.NEW_URL, T.LIST_URL, T.NEW_URL, T.LIST_URL])
+})
+
+test('Sol scenario through the submit: the timed-out attempt is checking, the retry marks it sent, one ticket in total', async () => {
+  const b = browserStore()
+  const io = slowInsertServer()
+  const unknownFlags = []
+  const submit = T.makeSubmit({
+    ...b,
+    send: (saved) => T.sendTicket(saved, io),
+    setUnknown: (ref, on) => unknownFlags.push([ref, on]),
+    markSent() {},
+  })
+  await assert.rejects(submit(REC), (e) => e.code === 'unknown' && e.message === T.UNKNOWN)
+  assert.deepEqual(unknownFlags, [['AH-7K3M9Q', true]])
+  assert.deepEqual(b.store.pending, { 'AH-7K3M9Q': T.fingerprint(REC) }, 'still pending, so the retry reuses it')
+  const retry = submit(REC)
+  while (io.calls.filter((p) => p === T.NEW_URL).length < 2) await new Promise((r) => setTimeout(r, 0))
+  io.finishers['AH-7K3M9Q']()
+  const out = await retry
+  assert.equal(out.delivery, 'sent')
+  assert.equal(out.ticket, 'HD-TKT-1')
+  assert.equal(b.store.records.length, 1, 'no second saved copy')
+  assert.deepEqual(unknownFlags.at(-1), ['AH-7K3M9Q', false])
+  assert.equal(io.rows.length, 1)
+})
+
+test('checkUnknown on a later visit: a found ticket is sent, a missing one is cleared, a failed lookup stays unknown', async () => {
+  const io = {
+    post(path, body) {
+      const ref = body.filters[0][3].slice(1, -1)
+      if (ref === 'AH-7K3M9Q') return Promise.resolve({ message: [{ name: 'HD-TKT-0020' }] })
+      if (ref === 'AH-2B4C6D') return Promise.resolve({ message: [] })
+      return Promise.reject(Object.assign(new Error('down'), { code: 'network' }))
+    },
+  }
+  const res = await T.checkUnknown(['AH-7K3M9Q', 'AH-2B4C6D', 'AH-3C5D7E'], io)
+  assert.deepEqual(plain(res.found), { 'AH-7K3M9Q': 'HD-TKT-0020' })
+  assert.deepEqual(plain(res.cleared), ['AH-2B4C6D'])
+})
+
+test('My stays: a delivery with no clear reply shows checking, not not-sent; a sent one still shows sent', () => {
+  assert.equal(T.stayState('AH-2B4C6D', {}, false, ['AH-2B4C6D']), 'checking')
+  assert.equal(T.stayState('AH-2B4C6D', { 'AH-2B4C6D': 'HD-TKT-0030' }, false, ['AH-2B4C6D']), 'sent')
+  assert.equal(T.stayState('AH-2B4C6D', {}, true, ['AH-2B4C6D']), 'none')
+  assert.equal(T.stayState('AH-3C5D7E', {}, false, ['AH-2B4C6D']), 'unsent')
+})
