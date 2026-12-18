@@ -459,7 +459,13 @@ test('Sol 3: the fingerprint lease: the second tab waits for the first tab\'s cl
   const out = await pending
   assert.equal(out.ref, saved.ref, 'the waiting tab reuses the reference')
   assert.equal(w.records.length, 1, 'one saved record')
-  assert.equal(out.state, 'sent')
+  // a reused unowned draft is not sent by the form submit: it waits for the confirm line
+  assert.equal(out.state, 'draft')
+  assert.equal(w.server.posts.length, 0)
+  await t2.askSend(out.ref)
+  const sent = await t2.confirmSend(out.ref)
+  assert.equal(sent.state, 'sent')
+  assert.equal(w.server.posts.length, 1, 'one create after the confirm')
   assert.equal(t1.name, 't1')
 })
 
@@ -1058,7 +1064,8 @@ test('Neon 2: a stalled tab whose lease was taken over sends nothing; the takeov
   assert.equal(entryOf(w, REC.ref).lease.tab, 't1')
 
   w.advance(T.LEASE_MS + 1) // t1 stops renewing; its lease expires
-  const taken = await t2.run(REC.ref)
+  await t2.askSend(REC.ref) // an unowned entry: the takeover needs the confirm line
+  const taken = await t2.confirmSend(REC.ref)
   assert.equal(taken.state, 'sent')
   assert.equal(w.server.posts.length, 1, 't2 sent once')
 
@@ -1289,6 +1296,49 @@ test('(b) an owner\'s own unknown entry keeps Send now as a direct action (no un
 })
 
 // (c) copy: the copy action and its text
+
+test('(b) an unowned failed entry (A\x27s, unreachable) offers B only Send now as B: no retry, a click sends nothing, the confirm sends once as B', async () => {
+  const w = world()
+  w.user = USER_A
+  const t = tab(w, 't1')
+  w.server.onGet = (url) => (url.indexOf(T.FIND_URL) === 0 ? { status: 500, body: null } : undefined)
+  const failed = await t.submit(REC)
+  assert.equal(failed.state, 'failed')
+  assert.equal(entryOf(w, failed.ref).owner, null)
+  w.server.onGet = undefined
+  w.user = USER_B
+  assert.deepEqual(plain(t.view(failed.ref).actions), ['sendnow'], 'no retry or plain send for B')
+  await t.run(failed.ref) // the click path
+  assert.equal(w.server.posts.length, 0, 'a click sent nothing')
+  assert.equal(entryOf(w, failed.ref).owner, null)
+  await t.askSend(failed.ref)
+  assert.equal(w.server.posts.length, 0, 'Send now only asks')
+  assert.ok(t.view(failed.ref).text.indexOf(USER_B) !== -1, 'the confirm line names B')
+  const out = await t.confirmSend(failed.ref)
+  assert.equal(out.state, 'sent')
+  assert.equal(w.server.posts.length, 1, 'the confirm sends once')
+  assert.equal(w.server.posts[0].user, USER_B)
+  assert.equal(entryOf(w, failed.ref).owner, USER_B)
+})
+
+test('(b) an unowned draft entry (A\x27s) offers B only Send now as B: a click sends nothing, the confirm sends once as B', async () => {
+  const w = world()
+  w.user = null
+  const t = tab(w, 't1')
+  const saved = await w.booking.save(REC)
+  w.kv.set(T.ENTRY_PREFIX + saved.ref, JSON.stringify({ v: 2, ref: saved.ref, fp: T.fingerprint(REC), owner: null, state: 'draft',
+    ambiguous: false, postStarted: false, ticket: null, attempts: 0, lastCode: null, lease: null, updatedAt: w.clock.t, createdAt: w.clock.t }))
+  w.user = USER_B
+  assert.deepEqual(plain(t.view(saved.ref).actions), ['sendnow'], 'no plain send for B')
+  await t.run(saved.ref) // the click path
+  assert.equal(w.server.posts.length, 0, 'a click sent nothing')
+  await t.askSend(saved.ref)
+  const out = await t.confirmSend(saved.ref)
+  assert.equal(out.state, 'sent')
+  assert.equal(w.server.posts.length, 1, 'the confirm sends once')
+  assert.equal(w.server.posts[0].user, USER_B)
+  assert.equal(entryOf(w, saved.ref).owner, USER_B)
+})
 
 test('(c) the copy action is offered for an unowned entry, and its text lists the request facts', async () => {
   const w = world()

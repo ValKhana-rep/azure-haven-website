@@ -371,7 +371,7 @@
     function claimRef(record, fp) {
       return acquireFp(fp).then(function () {
         var reuse = findReusable(fp)
-        if (reuse) return reuse
+        if (reuse) return { ref: reuse, fresh: false }
         return Promise.resolve(env.booking.save(record)).then(function (saved) {
           var ref = normRef(saved && saved.ref)
           validRef(ref)
@@ -380,9 +380,9 @@
             attempts: 0, lastCode: null, lease: null, updatedAt: now(), createdAt: now(),
           })
           redraw()
-          return ref
+          return { ref: ref, fresh: true }
         })
-      }).then(function (ref) { releaseFp(fp); return ref }, function (err) { releaseFp(fp); throw err })
+      }).then(function (c) { releaseFp(fp); return c }, function (err) { releaseFp(fp); throw err })
     }
 
     /** Takes the send lease for a reference. Another tab's live lease, or a sent entry, gives the entry back unchanged. */
@@ -508,6 +508,8 @@
       }
       if (e0.state === 'sending' && e0.lease && e0.lease.until > now()) return Promise.resolve(e0)
       if (cur === null) return Promise.resolve(finish(ref, { state: 'needs_sign_in', lastCode: null }))
+      // An unowned entry is sent by a click only after its confirm line (askSend, then confirmSend), or when this form submit just created it.
+      if (e0.owner === null && !o.auto && !o.fresh && !o.confirmed) return Promise.resolve(e0)
       var rec = bookingRecord(ref)
       var withdrawn = isWithdrawn(rec)
       if (!rec || (withdrawn && !e0.ambiguous)) {
@@ -557,7 +559,7 @@
       if (submitting) return submitting
       var fp = fingerprint(record)
       submitting = claimRef(record, fp)
-        .then(function (ref) { return run(ref, { auto: false }) })
+        .then(function (c) { return run(c.ref, { auto: false, fresh: c.fresh }) })
         .then(function (e) { submitting = null; return resultFor(e) }, function (err) { submitting = null; throw err })
       return submitting
     }
@@ -622,7 +624,9 @@
         out.actions = ['copy']
         return out
       }
-      if (e.state === 'draft') { out.text = COPY.draft; out.actions = ['send'] }
+      // An unowned entry never gets a plain send or retry: its only send is "Send now as <user>", which asks first.
+      var unownedSend = e.owner === null ? (cur !== null ? ['sendnow'] : ['signin']) : null
+      if (e.state === 'draft') { out.text = COPY.draft; out.actions = unownedSend || ['send'] }
       else if (e.state === 'sending') { out.text = e.lease && e.lease.tab !== me ? COPY.otherTab : COPY.sending }
       else if (e.state === 'sent') {
         out.text = COPY.sent
@@ -637,13 +641,14 @@
         out.actions = ['signin']
         if (cur !== null) out.actions.push('sendnow')
         if (e.owner === null) out.actions.push('copy')
-        if (e.owner === null && asking && asking.ref === e.ref && asking.user === cur && cur !== null) {
-          out.text = COPY.confirmSend + cur + '?'
-          out.actions = ['confirmsend', 'cancelsend', 'copy']
-        }
       } else if (e.state === 'failed') {
         out.text = e.lastCode === 'unreachable' ? COPY.unreachable : COPY.refused
-        out.actions = e.lastCode === 'unreachable' ? ['retry'] : ['retry', 'phone']
+        var retry = unownedSend || ['retry']
+        out.actions = e.lastCode === 'unreachable' ? retry : retry.concat(['phone'])
+      }
+      if (e.owner === null && asking && asking.ref === e.ref && asking.user === cur && cur !== null && (e.state === 'draft' || e.state === 'failed' || e.state === 'needs_sign_in')) {
+        out.text = COPY.confirmSend + cur + '?'
+        out.actions = ['confirmsend', 'cancelsend', 'copy']
       }
       if (out.actions.indexOf('phone') !== -1) out.phone = COPY.phone + e.ref + '.'
       return out
@@ -666,7 +671,7 @@
       var cur = currentUser()
       if (!asking || asking.ref !== r || asking.user !== cur || cur === null) return Promise.resolve(readEntry(r))
       asking = null
-      return run(r, { auto: false })
+      return run(r, { auto: false, confirmed: true })
     }
     function cancelSend() { asking = null; redraw() }
 
