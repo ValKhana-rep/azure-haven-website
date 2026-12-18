@@ -1,16 +1,18 @@
-/* Wren's call panel, for the CONNECTED build only (generated from nothing else: this file is copied from src/connected/assets).
+/* Wren's call panel, for the CONNECTED build only (this file is copied from src/connected/assets; nothing else is generated from it).
    Classic deferred script, IIFE, shares only window.AH. It loads after the vendored call core (vendor/acc-call-core.js, which sets
    window.AccCall) and livekit-client (vendor/livekit-client.umd.js, which sets window.LivekitClient), and after concierge.js.
    It registers itself with AH.concierge.setCall(handler): that turns on the "Call front desk" chips, and handler.isCallRequest
    gives the typed-intent trigger. Without a concierge, or without the call core, it does nothing at all.
-   The call itself is the ACC core's join(): this file only asks POST /azure-haven/api/call-token (through wren-ai.js, the one
-   connected script that makes network requests) for { url, token } and draws
-   the panel. The token is never written to the page, the log or the console. Audio is the core's; hold music and the
-   reassurance chime are made here with Web Audio (no audio file is shipped).
+   Contract acc-receptionist/1 (docs/receptionist/contracts): the call starts from handler.start({ chat }), where chat is
+   window.AccWrenHistory.snapshot() taken by concierge.js. The token request is { v: 1, chat, page } (call-token-api.md section 2),
+   sent through wren-ai.js (the one connected script that makes network requests). A 201 reply { server_url, participant_token, ... }
+   becomes { url, token } for the core's join(). The token is never written to the page, the log or the console.
+   Audio is the core's; hold music and the reassurance chime are made here with Web Audio (no audio file is shipped).
    Also loadable in Node for tests (module.exports guard): require() it and read AH.wrenCall.
-   Test ids (research section E.1): wren-call, call-panel, call-state, call-timer, call-meter, call-dot, call-mute,
-   call-hangup, call-enable-audio, call-hold, call-hold-live, call-reassure, call-close, call-error, audio-sink.
-   Styles: src/connected/assets/css/call.css (connected pages only). */
+   Test ids (dom-contract.md sections 1 and 2): wren-call-start (chip), wren-call-panel (section), wren-call-state (the only
+   aria-live="polite" region), wren-call-notice (role=status inside it), wren-call-timer, wren-call-voice, wren-call-mute,
+   wren-call-hangup, wren-call-enable-audio, wren-call-hold-banner, wren-call-hold-timer, wren-call-ended (assertive),
+   wren-call-audio-sink (#audio-sink). Styles: src/connected/assets/css/call.css (connected pages only). */
 (function () {
   'use strict'
 
@@ -18,19 +20,21 @@
   var AH = HAS_DOM ? (window.AH = window.AH || {}) : {}
 
   // ------------------------------------------------------------------ constants (one block; the contract names live here)
-  var CALL_TOKEN_PATH = '/azure-haven/api/call-token' // POST; the connected site's token endpoint (S1-3)
-  var CONTEXT_MAX_BYTES = 4096 // the chat context sent with the token request, in UTF-8 bytes
+  var CONTRACT_VERSION = 'acc-receptionist/1'
+  var CALL_TOKEN_PATH = '/azure-haven/api/call-token' // POST; the connected site's token endpoint (call-token-api.md section 1)
+  var PAGE_PATTERN = /^\/[A-Za-z0-9\/_.-]*$/ // the schema's page pattern (call-token.request.schema.json)
+  var PAGE_MAX = 200
   var TOKEN_TIMEOUT_MS = 10000
   var REASSURE_EVERY_MS = 30000 // the pre-rendered reassurance and chime while the team member is being fetched
-  var CONFIRM_MS = 4000 // Hang up asks for a second press within this time
   var HOLD_LEVEL = 0.12 // hold music master gain
   var HOLD_DUCK = 0.03 // hold music gain under the reassurance chime
   var FADE_S = 0.8
   var METER_BARS = 8
   var TESTIDS = Object.freeze({
-    chip: 'wren-call', panel: 'call-panel', state: 'call-state', timer: 'call-timer', meter: 'call-meter', dot: 'call-dot',
-    mute: 'call-mute', hangup: 'call-hangup', enableAudio: 'call-enable-audio', hold: 'call-hold', reassure: 'call-reassure',
-    error: 'call-error', audioSink: 'audio-sink', live: 'call-hold-live', close: 'call-close',
+    chip: 'wren-call-start', panel: 'wren-call-panel', state: 'wren-call-state', notice: 'wren-call-notice',
+    timer: 'wren-call-timer', voice: 'wren-call-voice', mute: 'wren-call-mute', hangup: 'wren-call-hangup',
+    enableAudio: 'wren-call-enable-audio', holdBanner: 'wren-call-hold-banner', holdTimer: 'wren-call-hold-timer',
+    ended: 'wren-call-ended', audioSink: 'wren-call-audio-sink', close: 'wren-call-close', error: 'wren-call-error',
   })
   // The core's state names (acc-call-core.js STATES). Copy for each; the tests check that every state has a line.
   var STATE_COPY = Object.freeze({
@@ -39,14 +43,40 @@
     connected: 'Connected. The AI receptionist is listening.',
     'ai-speaking': 'The AI receptionist is speaking.',
     'ai-listening': 'The AI receptionist is listening.',
-    'on-hold': 'Please hold. The front desk has been asked to join.',
+    'on-hold': 'On hold.',
     reconnecting: 'The line dropped. Reconnecting…',
     ended: 'The call has ended.',
   })
-  var HOLD_TEXT = 'The front desk has been asked to join. Please stay on the line.'
+  // Hold copy by the core's holdKind (dom-contract.md section 4, guest panel): 'initial' or 'staff'.
+  var HOLD_COPY = Object.freeze({
+    initial: 'Connecting you with a team member. Please hold.',
+    staff: "You're on hold.",
+  })
   var REASSURE_TEXT = 'Still waiting for a team member. Thank you for holding.'
   var INTRO_TEXT = 'You are speaking to the AI receptionist. It is not a person, and it can bring in a member of the team.'
   var PANEL_TITLE = 'Call the AI receptionist'
+  // Copy for each error code of call-token.error.schema.json that this endpoint can return. Never a number, a key or a host.
+  var NOT_AVAILABLE = 'Calls are not available right now. You can still ask Wren, or request a reservation.'
+  var BUSY = 'The call line is busy. Please try again in a few minutes.'
+  var FAILED = 'The call could not be started. Please try again.'
+  var ERROR_COPY = Object.freeze({
+    origin_refused: 'Calls cannot be started from this page. Reload the page and try again.',
+    invalid_request: FAILED,
+    unknown_field: FAILED,
+    query_not_allowed: FAILED,
+    body_too_large: FAILED,
+    unsupported_media_type: FAILED,
+    method_not_allowed: FAILED,
+    admission_required: NOT_AVAILABLE,
+    admission_invalid: NOT_AVAILABLE,
+    admission_used: NOT_AVAILABLE,
+    rate_limited: 'Too many call attempts. Please wait a minute and try again.',
+    capacity: BUSY,
+    budget_stop: NOT_AVAILABLE,
+    budget_exhausted: NOT_AVAILABLE,
+    reconciliation_pending: 'The call line is being checked. Please try again in a few minutes.',
+    unavailable: 'The call service is unavailable right now. Please try again shortly.',
+  })
 
   // The typed requests that start the call. Each needs a direct ask for a person, staff or the front desk.
   var CALL_INTENT = /\bcall (?:the |our )?(?:front desk|reception|receptionist|staff)\b|\b(?:speak|talk) (?:to|with) (?:a |an |the |some |someone |somebody |a real |a live )?(?:someone|somebody|person|human|real person|front desk|reception|receptionist|staff|team|member of (?:the )?(?:team|staff))\b|\b(?:connect|put) me (?:through )?(?:to )?(?:a |the )?(?:person|someone|front desk|reception|staff|team)\b/i
@@ -58,59 +88,33 @@
     return typeof text === 'string' && text.length <= 500 && CALL_INTENT.test(text)
   }
 
-  function utf8Bytes(s) {
-    return unescape(encodeURIComponent(s)).length
+  /** The page path for the request: the call's start path, which must match the schema pattern (no query, no fragment). Else '/'. */
+  function pagePath(pathname) {
+    var p = typeof pathname === 'string' ? pathname : ''
+    if (p.charAt(0) !== '/') p = '/' + p
+    return PAGE_PATTERN.test(p) && p.length <= PAGE_MAX ? p : '/'
   }
 
-  /**
-   * The chat context for the token request: { who: 'guest' | 'wren', text } turns, oldest first. Control characters go, role
-   * markers go (so a guest cannot write "system:" into the context), e-mail addresses and phone-like numbers are redacted (the
-   * metadata transits LiveKit Cloud), and only the latest turns that fit CONTEXT_MAX_BYTES are kept. Returns a string. Pure.
-   */
-  function sanitiseContext(turns, maxBytes) {
-    var limit = maxBytes || CONTEXT_MAX_BYTES
-    if (!Array.isArray(turns)) return ''
-    var lines = []
-    for (var i = 0; i < turns.length; i++) {
-      var t = turns[i]
-      if (!t || typeof t.text !== 'string') continue
-      var text = t.text
-        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200F\u2028\u2029\uFEFF]/g, ' ')
-        .replace(/```|<\|[^|]*\|>|\[\/?INST\]/g, ' ')
-        .replace(/\b(?:system|assistant|developer|user|human|model|tool)\s*:/gi, '')
-        .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[email]')
-        .replace(/\+?\d[\d\s().-]{6,}\d/g, function (m) { return m.replace(/\D/g, '').length >= 9 ? '[number]' : m })
-        .replace(/[ \t]+/g, ' ')
-        .trim()
-      if (!text) continue
-      lines.push((t.who === 'wren' ? 'Wren' : 'Guest') + ': ' + text.slice(0, 1000))
-    }
-    var kept = []
-    var size = 0
-    for (var j = lines.length - 1; j >= 0; j--) {
-      var cost = utf8Bytes(lines[j]) + (kept.length ? 1 : 0)
-      if (size + cost > limit) break
-      kept.unshift(lines[j])
-      size += cost
-    }
-    return kept.join('\n')
-  }
-
-  /** The token reply as { url, token }, or throws. The url must be a wss:// or https:// URL; the token is a short string. Pure. */
+  /** The token reply mapped to { url, token } for the core's join(), or throws. Checked against call-token.response.schema.json. */
   function validateTokenReply(json) {
-    if (!json || typeof json !== 'object' || Array.isArray(json)) throw new Error('the call could not be started')
-    var url = json.url
-    var token = json.token
-    if (typeof url !== 'string' || !/^(?:wss|https):\/\/[^\s/]+\S*$/.test(url) || url.length > 300) throw new Error('the call could not be started')
-    if (typeof token !== 'string' || !token || token.length > 4096 || /\s/.test(token)) throw new Error('the call could not be started')
+    if (!json || typeof json !== 'object' || Array.isArray(json)) throw new Error(FAILED)
+    if (json.contract !== CONTRACT_VERSION) throw new Error(FAILED)
+    var url = json.server_url
+    var token = json.participant_token
+    if (typeof url !== 'string' || !/^wss:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?\/?$/.test(url)) throw new Error(FAILED)
+    if (typeof token !== 'string' || token.length < 16 || token.length > 8192 || /\s/.test(token)) throw new Error(FAILED)
     return { url: url, token: token }
   }
 
-  /** The message for a failed token request, by HTTP status. Pure. */
-  function callErrorFor(status) {
-    if (status === 404) return 'Calls are not available right now. You can still ask Wren, or request a reservation.'
-    if (status === 429 || status === 503) return 'The call line is busy. Please try again in a few minutes.'
-    return 'The call could not be started. Please try again.'
+  /**
+   * The message for a failed token request. code is the error code from the body ({ error } only); without a known code the
+   * HTTP status decides: 429 is rate limited, 503 is unavailable. Pure.
+   */
+  function callErrorFor(code, status) {
+    if (typeof code === 'string' && Object.prototype.hasOwnProperty.call(ERROR_COPY, code)) return ERROR_COPY[code]
+    if (status === 429) return ERROR_COPY.rate_limited
+    if (status === 503) return ERROR_COPY.unavailable
+    return FAILED
   }
 
   /** The meter bucket (0 to METER_BARS) for a level from the core (about 0 to 1). Pure. */
@@ -125,32 +129,70 @@
     return state === 'idle' || state === 'ended'
   }
 
-  /** What the hold live region says: the hold line when the line is on hold (the reassurance line when it repeats), else ''. Pure. */
-  function holdAnnouncement(onHold, reassuring) {
-    if (!onHold) return ''
-    return reassuring ? REASSURE_TEXT : HOLD_TEXT
+  /** The core's holdKind ('initial', 'staff' or null) as the contract's data-hold value. Pure. */
+  function normaliseHold(holdKind) {
+    return holdKind === 'initial' || holdKind === 'staff' ? holdKind : 'none'
+  }
+
+  /** What the notice says for a hold: the hold line for its kind, or the reassurance line on a repeat, or ''. Pure. */
+  function holdAnnouncement(holdKind, reassuring) {
+    var kind = normaliseHold(holdKind)
+    if (kind === 'none') return ''
+    return reassuring ? REASSURE_TEXT : HOLD_COPY[kind]
+  }
+
+  /** The end message for end.reason (dom-contract.md section 4). Pure. */
+  function endCopy(reason) {
+    return reason === 'staff_hangup' ? 'The team member ended the call.' : 'Call ended.'
   }
 
   /**
-   * A request function for the token endpoint: fn(context) resolves { url, token }. opts: send (a fetch-like function, for
-   * tests), AbortCtor (for tests), timeoutMs. The body is { context, page }; credentials are omitted (the endpoint is
-   * unauthenticated and private-network only, so no cookie is sent). Never logs or stores the reply.
+   * The fields the panel reads from room metadata (room-metadata.md): floor, end reason and the hold's elapsed time. Anything
+   * missing or of the wrong type gives the safe default. Pure.
+   */
+  function roomFields(raw) {
+    var out = { floor: 'none', endReason: '', holdElapsedMs: 0 }
+    if (typeof raw !== 'string' || !raw) return out
+    var doc
+    try { doc = JSON.parse(raw) } catch (e) { return out }
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return out
+    if (doc.floor === 'ai' || doc.floor === 'staff') out.floor = doc.floor
+    if (doc.end && typeof doc.end.reason === 'string') out.endReason = doc.end.reason.slice(0, 40)
+    var clock = doc.clock
+    if (clock && Number.isInteger(clock.hold_elapsed_ms) && clock.hold_elapsed_ms >= 0) out.holdElapsedMs = clock.hold_elapsed_ms
+    return out
+  }
+
+  /** mm:ss from milliseconds (floored; minutes may exceed 59). Pure. */
+  function formatMmSs(ms) {
+    var total = Math.max(0, Math.floor((Number(ms) || 0) / 1000))
+    var m = Math.floor(total / 60)
+    var s = total % 60
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s
+  }
+
+  /**
+   * A request function for the token endpoint: fn(chat) resolves { url, token }. The body is exactly { v: 1, chat, page } (an
+   * admission is added only when opts.admission is a string). opts: send (a fetch-like function, for tests), page, AbortCtor
+   * and timeoutMs (for tests). Credentials are omitted. Only a 201 is a success. Never logs or stores the reply.
    */
   function createTokenRequest(opts) {
     opts = opts || {}
     var send = opts.send
     var Abort = opts.AbortCtor || (typeof AbortController !== 'undefined' ? AbortController : null)
     var limit = opts.timeoutMs || TOKEN_TIMEOUT_MS
-    return function (context) {
+    return function (chat) {
       return new Promise(function (resolve, reject) {
         if (typeof send !== 'function') { reject(new Error('this browser cannot start a call')); return }
+        var body = { v: 1, chat: chat, page: pagePath(opts.page) }
+        if (typeof opts.admission === 'string') body.admission = opts.admission
         var controller = Abort ? new Abort() : null
         var finished = false
         var timer = setTimeout(function () {
           if (finished) return
           finished = true
           if (controller) controller.abort()
-          reject(new Error('the call could not be started. Please try again.'))
+          reject(new Error(FAILED))
         }, limit)
         function end(f, v) { if (finished) return; finished = true; clearTimeout(timer); f(v) }
         var pending
@@ -161,26 +203,24 @@
             cache: 'no-store',
             referrerPolicy: 'no-referrer',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({ context: String(context || ''), page: String(opts.page || '') }),
+            body: JSON.stringify(body),
             signal: controller ? controller.signal : undefined,
           }))
-        } catch (e) { end(reject, new Error('the call could not be started. Please try again.')); return }
+        } catch (e) { end(reject, new Error(FAILED)); return }
         pending.then(function (res) {
-          if (!res || res.status !== 200) throw new Error(callErrorFor(res && res.status))
-          return res.json()
-        }).then(function (json) {
-          end(resolve, validateTokenReply(json))
+          if (!res) throw new Error(FAILED)
+          if (res.status === 201) return res.json().then(validateTokenReply)
+          // Any other status: the body is { error: code } (call-token.error.schema.json), or nothing usable.
+          return Promise.resolve().then(function () { return res.json() }).catch(function () { return null }).then(function (err) {
+            throw new Error(callErrorFor(err && err.error, res.status))
+          })
+        }).then(function (mapped) {
+          end(resolve, mapped)
         }).catch(function (e) {
-          end(reject, e instanceof Error ? e : new Error('the call could not be started. Please try again.'))
+          end(reject, e instanceof Error ? e : new Error(FAILED))
         })
       })
     }
-  }
-
-  /** The page's name for the request (index.html for the folder itself). */
-  function pageName(pathname) {
-    var last = String(pathname || '').split('/').pop()
-    return last || 'index.html'
   }
 
   // ------------------------------------------------------------------ hold music and reassurance (Web Audio, procedural)
@@ -272,43 +312,52 @@
     return n
   }
 
+  function nowMs() {
+    return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now()
+  }
+
   function mountCall() {
     var core = null
     var panel = null
     var refs = {}
     var hold = null
+    var holding = 'none' // the hold kind the panel shows: 'none', 'initial' or 'staff'
     var reassureTimer = null
-    var confirmTimer = null
-    var confirming = false
+    var holdTickTimer = null
+    var holdBase = 0 // the hold's elapsed time from the metadata clock, and when it was read (clock.hold_elapsed_ms, room-metadata.md)
+    var holdAt = 0
+    var noticeSeq = 0
+    var fields = roomFields(null)
     var live = false // a call is up (not ended, not idle): beforeunload warns
     var currentState = 'idle' // the core's last state (or 'connecting' when a start is under way): decides whether Close shows
-    var reduceMotion = null
     var audioUnlocked = false
 
     function build() {
-      panel = el('section', { class: 'wren-call', id: 'wren-call-panel', 'aria-labelledby': 'wren-call-title', 'data-testid': TESTIDS.panel, hidden: '' })
+      panel = el('section', {
+        class: 'wren-call', id: 'wren-call-panel', 'aria-labelledby': 'wren-call-title', 'data-testid': TESTIDS.panel,
+        'data-call-state': 'idle', 'data-floor': 'none', 'data-hold': 'none', 'data-epoch': '0', hidden: '',
+      })
       refs.title = el('h2', { class: 'wren-call__title', id: 'wren-call-title', tabindex: '-1' }, PANEL_TITLE)
       panel.appendChild(refs.title)
       panel.appendChild(el('p', { class: 'wren-call__intro' }, INTRO_TEXT))
-      refs.state = el('p', { class: 'wren-call__state', 'aria-live': 'polite', 'data-testid': TESTIDS.state, 'data-state': 'idle' }, STATE_COPY.idle)
+      // The one polite live region: the state label. The notice (role=status) sits inside it, as dom-contract.md section 1 says.
+      refs.state = el('div', { class: 'wren-call__state', 'aria-live': 'polite', 'data-testid': TESTIDS.state })
+      refs.label = el('span', { class: 'wren-call__label' }, STATE_COPY.idle)
+      refs.notice = el('span', { class: 'wren-call__notice', role: 'status', 'data-testid': TESTIDS.notice })
+      refs.state.appendChild(refs.label)
+      refs.state.appendChild(refs.notice)
       panel.appendChild(refs.state)
-      refs.timer = el('p', { class: 'wren-call__timer', 'data-testid': TESTIDS.timer }, '00:00')
+      refs.timer = el('p', { class: 'wren-call__timer', role: 'timer', 'aria-label': 'Call time', 'aria-hidden': 'false', 'data-testid': TESTIDS.timer }, '00:00')
       panel.appendChild(refs.timer)
-      refs.meter = el('div', { class: 'wren-call__meter', 'aria-hidden': 'true', 'data-testid': TESTIDS.meter, 'data-level': '0' })
-      for (var i = 0; i < METER_BARS; i++) refs.meter.appendChild(el('span', { class: 'wren-call__bar' }))
-      panel.appendChild(refs.meter)
-      refs.dot = el('span', { class: 'wren-call__dot', 'aria-hidden': 'true', 'data-testid': TESTIDS.dot, hidden: '' })
-      panel.appendChild(refs.dot)
-      // The banner is shown and hidden with the hold. It is not the live region: the announcement lives in refs.live below.
-      refs.hold = el('div', { class: 'wren-call__hold', 'data-testid': TESTIDS.hold, hidden: '' })
-      refs.hold.appendChild(el('p', { class: 'wren-call__hold-text' }, HOLD_TEXT))
-      refs.reassure = el('p', { class: 'wren-call__reassure', 'data-testid': TESTIDS.reassure, hidden: '' }, REASSURE_TEXT)
-      refs.hold.appendChild(refs.reassure)
-      panel.appendChild(refs.hold)
-      // The hold live region. It is created once, here, and never hidden: a live region is announced only when it already
-      // exists and its text changes. setHold changes the text (announce) and never toggles this element.
-      refs.live = el('p', { class: 'wren-call__live visually-hidden', 'aria-live': 'polite', 'data-testid': TESTIDS.live })
-      panel.appendChild(refs.live)
+      refs.voice = el('div', { class: 'wren-call__voice', 'aria-hidden': 'true', 'data-testid': TESTIDS.voice, 'data-active': 'false', 'data-level': '0' })
+      for (var i = 0; i < METER_BARS; i++) refs.voice.appendChild(el('span', { class: 'wren-call__bar' }))
+      refs.voice.appendChild(el('span', { class: 'wren-call__dot' }))
+      panel.appendChild(refs.voice)
+      refs.banner = el('section', { class: 'wren-call__hold-banner', 'aria-label': 'On hold', 'data-testid': TESTIDS.holdBanner, hidden: '' })
+      refs.banner.appendChild(el('p', { class: 'wren-call__hold-text' }, 'On hold. Time on hold: '))
+      refs.holdTimer = el('span', { class: 'wren-call__hold-timer', role: 'timer', 'aria-label': 'Time on hold', 'data-testid': TESTIDS.holdTimer }, '00:00')
+      refs.banner.firstChild.appendChild(refs.holdTimer)
+      panel.appendChild(refs.banner)
       var actions = el('div', { class: 'wren-call__actions' })
       refs.enable = el('button', { type: 'button', class: 'wren-call__enable', 'data-testid': TESTIDS.enableAudio, hidden: '' }, 'Turn on sound')
       refs.mute = el('button', { type: 'button', class: 'wren-call__mute', 'aria-pressed': 'false', 'data-testid': TESTIDS.mute }, 'Mute')
@@ -319,9 +368,12 @@
       actions.appendChild(refs.hangup)
       actions.appendChild(refs.close)
       panel.appendChild(actions)
-      refs.error = el('p', { class: 'wren-call__error', role: 'alert', 'data-testid': TESTIDS.error, hidden: '' })
+      // Assertive regions stay in the page (empty when there is nothing to say), so a change is announced.
+      refs.ended = el('p', { class: 'wren-call__ended', 'aria-live': 'assertive', 'data-testid': TESTIDS.ended })
+      panel.appendChild(refs.ended)
+      refs.error = el('p', { class: 'wren-call__error', 'aria-live': 'assertive', 'data-testid': TESTIDS.error })
       panel.appendChild(refs.error)
-      refs.audio = el('div', { class: 'wren-call__audio', id: 'audio-sink', 'data-testid': TESTIDS.audioSink })
+      refs.audio = el('div', { class: 'wren-call__audio', id: 'audio-sink', 'data-testid': TESTIDS.audioSink, hidden: '' })
       panel.appendChild(refs.audio)
       document.body.appendChild(panel)
 
@@ -333,16 +385,9 @@
         if (!core || !core.room) return
         Promise.resolve(core.toggleMute()).then(function (on) { setMuted(on === false) }, function () {})
       })
+      // Hang up is immediate (dom-contract.md section 2).
       refs.hangup.addEventListener('click', function () {
         if (!core || !core.room) return
-        if (!confirming) {
-          confirming = true
-          refs.hangup.textContent = 'Confirm hang up'
-          refs.hangup.setAttribute('data-confirm', 'true')
-          confirmTimer = setTimeout(resetHangup, CONFIRM_MS)
-          return
-        }
-        resetHangup()
         Promise.resolve(core.hangUp()).catch(function () {})
       })
       // Close leaves the panel only when no call is up. Mid-call the only way out is Hang up (the button is hidden then too).
@@ -351,32 +396,12 @@
         dismiss()
       })
 
-      reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
-      applyMotion()
-      if (reduceMotion && reduceMotion.addEventListener) reduceMotion.addEventListener('change', applyMotion)
       window.addEventListener('beforeunload', function (ev) {
         if (!live) return
         ev.preventDefault()
         ev.returnValue = ''
         return ''
       })
-    }
-
-    function applyMotion() {
-      var reduced = !!(reduceMotion && reduceMotion.matches)
-      refs.meter.hidden = reduced
-      refs.dot.hidden = !reduced
-      panel.setAttribute('data-motion', reduced ? 'reduced' : 'full')
-    }
-
-    function resetHangup() {
-      confirming = false
-      if (confirmTimer) clearTimeout(confirmTimer)
-      confirmTimer = null
-      if (refs.hangup) {
-        refs.hangup.textContent = 'Hang up'
-        refs.hangup.removeAttribute('data-confirm')
-      }
     }
 
     /** Close shows only when no call is up. Every state change goes through here, so the button never lags the call. */
@@ -398,59 +423,89 @@
       }
     }
 
-    /** Sets the hold live region's text. Cleared first, so a repeat of the same line is announced again. */
-    function announce(text) {
-      refs.live.textContent = ''
-      setTimeout(function () { refs.live.textContent = text }, 100)
+    /** Sets the notice text. Cleared first and set on a later tick, so a repeat of the same line is announced again. */
+    function announceNotice(text) {
+      var seq = ++noticeSeq
+      refs.notice.textContent = ''
+      if (!text) return
+      setTimeout(function () { if (seq === noticeSeq) refs.notice.textContent = text }, 100)
     }
 
     function setMuted(muted) {
-      refs.mute.textContent = muted ? 'Unmute' : 'Mute'
       refs.mute.setAttribute('aria-pressed', muted ? 'true' : 'false')
+    }
+
+    function setVoice(level, active) {
+      refs.voice.setAttribute('data-level', String(level))
+      refs.voice.setAttribute('data-active', active ? 'true' : 'false')
     }
 
     function showError(text) {
       refs.error.textContent = text || ''
-      refs.error.hidden = !text
     }
 
-    function stopReassure() {
+    function startHoldTimers() {
+      holdBase = fields.holdElapsedMs
+      holdAt = nowMs()
+      refs.holdTimer.textContent = formatMmSs(holdBase)
+      holdTickTimer = setInterval(function () {
+        refs.holdTimer.textContent = formatMmSs(holdBase + nowMs() - holdAt)
+      }, 1000)
+      reassureTimer = setInterval(function () {
+        announceNotice(holdAnnouncement(holding, true))
+        if (hold) hold.chime()
+      }, REASSURE_EVERY_MS)
+    }
+
+    function stopHoldTimers() {
+      if (holdTickTimer) clearInterval(holdTickTimer)
       if (reassureTimer) clearInterval(reassureTimer)
+      holdTickTimer = null
       reassureTimer = null
     }
 
-    function setHold(on) {
-      if (on && !reassureTimer) {
-        refs.hold.hidden = false
-        refs.reassure.hidden = true
-        announce(holdAnnouncement(true, false))
-        if (hold) hold.start()
-        reassureTimer = setInterval(function () {
-          refs.reassure.hidden = false
-          announce(holdAnnouncement(true, true))
-          if (hold) hold.chime()
-        }, REASSURE_EVERY_MS)
-      } else if (!on && reassureTimer) {
-        stopReassure()
-        refs.hold.hidden = true
-        refs.reassure.hidden = true
-        announce(holdAnnouncement(false, false))
+    /** Applies the hold kind from the core. The notice is announced only when the kind changes, not on every state event. */
+    function applyHold(kind) {
+      panel.setAttribute('data-hold', kind)
+      if (kind === holding) return
+      var was = holding
+      holding = kind
+      if (kind === 'none') {
+        stopHoldTimers()
+        refs.banner.hidden = true
+        announceNotice('')
         if (hold) hold.stop()
+        return
       }
+      refs.banner.hidden = false
+      if (was === 'none') {
+        startHoldTimers()
+        if (hold) hold.start()
+      }
+      announceNotice(holdAnnouncement(kind, false))
+    }
+
+    /** Reads floor and the end reason from the room metadata the core holds (the only source for them). */
+    function refreshFields() {
+      if (core && core.room && typeof core.room.metadata === 'string') fields = roomFields(core.room.metadata)
     }
 
     function render(snap) {
       var state = snap.state
-      refs.state.textContent = STATE_COPY[state] || STATE_COPY.idle
-      refs.state.setAttribute('data-state', state)
       live = state !== 'idle' && state !== 'ended'
+      refs.label.textContent = STATE_COPY[state] || STATE_COPY.idle
+      panel.setAttribute('data-call-state', state)
+      panel.setAttribute('data-epoch', String(snap.epoch || 0))
       syncClose(state)
-      setHold(state === 'on-hold')
+      refreshFields()
+      panel.setAttribute('data-floor', fields.floor)
       if (state === 'ended') {
+        applyHold('none')
         setMuted(false)
-        resetHangup()
-        refs.meter.setAttribute('data-level', '0')
-        if (hold) hold.stop()
+        setVoice(0, false)
+        refs.ended.textContent = endCopy(fields.endReason)
+      } else {
+        applyHold(normaliseHold(snap.holdKind))
       }
     }
 
@@ -468,11 +523,16 @@
         },
       })
       core.on('state', function (snap) { render(snap) })
+      core.on('hold', function (h) {
+        panel.setAttribute('data-epoch', String(h.epoch || 0))
+        refreshFields()
+        applyHold(normaliseHold(h.holdKind))
+      })
       core.on('tick', function (text) { refs.timer.textContent = text })
       core.on('level', function (lv) {
         if (lv.key !== 'remote') return // the bars show the AI's voice, not the guest's microphone
-        refs.meter.setAttribute('data-level', String(levelBucket(lv.volume)))
-        refs.dot.setAttribute('data-active', levelBucket(lv.volume) > 0 ? 'true' : 'false')
+        var bucket = levelBucket(lv.volume)
+        setVoice(bucket, bucket > 0)
       })
       core.on('audio', function (a) { refs.enable.hidden = a.canPlayback === true || audioUnlocked })
       core.on('participants', function (list) {
@@ -502,20 +562,21 @@
         return true // already in a call: show it
       }
       refs.timer.textContent = '00:00'
-      refs.state.textContent = STATE_COPY.connecting
+      refs.ended.textContent = ''
+      refs.label.textContent = STATE_COPY.connecting
       syncClose('connecting') // a call is starting: no Close until it ends or fails
-      var context = sanitiseContext(opts && opts.turns)
       var request = createTokenRequest({
         send: function (u, init) { return AH.wrenAi && AH.wrenAi.postCallToken ? AH.wrenAi.postCallToken(u, init) : Promise.reject(new Error('this browser cannot start a call')) },
-        page: pageName(window.location.pathname),
+        page: window.location.pathname,
       })
-      var joined = c.join(function () { return request(context) })
-      joined.then(function () { refs.audio.setAttribute('data-connected', 'true') }, function (err) {
-        showError(err && err.message ? err.message : 'the call could not be started. Please try again.')
+      var chat = opts && opts.chat
+      var joined = c.join(function () { return request(chat) })
+      joined.catch(function (err) {
+        showError(err && err.message ? err.message : FAILED)
         live = false
-        setHold(false)
-        refs.state.textContent = STATE_COPY.idle // a failed start is not a call that ended
-        refs.state.setAttribute('data-state', 'idle')
+        applyHold('none')
+        refs.label.textContent = STATE_COPY.idle // a failed start is not a call that ended
+        panel.setAttribute('data-call-state', 'idle')
         syncClose('idle')
       })
       refs.title.focus()
@@ -531,19 +592,25 @@
   // ------------------------------------------------------------------ the exports, and the registration with the concierge
 
   var api = {
+    CONTRACT_VERSION: CONTRACT_VERSION,
     isCallRequest: isCallRequest,
-    sanitiseContext: sanitiseContext,
+    pagePath: pagePath,
     validateTokenReply: validateTokenReply,
     callErrorFor: callErrorFor,
     levelBucket: levelBucket,
     canDismiss: canDismiss,
+    normaliseHold: normaliseHold,
     holdAnnouncement: holdAnnouncement,
+    endCopy: endCopy,
+    roomFields: roomFields,
+    formatMmSs: formatMmSs,
     createTokenRequest: createTokenRequest,
     createHoldMusic: createHoldMusic,
     STATE_COPY: STATE_COPY,
+    HOLD_COPY: HOLD_COPY,
+    ERROR_COPY: ERROR_COPY,
     TESTIDS: TESTIDS,
     CALL_TOKEN_PATH: CALL_TOKEN_PATH,
-    CONTEXT_MAX_BYTES: CONTEXT_MAX_BYTES,
     REASSURE_EVERY_MS: REASSURE_EVERY_MS,
   }
   AH.wrenCall = api

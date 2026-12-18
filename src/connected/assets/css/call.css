@@ -1,7 +1,7 @@
 /* Wren's call panel, CONNECTED build only (dist-connected/assets/css/call.css). Loaded after site.css by the connected pages
    and nowhere else. It uses the site's tokens and components only (DESIGN.md sections 2, 6, 7): no hex, no new font sizes.
    The panel is the Wren panel's sibling: paper ground, one hairline sea-blue border, magenta only for the primary action
-   (Hang up) and the focus ring. Motion answers an action; reduced motion swaps the level meter for a dot and stops all of it. */
+   (Hang up) and the focus ring. Motion answers an action; reduced motion swaps the level bars for a dot and stops all of it. */
 @layer chrome {
   .wren-call {
     --pad: min(var(--s5), 6.5vw);
@@ -30,18 +30,24 @@
 
   .wren-call__title { margin: 0; font: 400 var(--step-2) / 1.1 var(--serif); }
   .wren-call__intro,
-  .wren-call__reassure,
-  .wren-call__hold-text { margin: 0; }
+  .wren-call__hold-text,
+  .wren-call__ended,
+  .wren-call__error { margin: 0; }
   .wren-call__intro { color: var(--fg-2); font-size: var(--step--2); }
-  .wren-call__state { margin: 0; font-weight: 500; }
+
+  /* the state label (the one polite live region) and the notice inside it (role=status) */
+  .wren-call__state { display: grid; gap: var(--s1); }
+  .wren-call__label { font-weight: 500; }
+  .wren-call__notice { display: block; color: var(--fg-2); font-size: var(--step--2); }
+
   .wren-call__timer {
     margin: 0;
     font: 400 var(--step-1) / 1 var(--serif);
     font-variant-numeric: tabular-nums;
   }
 
-  /* the level meter (full motion): eight bars, lit up to the level the core reports (data-level 0 to 8) */
-  .wren-call__meter { display: flex; align-items: flex-end; gap: 0.1875rem; block-size: 1.5rem; }
+  /* the voice (full motion): eight bars, lit to the level the core reports (data-level 0 to 8) */
+  .wren-call__voice { display: flex; align-items: flex-end; gap: 0.1875rem; block-size: 1.5rem; }
   .wren-call__bar {
     flex: 1 1 0;
     background: var(--rule);
@@ -56,35 +62,28 @@
   .wren-call__bar:nth-child(6) { block-size: 87%; }
   .wren-call__bar:nth-child(7) { block-size: 100%; }
   .wren-call__bar:nth-child(8) { block-size: 100%; }
-  .wren-call__meter[data-level="1"] .wren-call__bar:nth-child(-n + 1),
-  .wren-call__meter[data-level="2"] .wren-call__bar:nth-child(-n + 2),
-  .wren-call__meter[data-level="3"] .wren-call__bar:nth-child(-n + 3),
-  .wren-call__meter[data-level="4"] .wren-call__bar:nth-child(-n + 4),
-  .wren-call__meter[data-level="5"] .wren-call__bar:nth-child(-n + 5),
-  .wren-call__meter[data-level="6"] .wren-call__bar:nth-child(-n + 6),
-  .wren-call__meter[data-level="7"] .wren-call__bar:nth-child(-n + 7),
-  .wren-call__meter[data-level="8"] .wren-call__bar:nth-child(-n + 8) { background: var(--fg); }
+  .wren-call__voice[data-level="1"] .wren-call__bar:nth-child(-n + 1),
+  .wren-call__voice[data-level="2"] .wren-call__bar:nth-child(-n + 2),
+  .wren-call__voice[data-level="3"] .wren-call__bar:nth-child(-n + 3),
+  .wren-call__voice[data-level="4"] .wren-call__bar:nth-child(-n + 4),
+  .wren-call__voice[data-level="5"] .wren-call__bar:nth-child(-n + 5),
+  .wren-call__voice[data-level="6"] .wren-call__bar:nth-child(-n + 6),
+  .wren-call__voice[data-level="7"] .wren-call__bar:nth-child(-n + 7),
+  .wren-call__voice[data-level="8"] .wren-call__bar:nth-child(-n + 8) { background: var(--fg); }
 
-  /* the reduced-motion dot: a still ring that fills while the AI's voice is heard (data-active) */
-  .wren-call__dot {
-    display: block;
-    inline-size: 0.75rem;
-    block-size: 0.75rem;
-    border: 1.5px solid var(--fg);
-    border-radius: 50%;
-    background: transparent;
-  }
-  .wren-call__dot[data-active="true"] { background: var(--fg); }
+  /* the reduced-motion dot: a still ring that fills while the AI's voice is heard (data-active), shown instead of the bars */
+  .wren-call__dot { display: none; inline-size: 0.75rem; block-size: 0.75rem; border: 1.5px solid var(--fg); border-radius: 50%; background: transparent; }
+  .wren-call__voice[data-active="true"] .wren-call__dot { background: var(--fg); }
 
-  /* the hold banner: the front desk has been asked to join; the reassurance line appears every 30 seconds */
-  .wren-call__hold {
+  /* the hold banner: shown while the guest is on hold; the notice carries the hold line, the timer runs here */
+  .wren-call__hold-banner {
     display: grid;
     gap: var(--s2);
     padding: var(--s3);
     border: var(--hair) solid var(--rule);
     background: var(--tint);
   }
-  .wren-call__reassure { color: var(--fg-2); font-size: var(--step--2); }
+  .wren-call__hold-timer { font-variant-numeric: tabular-nums; font-weight: 600; }
 
   .wren-call__actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
   .wren-call button {
@@ -109,15 +108,17 @@
     color: var(--on-accent);
   }
   .wren-call__hangup:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-  .wren-call__hangup[data-confirm="true"] { background: var(--bg); color: var(--error); border-color: var(--error); }
-  .wren-call__hangup[data-confirm="true"]:hover:not(:disabled) { background: var(--bg); color: var(--error); }
   .wren-call__close { margin-inline-start: auto; }
   .wren-call__enable { border-style: dashed; }
-  .wren-call__error { margin: 0; color: var(--error); font-weight: 500; }
+  .wren-call__ended { color: var(--fg); font-weight: 500; }
+  .wren-call__error { color: var(--error); font-weight: 500; }
   .wren-call__audio { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; }
 
   @media (prefers-reduced-motion: reduce) {
     .wren-call button:active:not(:disabled) { transform: none; }
     .wren-call__bar { transition: none; }
+    .wren-call__voice { block-size: 0.75rem; align-items: center; }
+    .wren-call__bar { display: none; }
+    .wren-call__dot { display: block; }
   }
 }

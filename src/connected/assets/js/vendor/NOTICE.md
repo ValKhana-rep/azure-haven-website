@@ -1,12 +1,12 @@
 # Vendored files (do not edit)
 
-These files are copied, byte for byte, from the ACC shared call core (S2-1, branch `air/s2-1-call-core`, commit `080b659`
+These files are copied, byte for byte, from the ACC shared call core (S2-1, branch `air/s2-1-call-core`, commit `37737f5`
 of the ACC repository, path `apps/ai_call_center/ai_call_center/public/js/call/`). The website never edits them. A change
 starts in the ACC repository; the new bytes then come here with new pins in `src/lib/call-vendor.mjs`.
 
 | File | Source | SHA-256 |
 | --- | --- | --- |
-| `acc-call-core.js` | `acc-call-core.js` (IIFE, sets `window.AccCall`) | `92d2c17cdbcfeb2b2f039fb02c5b550b6cb1eadfc8de83c88e618d17419149ba` |
+| `acc-call-core.js` | `acc-call-core.js` (IIFE, sets `window.AccCall`) | `426f6da3eb83c211d2700407471dabd1149972f7e3b93c00de11d9f7865e8916` |
 | `acc-call-core.mjs` | `acc-call-core.mjs` (ES module wrapper, not loaded by the page) | `b7fd66f459578a5c2a7db08be4fb2e05058ed2dedc3cd1c263988936f3e6644c` |
 | `livekit-client.umd.js` | livekit-client 2.26.2, UMD bundle (sets `window.LivekitClient`) | `98f28b9999472f45fb933b1ee566fefb6abed399f8154345642fce8de4aa2494` |
 | `LICENSE-livekit-client` | Apache License 2.0, the licence text for livekit-client | `09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b` |
