@@ -49,6 +49,15 @@ jobs:
         # No Hub address, no :809x port, and no fetch( or XMLHttpRequest. The /help/ links are the point of this build.
         run: node tools/qa/guard.mjs connected dist-connected
 
+      - name: Wren AI end-to-end
+        # Offline: every request, the AI endpoint included, is answered by a stub inside the script. No AI key or network needed.
+        run: node tools/qa/wren-ai.e2e.mjs
+
+      - name: Accessibility gate
+        # Blocking: a serious or critical axe violation on the home, reserve or my-stays page fails ci.
+        # Other findings are printed but do not block (see the quality job for the full report).
+        run: node tools/qa/a11y.mjs --page=index,reserve,my-stays --fail-on=serious,critical
+
       - name: Pack the connected build
         run: tar -czf azure-haven-connected.tar.gz -C dist-connected .
 

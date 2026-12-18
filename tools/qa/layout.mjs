@@ -40,6 +40,8 @@ import zlib from 'node:zlib'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromiumLaunchOptions } from './chromium.mjs'
 import * as RULES from './layout-rules.mjs'
+import { REDIRECTS } from '../../src/lib/redirect.mjs'
+const REDIRECT_FILES = new Set(REDIRECTS.map((r) => `${r.from}.html`))
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const WIDTHS_ALL = [360, 390, 768, 1024, 1440, 1920]
@@ -648,7 +650,7 @@ async function runPrint(browser, file, name, o) {
 
 async function runAudit({ dir, out, pages, widths, shots, jobs }) {
   issues.length = 0; notes.length = 0
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.html')).map((f) => f.replace(/\.html$/, '')).sort()
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.html') && !REDIRECT_FILES.has(f)).map((f) => f.replace(/\.html$/, '')).sort() // redirect pages navigate away at once: no page to audit
   const names = pages ? pages.filter((p) => files.includes(p)) : files
   if (pages) for (const p of pages) if (!files.includes(p)) fail(p, '-', '-', 'missing', `${path.join(dir, p + '.html')} does not exist`)
   if (!names.length) fail('-', '-', '-', 'missing', `no .html files in ${dir}`)
