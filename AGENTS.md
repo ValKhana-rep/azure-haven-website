@@ -44,7 +44,7 @@ approves or rejects it, and an approval is recorded in the project profile below
 | Pre-PR command | None yet. A per-project check on the pre-PR machine is planned; CI is the check until then. |
 | Where lint, tests and builds must not run | The owner's laptop, including `node --test`, `node tools/build.mjs` and one-line node scripts. |
 | Code approved to run on the owner's laptop | none |
-| Jobs per PR run | 2 (`ci` and `quality`). No code scanning is visible in this repository. |
+| Jobs in one PR run, runners available, PRs in CI at once | 2 CI jobs (`ci` and `quality`) plus code scanning (2 or more jobs); about 20 runners shared with the other repositories; 2 PRs at once. |
 | Security files (clearance needed) | `src/connected/assets/js/reserve-ticket.js` (sign-in intent, session user, sending requests); `src/connected/assets/js/wren-call.js` and `src/lib/call-vendor.mjs` (call panel); `tools/qa/guard.mjs` (connected-build guard); `src/lib/connected-csp.mjs` and the `_headers` writer in `tools/build.mjs` (security headers); `src/connected/assets/js/wren-ai.js` (visitor messages sent to the assistant). |
 | Full Stop paths | `.github/`, `tools/deploy/`, `AGENTS.md`, credentials. |
 | Sensitive areas (coordinator clearance) | Reservation requests, sign-in, the help and call assistant, links to the Hub. |
