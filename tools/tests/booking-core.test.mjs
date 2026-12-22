@@ -611,6 +611,22 @@ describe('remove (delete from this browser)', () => {
     blockStorage()
     assert.throws(() => B.remove('AH-AAAAAA'), (e) => e.code === 'storage-unavailable')
   })
+  test('the last line of requestText and the mailto: "saved only in my browser" on the public site, neutral on the connected one (P-191)', () => {
+    const only = 'Saved only in my browser on the Azure Haven website; this email is the request.'
+    const also = 'Also saved in my browser on the Azure Haven website. If it was sent from there too, please treat both as one request.'
+    const notSaved = 'Not saved on the Azure Haven website; this message is the request.'
+    const last = (text) => text.split('\n').pop()
+    const r = rec('AH-AAAAAA')
+    assert.equal(last(B.requestText(r)), only)
+    assert.equal(last(B.requestText(r, false)), only)
+    assert.equal(last(B.requestText(r, true)), also)
+    // Only the last line differs, and a request without a reference was neither saved nor sent on either site.
+    assert.deepEqual(B.requestText(r, true).split('\n').slice(0, -1), B.requestText(r).split('\n').slice(0, -1))
+    for (const hub of [false, true]) assert.equal(last(B.requestText({ ...r, ref: '' }, hub)), notSaved)
+    const body = (url) => decodeURIComponent(url.split('&body=')[1])
+    assert.equal(body(B.requestMailto(r, 'stay@azurehaven.example')), B.requestText(r))
+    assert.equal(body(B.requestMailto(r, 'stay@azurehaven.example', true)), B.requestText(r, true))
+  })
   test('requestText carries the reference, the item and the dates, and no undefined', () => {
     const text = B.requestText({ ...rec('AH-AAAAAA'), transfer: true, quote: B.quote(data, { kind: 'stay', itemId: 'sea-grape-suite', arrive: '2026-12-20', depart: '2026-12-22', guests: 2 }) })
     assert.match(text, /^Reservation request AH-AAAAAA/)

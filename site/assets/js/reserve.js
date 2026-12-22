@@ -384,7 +384,7 @@
           if (!all[k] || /already passed in Jamaica|No start times are left|day guests book/.test(local[k])) all[k] = local[k]
         })
       }
-      if (!f.ack.checked) all.ack = storageOK ? 'Tick the box to confirm you understand this request is saved only in this browser.'
+      if (!f.ack.checked) all.ack = storageOK ? (root.getAttribute('data-delivery') === 'hub' ? 'Tick the box to confirm you understand this is a request, not a confirmed booking, and that it is sent to the Haven’s front desk only when you are signed in with your Haven guest login.' : 'Tick the box to confirm you understand this request is saved only in this browser.')
         : 'Tick the box to confirm you understand this request cannot be saved in this browser.'
       if (n === 'all') return all
       var out = {}
@@ -572,7 +572,7 @@
       rec.delivery = 'local'
       return rec
     }
-    function detailsText(rec) { return booking.requestText(rec) }
+    function detailsText(rec) { return booking.requestText(rec, root.getAttribute('data-delivery') === 'hub') }
     /** "From US$145 — price per person or per group to be confirmed" */
     function estimateWords(q) {
       return (q.estimate ? 'From ' : '') + money(q.total) + (q.totalNote ? ' — ' + q.totalNote : '')

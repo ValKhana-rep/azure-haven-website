@@ -3,6 +3,7 @@
   var AH = (window.AH = window.AH || {})
   var root = document.getElementById('my-stays')
   if (!root) return
+  var hub = root.getAttribute('data-delivery') === 'hub' // the connected build: chooses texts only
 
   var $ = function (sel) { return root.querySelector(sel) }
   var role = function (r) { return $('[data-role="' + r + '"]') }
@@ -83,7 +84,7 @@
     if (str(r.notes)) rows.push(['Note', str(r.notes)])
     var est = estimateText(r)
     if (est) rows.push(['Estimate', est])
-    rows.push(['Saved', iso(str(r.createdAt).slice(0, 10)) ? fmtDate(str(r.createdAt).slice(0, 10)) + ' (this browser only)' : 'This browser only'])
+    rows.push(['Saved', iso(str(r.createdAt).slice(0, 10)) ? fmtDate(str(r.createdAt).slice(0, 10)) + (hub ? ' (saved in this browser)' : ' (this browser only)') : hub ? 'Saved in this browser' : 'This browser only'])
     return rows.filter(function (x) { return x[1] })
   }
 
@@ -105,7 +106,7 @@
     Object.keys(r).forEach(function (k) { rec[k] = r[k] })
     try { rec.quote = B.quote(data, r) } catch (e) { rec.quote = null }
     var a = el('a', 'button button--secondary stay-record__email', 'Email this request (example address)')
-    a.href = B.requestMailto(rec, email)
+    a.href = B.requestMailto(rec, email, hub)
     a.setAttribute('data-testid', 'email-request')
     a.setAttribute('aria-label', 'Email this request (example address), reference ' + r.ref)
     return a
@@ -123,7 +124,7 @@
     var h = el('h3', 'stay-record__title', itemName(r))
     h.id = hid
     art.appendChild(h)
-    var kind = el('p', 'stay-record__kind', (own(KIND, r.kind) || 'Request') + ', reference ' + r.ref + (isWithdrawn(r) ? '. Withdrawn in this browser.' : '. Requested, saved in this browser only.'))
+    var kind = el('p', 'stay-record__kind', (own(KIND, r.kind) || 'Request') + ', reference ' + r.ref + (isWithdrawn(r) ? '. Withdrawn in this browser.' : hub ? '. Requested, saved in this browser.' : '. Requested, saved in this browser only.'))
     art.appendChild(kind)
 
     var dl = el('dl', 'stay-record__facts')

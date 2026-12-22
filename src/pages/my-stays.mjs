@@ -7,11 +7,11 @@ export default {
   scripts: ['booking-core.js', 'my-stays.js'],
   connectedScripts: ['reserve-ticket.js'], // connected build only: the sent or not-yet-sent line per saved request (S3-9)
   body: (data, ctx = {}) => html`
-<section class="my-stays" id="my-stays" aria-labelledby="my-stays-title" data-state="loading">
+<section class="my-stays" id="my-stays" aria-labelledby="my-stays-title" data-state="loading"${ctx.target === 'connected' ? html` data-delivery="hub"` : ''}>
   <header class="my-stays__head" data-hides-reserve-bar>
     <h1 id="my-stays-title">My stays</h1>
     <p class="my-stays__lede">${ctx.target === 'connected'
-      ? html`Requests saved in this browser are listed here. They are not sent to the Haven until you raise them in <a href="/help/my-tickets">My tickets</a>, where you sign in with your Haven guest login. Each one is a request, not a confirmed booking. To have the front desk act on a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a> ${data.contact.emailNote}.`
+      ? html`Requests saved in this browser are listed here. A request you save while signed in with your Haven guest login also goes to the front desk. One you save while signed out is not sent before you sign in. When you are signed in with the same guest login, this page says what we know about sending; <a href="/help/my-tickets">My tickets</a> is the sure place to check. Each one is a request, not a confirmed booking. To ask the front desk about a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a> ${data.contact.emailNote}.`
       : html`Requests you make on this site are kept in this browser only. There is no account, and nothing has been sent to the hotel. To have the front desk act on a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a> ${data.contact.emailNote}.`}</p>
     <p class="my-stays__currency">${data.policies.currency.notice}</p>
   </header>
@@ -74,7 +74,7 @@ export default {
       <p data-role="dialog-what"></p>
       <p data-role="dialog-policy" hidden></p>
       ${ctx.target === 'connected'
-        ? html`<p>It stays listed here, marked as withdrawn. This does not cancel anything with the Haven: if you have already sent it from <a href="/help/my-tickets">My tickets</a>, reply on your ticket to cancel; if you emailed or phoned the front desk about it, contact them to cancel.</p>`
+        ? html`<p>It stays listed here, marked as withdrawn. This does not cancel anything with the Haven: if it was already sent, reply on your ticket in <a href="/help/my-tickets">My tickets</a> to cancel; if you emailed or phoned the front desk about it, contact them to cancel.</p>`
         : html`<p>It stays listed here, marked as withdrawn. This does not cancel anything with the Haven: if you emailed or phoned the front desk about it, contact them to cancel.</p>`}
       <div class="my-stays__dialog-actions">
         <button value="keep" autofocus>Keep it</button>
@@ -88,7 +88,7 @@ export default {
       <h2 id="my-stays-delete-title">Delete this request from this browser?</h2>
       <p data-role="delete-what"></p>
       ${ctx.target === 'connected'
-        ? html`<p data-role="delete-note">This removes only the copy in this browser, with the name, email, phone and note saved in it. It cannot be undone. If you have already sent the request to the Haven, it stays there: to change or cancel it, reply on your ticket in <a href="/help/my-tickets">My tickets</a>.</p>`
+        ? html`<p data-role="delete-note">This removes only the copy in this browser, with the name, email, phone and note saved in it. It cannot be undone. If the request was already sent to the Haven, it stays there: to change or cancel it, reply on your ticket in <a href="/help/my-tickets">My tickets</a>.</p>`
         : html`<p data-role="delete-note">This removes the request, and the name, email, phone and note saved with it, from this browser. It cannot be undone. Nothing was sent to the Haven. If you have already emailed or phoned the front desk about it, contact them to cancel.</p>`}
       <div class="my-stays__dialog-actions">
         <button value="keep" autofocus>Keep it</button>

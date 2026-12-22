@@ -195,7 +195,9 @@ describe('connected target', () => {
     const pub = withoutScripts(read(SITE, 'policies.html'))
     for (const id of ['arrival', 'privacy']) {
       const section = con.slice(con.indexOf(`<section class="policy" id="${id}"`)).split('</section>')[0]
-      assert.match(section, /until you raise it in <a href="\/help\/my-tickets">My tickets<\/a>/, `#${id}: My tickets`)
+      assert.match(section, /signed in with your Haven guest login/, `#${id}: the guest login`)
+      assert.match(section, /not sent before you sign in/, `#${id}: signed out`)
+      assert.match(section, /in <a href="\/help\/my-tickets">My tickets<\/a>/, `#${id}: My tickets`)
       assert.match(section, /held in the Haven’s guest desk/, `#${id}: held in the guest desk`)
     }
     assert.match(con, /Ask Wren are sent to an AI service, so please do not include personal details\./)
@@ -220,7 +222,7 @@ describe('connected target', () => {
   })
 
   test('the Haven and FAQ pages are true for the connected build, and the public wording stays', () => {
-    assert.match(read(out, 'haven.html'), /nothing is sent to the hotel until you raise it in <a href="\/help\/my-tickets">My tickets<\/a>\./)
+    assert.match(read(out, 'haven.html'), /when you save it, it also goes to the front desk\. If not, it is not sent before you sign in\./)
     assert.match(read(SITE, 'haven.html'), /nothing is sent to the hotel\.<\/p>/)
     assert.match(read(out, 'faq.html'), /Ask Wren, which answers with AI help from this site’s published information,/)
     assert.match(read(SITE, 'faq.html'), /Ask Wren, which searches the answers on this site,/)
@@ -234,12 +236,61 @@ describe('connected target', () => {
     }
   })
 
-  test('the reserve copy says saving sends the request (Level 2), and that a request not yet sent says so', () => {
+  test('the reserve copy says saving sends the request (Level 2), and that the saved screen points to the status line', () => {
     const html = read(out, 'reserve.html')
-    assert.match(html, /Sent to the Haven when you save\./)
-    assert.match(html, /Saving sends your request to the Haven/)
-    assert.match(html, /Saved here, not yet sent\./)
+    assert.match(html, /Sent to the Haven when you save while signed in\./)
+    assert.match(html, /Saving sends your request to the Haven’s front desk when you are signed in with your Haven guest login\./)
+    assert.match(html, /When you save it while signed in with your Haven guest login, it goes to the Haven’s front desk/)
+    // The checkbox label and the message shown when it is not ticked make the same conditional promise.
+    assert.match(html, /that it is sent to the Haven’s front desk only when I am signed in with my Haven guest login\./)
+    assert.match(read(out, 'assets/js/reserve.js'), /that it is sent to the Haven’s front desk only when you are signed in with your Haven guest login\./)
+    assert.match(read(out, 'assets/js/reserve-ticket.js'), /If it is not sent then, you can send it from My stays within 24 hours of saving it\./)
+    assert.match(html, /<strong>Saved in this browser on this device\.<\/strong> When you are signed in with the same guest login, the status line on this page says what we know about sending it\. A request you save while signed out is not sent before you sign in\.<\/p>/)
+    // The block stays on screen after a send and after a sign-out, so it may only speak of how the request was saved.
+    assert.doesNotMatch(html, /If you are not signed in[^.]*not sent/)
+    assert.doesNotMatch(html, /not yet sent/)
+    assert.doesNotMatch(html, /until you raise it in/)
     assert.doesNotMatch(html, /saved only in this browser until you raise it in My tickets/)
+  })
+
+  test('no connected page says a request is sent only when the guest raises it by hand; the public pages still say nothing is sent (P-191)', () => {
+    for (const f of ['index.html', 'haven.html', 'my-stays.html', 'policies.html']) {
+      const html = read(out, f)
+      assert.doesNotMatch(html, /until you raise (it|them) in|[Oo]nce (you raise a request|raised)|sent it from <a/, f)
+      assert.match(html, /signed in with your Haven guest login/, f)
+      assert.match(html, /not sent before you sign in/, f)
+    }
+    assert.match(read(out, 'my-stays.html'), /id="my-stays"[^>]* data-delivery="hub"/)
+    assert.doesNotMatch(read(SITE, 'my-stays.html'), /data-delivery/)
+    assert.match(read(SITE, 'index.html'), /nothing is sent to the hotel until you write to us\./)
+    assert.match(read(SITE, 'my-stays.html'), /kept in this browser only\. There is no account, and nothing has been sent to the hotel\./)
+  })
+
+  test('the connected pages say what is sent, not that three details are all we ask (P-191)', () => {
+    // Everything a visitor sees comes before the page data block, the last element of the body (events.html has none).
+    const visible = (f) => read(out, f).split('id="ah-data"')[0]
+    for (const f of fs.readdirSync(out).filter((n) => n.endsWith('.html'))) assert.doesNotMatch(visible(f), /and nothing more/, f)
+    for (const f of ['index.html', 'haven.html', 'policies.html', 'reserve.html']) assert.match(visible(f), /\bnote\b/, f)
+    assert.match(read(out, 'policies.html'), /What is sent to us is those details, your request \(.*?\) and your note if you write one\./)
+    assert.match(read(SITE, 'policies.html'), /and nothing more\./)
+    assert.match(read(out, 'my-stays.html'), /When you are signed in with the same guest login, this page says what we know about sending; <a href="\/help\/my-tickets">My tickets<\/a> is the sure place to check\./)
+  })
+
+  test('a saved request says "only" in this browser on the public site alone, in My stays, the email and the copy (P-191)', () => {
+    for (const dir of [out, SITE]) {
+      const stays = read(dir, 'assets/js/my-stays.js')
+      assert.match(stays, /var hub = root\.getAttribute\('data-delivery'\) === 'hub'/)
+      assert.match(stays, /hub \? ' \(saved in this browser\)' : ' \(this browser only\)'\) : hub \? 'Saved in this browser' : 'This browser only'/)
+      assert.match(stays, /hub \? '\. Requested, saved in this browser\.' : '\. Requested, saved in this browser only\.'/)
+      assert.match(stays, /B\.requestMailto\(rec, email, hub\)/)
+      const reserve = read(dir, 'assets/js/reserve.js')
+      assert.match(reserve, /booking\.requestText\(rec, root\.getAttribute\('data-delivery'\) === 'hub'\)/)
+      // The public text on both sites: on the connected one reserve-ticket.js hides, then rewrites or removes this link.
+      assert.match(reserve, /ui\.saved\)\.href = booking\.requestMailto\(rec, contact\.email\)\n/)
+    }
+    assert.match(read(out, 'assets/js/reserve-ticket.js'), /AH\.booking\.requestMailto\(rec, email, true\)/)
+    assert.match(read(out, 'reserve.html'), /<div class="reserve" data-reserve data-delivery="hub">/)
+    assert.match(read(SITE, 'reserve.html'), /<div class="reserve" data-reserve data-delivery="local">/)
   })
 
   test('the connected output has no Hub address, no :809x port, no fetch( and no XMLHttpRequest', () => {
