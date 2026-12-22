@@ -32,9 +32,9 @@ and the merge queue. Its commands, in order:
 
 The required check is `ci`. The `quality` job (full accessibility and layout reports) is informational and never blocks.
 
-If code must run on the owner's laptop, ask the owner first. Give the exact command and the reason. The owner approves or
-rejects each request separately. Agents never run `node`, `npm`, `npx`, Python, builds, lint or tests there, not even a
-one-line script.
+By default no code runs on the owner's laptop: no `node`, `npm`, `npx`, Python, builds, lint or tests, not even a one-line
+script. If this project's design needs code to run there, the coordinator asks the owner once for the project. The owner
+approves or rejects it, and an approval is recorded in the project profile below. No approval is recorded today.
 
 ## Project profile
 
@@ -43,6 +43,7 @@ one-line script.
 | Fast check and required check | No separate fast check. Required check: `ci`. |
 | Pre-PR command | None yet. A per-project check on the pre-PR machine is planned; CI is the check until then. |
 | Where lint, tests and builds must not run | The owner's laptop, including `node --test`, `node tools/build.mjs` and one-line node scripts. |
+| Code approved to run on the owner's laptop | none |
 | Jobs per PR run | 2 (`ci` and `quality`). No code scanning is visible in this repository. |
 | Security files (clearance needed) | `src/connected/assets/js/reserve-ticket.js` (sign-in intent, session user, sending requests); `src/connected/assets/js/wren-call.js` and `src/lib/call-vendor.mjs` (call panel); `tools/qa/guard.mjs` (connected-build guard); `src/lib/connected-csp.mjs` and the `_headers` writer in `tools/build.mjs` (security headers); `src/connected/assets/js/wren-ai.js` (visitor messages sent to the assistant). |
 | Full Stop paths | `.github/`, `tools/deploy/`, `AGENTS.md`, credentials. |
