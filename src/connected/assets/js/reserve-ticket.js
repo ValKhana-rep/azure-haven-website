@@ -1080,7 +1080,7 @@
     var origGet = booking.get
     var origWithdraw = booking.withdraw
     var savedObserver = null
-    function mailtoFor(rec, email) { return AH.booking.requestMailto(rec, email) }
+    function mailtoFor(rec, email) { return AH.booking.requestMailto(rec, email, true) }
 
     // Legacy keys from the earlier build (never on main): removed on load, no migration.
     LEGACY_KEYS.forEach(function (k) { try { window.localStorage.removeItem(k) } catch (e) { /* nothing to remove */ } })

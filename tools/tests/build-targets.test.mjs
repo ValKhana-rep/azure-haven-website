@@ -236,7 +236,7 @@ describe('connected target', () => {
     }
   })
 
-  test('the reserve copy says saving sends the request (Level 2), and that a request not yet sent says so', () => {
+  test('the reserve copy says saving sends the request (Level 2), and that the saved screen points to the status line', () => {
     const html = read(out, 'reserve.html')
     assert.match(html, /Sent to the Haven when you save while signed in\./)
     assert.match(html, /Saving sends your request to the Haven’s front desk when you are signed in with your Haven guest login\./)
@@ -245,7 +245,8 @@ describe('connected target', () => {
     assert.match(html, /that it is sent to the Haven’s front desk only when I am signed in with my Haven guest login\./)
     assert.match(read(out, 'assets/js/reserve.js'), /that it is sent to the Haven’s front desk only when you are signed in with your Haven guest login\./)
     assert.match(read(out, 'assets/js/reserve-ticket.js'), /If it is not sent then, you can send it from My stays within 24 hours of saving it\./)
-    assert.match(html, /Saved here, not yet sent\./)
+    assert.match(html, /<strong>Saved in this browser on this device\.<\/strong> The status line on this page says what we know about sending it\./)
+    assert.doesNotMatch(html, /not yet sent/)
     assert.doesNotMatch(html, /until you raise it in/)
     assert.doesNotMatch(html, /saved only in this browser until you raise it in My tickets/)
   })
@@ -264,13 +265,29 @@ describe('connected target', () => {
   })
 
   test('the connected pages say what is sent, not that three details are all we ask (P-191)', () => {
-// Everything a visitor sees comes before the page data block, the last element of the body (events.html has none).
+    // Everything a visitor sees comes before the page data block, the last element of the body (events.html has none).
     const visible = (f) => read(out, f).split('id="ah-data"')[0]
     for (const f of fs.readdirSync(out).filter((n) => n.endsWith('.html'))) assert.doesNotMatch(visible(f), /and nothing more/, f)
     for (const f of ['index.html', 'haven.html', 'policies.html', 'reserve.html']) assert.match(visible(f), /\bnote\b/, f)
     assert.match(read(out, 'policies.html'), /What is sent to us is those details, your request \(.*?\) and your note if you write one\./)
     assert.match(read(SITE, 'policies.html'), /and nothing more\./)
-    assert.match(read(out, 'my-stays.html'), /When you are signed in with the same guest login, this page says whether a request was sent; <a href="\/help\/my-tickets">My tickets<\/a> is the sure place to check\./)
+    assert.match(read(out, 'my-stays.html'), /When you are signed in with the same guest login, this page says what we know about sending; <a href="\/help\/my-tickets">My tickets<\/a> is the sure place to check\./)
+  })
+
+  test('a saved request says "only" in this browser on the public site alone, in My stays, the email and the copy (P-191)', () => {
+    for (const dir of [out, SITE]) {
+      const stays = read(dir, 'assets/js/my-stays.js')
+      assert.match(stays, /var hub = root\.getAttribute\('data-delivery'\) === 'hub'/)
+      assert.match(stays, /hub \? ' \(saved in this browser\)' : ' \(this browser only\)'\) : hub \? 'Saved in this browser' : 'This browser only'/)
+      assert.match(stays, /hub \? '\. Requested, saved in this browser\.' : '\. Requested, saved in this browser only\.'/)
+      assert.match(stays, /B\.requestMailto\(rec, email, hub\)/)
+      const reserve = read(dir, 'assets/js/reserve.js')
+      assert.match(reserve, /booking\.requestText\(rec, root\.getAttribute\('data-delivery'\) === 'hub'\)/)
+      assert.match(reserve, /booking\.requestMailto\(rec, contact\.email, root\.getAttribute\('data-delivery'\) === 'hub'\)/)
+    }
+    assert.match(read(out, 'assets/js/reserve-ticket.js'), /AH\.booking\.requestMailto\(rec, email, true\)/)
+    assert.match(read(out, 'reserve.html'), /<div class="reserve" data-reserve data-delivery="hub">/)
+    assert.match(read(SITE, 'reserve.html'), /<div class="reserve" data-reserve data-delivery="local">/)
   })
 
   test('the connected output has no Hub address, no :809x port, no fetch( and no XMLHttpRequest', () => {

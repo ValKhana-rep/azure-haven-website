@@ -80,7 +80,7 @@ export default {
   <p>We have not written a privacy policy for this website yet. We will share how we handle your details on request, so ask the front desk. Until then, this is how the website behaves.</p>
   <ul class="policy__list">
     <li>A reservation request, and any draft you have not finished, is saved in this browser on this device. ${connected ? html`A request you save while signed in with your Haven guest login is also sent to us, and is then in ${tickets}. One you save while signed out is not sent before you sign in. A draft is not sent.` : 'Nothing is sent to us.'}</li>
-    <li>The request asks for ${p.reservation.requestFields.map((f) => f.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}${connected ? '. What is sent to us is those details, your request (what you chose, the dates or time, the guests, an airport transfer, whether you are staying with us, and the estimate) and your note if you write one' : ', and nothing more'}.</li>
+    <li>The request asks for ${p.reservation.requestFields.map((f) => f.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}${connected ? '. What is sent to us is those details, your request (its reference, what you chose, the dates or time, the guests, an airport transfer, whether you are staying with us, and the estimate) and your note if you write one' : ', and nothing more'}.</li>
     <li>You can see, withdraw and delete what is saved on <a href="${href('my-stays')}">My stays</a>. Clearing this browser’s site data removes it as well.</li>
     <li>The contact form opens your own email app with the message ready to send. It is not sent until you send it, from your account, to <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}.</li>
     ${connected

@@ -66,7 +66,7 @@ export default {
 <div class="reserve" data-reserve data-delivery="${hub ? 'hub' : 'local'}">
   <header class="reserve__intro">
     <h1 class="reserve__title">Request a <span class="reserve__title-word">reser&shy;va&shy;tion</span></h1>
-    <p class="reserve__lede">Request a stay, a holiday package, a treatment, a table or an experience. Three short steps; for your details we ask ${hub ? 'a name, an email and a phone number, and you can add a note. It is a request, not a confirmed booking. When you save it while signed in with your Haven guest login, it goes to the Haven’s front desk and shows in My tickets.' : 'only a name, an email and a phone number.'}</p>
+    <p class="reserve__lede">Request a stay, a holiday package, a treatment, a table or an experience. Three short steps; for your details we ask ${hub ? 'for a name, an email and a phone number, and you can add a note. It is a request, not a confirmed booking. When you save it while signed in with your Haven guest login, it goes to the Haven’s front desk and shows in My tickets.' : 'only a name, an email and a phone number.'}</p>
     ${demoNotice(data)}
     <p class="reserve__currency">Prices are in US dollars (USD).</p>
   </header>
@@ -249,7 +249,7 @@ export default {
       </div>
       <div class="reserve-honesty" data-delivery-local>
         ${hub
-          ? html`<p><strong>Saved here, not yet sent.</strong> This request is saved in this browser on this device. It is not sent to the Haven before you sign in with your Haven guest login.</p>
+          ? html`<p><strong>Saved in this browser on this device.</strong> The status line on this page says what we know about sending it. If you are not signed in with your Haven guest login, it is not sent before you sign in.</p>
         <p>To reach the front desk by email or phone instead: <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}, <a href="${c.phoneHref}">${c.phone}</a>.</p>`
           : html`<p><strong>Nothing has been sent. This request is saved only in this browser on this device.</strong></p>
         <p>Clearing this browser’s site data removes it. To reach the Haven, email or phone: <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}, <a href="${c.phoneHref}">${c.phone}</a> (front desk ${frontDesk}).</p>`}

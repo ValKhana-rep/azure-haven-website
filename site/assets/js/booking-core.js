@@ -473,8 +473,9 @@
     var who = [['Name', str(rec.name)], ['Email', str(rec.email)], ['Phone', str(rec.phone)], ['Note', str(rec.notes) || 'None']]
     return [{ title: 'Your request', step: 1, rows: what }, { title: 'Your details', step: 2, rows: who }]
   }
-  /** The plain-text request for an email body or a copy. rec.quote, when present, adds the estimate line. */
-  function requestText(rec) {
+  /** The plain-text request for an email body or a copy. rec.quote, when present, adds the estimate line. hub is true in
+      the connected build only, where the request may also have been sent from the site: it chooses the last line. */
+  function requestText(rec, hub) {
     var lines = ['Reservation request' + (rec && rec.ref ? ' ' + rec.ref : ''), '']
     requestRows(rec).forEach(function (grp) { grp.rows.forEach(function (r) { lines.push(r[0] + ': ' + r[1]) }) })
     var q = rec && rec.quote
@@ -482,14 +483,15 @@
       lines.push('Estimate: ' + (q.estimate ? 'From ' : '') + formatPrice(q.total) + (q.totalNote ? ' (' + q.totalNote + ')' : '') +
         ' (US dollars, USD; not a quote or a charge)')
     }
-    lines.push('', rec && rec.ref ? 'Saved only in my browser on the Azure Haven website; this email is the request.'
+    lines.push('', rec && rec.ref ? (hub ? 'Also saved in my browser on the Azure Haven website. If it was sent from there too, please treat both as one request.'
+      : 'Saved only in my browser on the Azure Haven website; this email is the request.')
       : 'Not saved on the Azure Haven website; this message is the request.')
     return lines.join('\n')
   }
   /** The mailto: target (address plus subject and body) for a saved or just-saved request. */
-  function requestMailto(rec, email) {
+  function requestMailto(rec, email, hub) {
     var subject = (rec && rec.ref ? 'Request ' + rec.ref + ': ' : 'Reservation request: ') + ((rec && rec.itemName) || '')
-    return 'mailto:' + email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(requestText(rec))
+    return 'mailto:' + email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(requestText(rec, hub))
   }
 
   /** What is in storage, without changing it: null when storage cannot be read, else whether the whole value is

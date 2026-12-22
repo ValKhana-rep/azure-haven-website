@@ -847,7 +847,7 @@ test('storage blocked: the form and the last screen never say the request is sav
   await reserve(p, 'sea-grape-suite')
   await runFlow(p, { ...CASES.stay.req, guests: 2 }, { max: 6, onStep: async (pp, i) => {
     const t = await bodyText(pp)
-    expect(!/Saved here, not yet sent|your request stays in this browser|request is saved only in this browser/i.test(t), `step ${i + 1} says the request is saved`)
+    expect(!/Saved in this browser on this device|your request stays in this browser|request is saved only in this browser/i.test(t), `step ${i + 1} says the request is saved`)
   } })
   await unsavedScreen(p, 'storage blocked')
 })

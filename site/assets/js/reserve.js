@@ -572,7 +572,7 @@
       rec.delivery = 'local'
       return rec
     }
-    function detailsText(rec) { return booking.requestText(rec) }
+    function detailsText(rec) { return booking.requestText(rec, root.getAttribute('data-delivery') === 'hub') }
     /** "From US$145 — price per person or per group to be confirmed" */
     function estimateWords(q) {
       return (q.estimate ? 'From ' : '') + money(q.total) + (q.totalNote ? ' — ' + q.totalNote : '')
@@ -711,7 +711,7 @@
       $('[data-reserve-ref-block]', ui.saved).hidden = !hasRef
       $('[data-reserve-reference]', ui.saved).textContent = rec.ref || ''
       $('[data-reserve-my-stays]', ui.saved).hidden = !hasRef
-      $('[data-reserve-mailto]', ui.saved).href = booking.requestMailto(rec, contact.email)
+      $('[data-reserve-mailto]', ui.saved).href = booking.requestMailto(rec, contact.email, root.getAttribute('data-delivery') === 'hub')
       renderSummary($('[data-reserve-saved-summary]', ui.saved), rec, false)
       var est = rec.quote && typeof rec.quote.total === 'number'
       if (est) {
