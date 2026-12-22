@@ -195,7 +195,9 @@ describe('connected target', () => {
     const pub = withoutScripts(read(SITE, 'policies.html'))
     for (const id of ['arrival', 'privacy']) {
       const section = con.slice(con.indexOf(`<section class="policy" id="${id}"`)).split('</section>')[0]
-      assert.match(section, /until you raise it in <a href="\/help\/my-tickets">My tickets<\/a>/, `#${id}: My tickets`)
+      assert.match(section, /signed in with your Haven guest login/, `#${id}: the guest login`)
+      assert.match(section, /not sent before you sign in/, `#${id}: signed out`)
+      assert.match(section, /in <a href="\/help\/my-tickets">My tickets<\/a>/, `#${id}: My tickets`)
       assert.match(section, /held in the Haven’s guest desk/, `#${id}: held in the guest desk`)
     }
     assert.match(con, /Ask Wren are sent to an AI service, so please do not include personal details\./)
@@ -220,7 +222,7 @@ describe('connected target', () => {
   })
 
   test('the Haven and FAQ pages are true for the connected build, and the public wording stays', () => {
-    assert.match(read(out, 'haven.html'), /nothing is sent to the hotel until you raise it in <a href="\/help\/my-tickets">My tickets<\/a>\./)
+    assert.match(read(out, 'haven.html'), /when you save it, it also goes to the front desk\. If not, it is not sent before you sign in\./)
     assert.match(read(SITE, 'haven.html'), /nothing is sent to the hotel\.<\/p>/)
     assert.match(read(out, 'faq.html'), /Ask Wren, which answers with AI help from this site’s published information,/)
     assert.match(read(SITE, 'faq.html'), /Ask Wren, which searches the answers on this site,/)
@@ -239,7 +241,21 @@ describe('connected target', () => {
     assert.match(html, /Sent to the Haven when you save\./)
     assert.match(html, /Saving sends your request to the Haven/)
     assert.match(html, /Saved here, not yet sent\./)
+    assert.doesNotMatch(html, /until you raise it in/)
     assert.doesNotMatch(html, /saved only in this browser until you raise it in My tickets/)
+  })
+
+  test('no connected page says a request is sent only when the guest raises it by hand; the public pages still say nothing is sent (P-191)', () => {
+    for (const f of ['index.html', 'haven.html', 'my-stays.html', 'policies.html']) {
+      const html = read(out, f)
+      assert.doesNotMatch(html, /until you raise (it|them) in|[Oo]nce (you raise a request|raised)|sent it from <a/, f)
+      assert.match(html, /signed in with your Haven guest login/, f)
+      assert.match(html, /not sent before you sign in/, f)
+    }
+    assert.match(read(out, 'my-stays.html'), /id="my-stays"[^>]* data-delivery="hub"/)
+    assert.doesNotMatch(read(SITE, 'my-stays.html'), /data-delivery/)
+    assert.match(read(SITE, 'index.html'), /nothing is sent to the hotel until you write to us\./)
+    assert.match(read(SITE, 'my-stays.html'), /kept in this browser only\. There is no account, and nothing has been sent to the hotel\./)
   })
 
   test('the connected output has no Hub address, no :809x port, no fetch( and no XMLHttpRequest', () => {

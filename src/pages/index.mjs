@@ -195,7 +195,7 @@ export default {
   ${gettingHere(data)}
   <section class="closing" id="reserve-call" aria-labelledby="closing-heading">
     <h2 id="closing-heading" class="closing__heading">Tell us when you would like to come</h2>
-    <p class="closing__body">We ask for a name, an email and a phone number, and nothing more. The request is saved in this browser; nothing is sent to the hotel until you ${target === 'connected' ? html`raise it in <a href="/help/my-tickets">My tickets</a>` : 'write to us'}.</p>
+    <p class="closing__body">We ask for a name, an email and a phone number, and nothing more. The request is saved in this browser${target === 'connected' ? html`. If you are signed in with your Haven guest login when you save it, it also goes to the front desk. If not, it is not sent before you sign in. <a href="${href('my-stays')}">My stays</a> shows what was sent` : '; nothing is sent to the hotel until you write to us'}.</p>
     <p class="closing__action"><a class="button button--primary" href="${reserveHref()}">Request a reservation</a></p>
     <p class="closing__policy"><a class="link" href="${href('policies')}">Cancellation and house policies</a></p>
   </section>`,

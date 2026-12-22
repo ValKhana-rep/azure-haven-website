@@ -70,7 +70,7 @@ export default {
 
   <h3>How to reserve</h3>
   <p>There is one route: the reservation request, for stays, packages, treatments, tables and experiences alike. We ask for a name, an email and a phone number, and nothing more. ${connected
-    ? html`Your request is saved in this browser until you raise it in ${tickets}, where you sign in with your Haven guest login. Once raised, it is held in the Haven’s guest desk. It is a request, not a confirmed booking.`
+    ? html`Your request is saved in this browser. If you are signed in with your Haven guest login when you save it, it also goes to the front desk. If not, it is not sent before you sign in. Once sent, it is held in the Haven’s guest desk and is in ${tickets}. It is a request, not a confirmed booking.`
     : 'We do not have a booking system on this website yet. A request is saved only in your browser and nothing is sent to us, so follow it up by email or phone.'}</p>
   <p><a class="link" href="${reserveHref()}">Request a reservation</a></p>
 </section>
@@ -79,12 +79,12 @@ export default {
   <h2 id="privacy-title">Privacy on this website</h2>
   <p>We have not written a privacy policy for this website yet. We will share how we handle your details on request, so ask the front desk. Until then, this is how the website behaves.</p>
   <ul class="policy__list">
-    <li>A reservation request, and any draft you have not finished, is saved in this browser on this device. ${connected ? html`It is not sent to us until you raise it in ${tickets}.` : 'Nothing is sent to us.'}</li>
+    <li>A reservation request, and any draft you have not finished, is saved in this browser on this device. ${connected ? html`A request you save while signed in with your Haven guest login is also sent to us, and is then in ${tickets}. One you save while signed out is not sent before you sign in. A draft is not sent.` : 'Nothing is sent to us.'}</li>
     <li>The request asks for ${p.reservation.requestFields.map((f) => f.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}, and nothing more.</li>
     <li>You can see, withdraw and delete what is saved on <a href="${href('my-stays')}">My stays</a>. Clearing this browser’s site data removes it as well.</li>
     <li>The contact form opens your own email app with the message ready to send. It is not sent until you send it, from your account, to <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}.</li>
     ${connected
-      ? html`<li>Once you raise a request, it is held in the Haven’s guest desk. Deleting it from this browser does not delete it there.</li>
+      ? html`<li>Once a request is sent, it is held in the Haven’s guest desk. Deleting it from this browser does not delete it there.</li>
     <li>Questions you put to Ask Wren are sent to an AI service, so please do not include personal details.</li>`
       : html`<li>Nothing is stored on a server, so a different browser or device will not show your requests.</li>`}
   </ul>

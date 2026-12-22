@@ -138,7 +138,7 @@ export default {
 
 <section class="closing haven-reserve" aria-labelledby="haven-reserve-title">
   <h2 id="haven-reserve-title">${reservation.heading}</h2>
-  <p>${reservation.body} The request is saved in this browser; nothing is sent to the hotel${target === 'connected' ? html` until you raise it in <a href="/help/my-tickets">My tickets</a>` : ''}.</p>
+  <p>${reservation.body} The request is saved in this browser${target === 'connected' ? html`. If you are signed in with your Haven guest login when you save it, it also goes to the front desk. If not, it is not sent before you sign in. <a href="${href('my-stays')}">My stays</a> shows what was sent` : '; nothing is sent to the hotel'}.</p>
   <p class="haven-reserve__action"><a class="button button--primary haven-reserve__cta" href="${reserveHref()}">Request a reservation</a></p>
   <p class="haven-reserve__note">${staysOnly(policies.cancellation)}</p>
 </section>

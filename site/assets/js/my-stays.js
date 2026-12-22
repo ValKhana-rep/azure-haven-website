@@ -123,7 +123,7 @@
     var h = el('h3', 'stay-record__title', itemName(r))
     h.id = hid
     art.appendChild(h)
-    var kind = el('p', 'stay-record__kind', (own(KIND, r.kind) || 'Request') + ', reference ' + r.ref + (isWithdrawn(r) ? '. Withdrawn in this browser.' : '. Requested, saved in this browser only.'))
+    var kind = el('p', 'stay-record__kind', (own(KIND, r.kind) || 'Request') + ', reference ' + r.ref + (isWithdrawn(r) ? '. Withdrawn in this browser.' : root.getAttribute('data-delivery') === 'hub' ? '. Requested, saved in this browser.' : '. Requested, saved in this browser only.'))
     art.appendChild(kind)
 
     var dl = el('dl', 'stay-record__facts')

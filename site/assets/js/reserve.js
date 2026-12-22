@@ -384,7 +384,7 @@
           if (!all[k] || /already passed in Jamaica|No start times are left|day guests book/.test(local[k])) all[k] = local[k]
         })
       }
-      if (!f.ack.checked) all.ack = storageOK ? 'Tick the box to confirm you understand this request is saved only in this browser.'
+      if (!f.ack.checked) all.ack = storageOK ? (root.getAttribute('data-delivery') === 'hub' ? 'Tick the box to confirm you understand this is a request, not a confirmed booking, and that saving it sends it to the Haven’s front desk.' : 'Tick the box to confirm you understand this request is saved only in this browser.')
         : 'Tick the box to confirm you understand this request cannot be saved in this browser.'
       if (n === 'all') return all
       var out = {}
