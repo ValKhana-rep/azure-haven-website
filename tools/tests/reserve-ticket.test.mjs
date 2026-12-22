@@ -360,6 +360,49 @@ test('Sol 2: the CSRF token cache is reset when the signed-in user changes', () 
   assert.equal(w.csrfResets, 1, 'a changed user resets the token cache')
 })
 
+// P-23: the sign-in token read (makeCsrf) has the same timeout as the POST path. A stalled read aborts after TIMEOUT_MS
+// and ends in the retryable no-session failure; no token is cached and nothing is posted. The timer is cleared either way.
+function loadCsrf(fetchImpl) {
+  const timers = []
+  const cleared = []
+  const seen = []
+  const sandbox = {
+    module: { exports: {} }, Promise, URLSearchParams, AbortController, window: {},
+    setTimeout: (fn, ms) => { const id = { fn, ms }; timers.push(id); return id },
+    clearTimeout: (id) => { cleared.push(id) },
+    fetch: (url, init) => { seen.push({ url, init }); return fetchImpl(init) },
+  }
+  vm.runInNewContext(source, sandbox, { filename: 'reserve-ticket.js' })
+  return { csrf: sandbox.module.exports.makeCsrf(), timers, cleared, seen }
+}
+
+test('P-23: a stalled sign-in token read aborts after TIMEOUT_MS, ends no-session, and clears its timer', async () => {
+  const stall = (init) => new Promise((resolve, reject) => {
+    init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))
+  })
+  const { csrf, timers, cleared, seen } = loadCsrf(stall)
+  const pending = csrf.forUser('guest@example.test')
+  assert.equal(timers.length, 1, 'one timer is armed for the token read')
+  assert.equal(timers[0].ms, T.TIMEOUT_MS)
+  assert.equal(seen[0].init.signal.aborted, false)
+  timers[0].fn() // the timeout fires: the read is aborted
+  await assert.rejects(pending, (e) => e.code === 'no-session')
+  assert.equal(seen[0].init.signal.aborted, true)
+  assert.deepEqual(cleared, [timers[0]], 'the timer is cleared after the failure')
+})
+
+test('P-23: the sign-in token read clears its timer on success and on a network error', async () => {
+  const ok = async () => ({ ok: true, text: async () => '<script>csrf_token = "abcdefgh12";</script>' })
+  const a = loadCsrf(ok)
+  assert.equal(await a.csrf.forUser('guest@example.test'), 'abcdefgh12')
+  assert.deepEqual(a.cleared, [a.timers[0]], 'success clears the timer')
+
+  const broken = async () => { throw new Error('offline') }
+  const b = loadCsrf(broken)
+  await assert.rejects(b.csrf.forUser('guest@example.test'), (e) => e.code === 'no-session')
+  assert.deepEqual(b.cleared, [b.timers[0]], 'a network error clears the timer')
+})
+
 // ---- Sol 3: cross-tab ---------------------------------------------------------------------------------------------------
 
 test('Sol 3: tab 2, opened before tab 1 saved, reuses tab 1\'s reference: one reference is posted and one record is saved', async () => {

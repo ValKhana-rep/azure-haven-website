@@ -720,7 +720,8 @@
   var api = {
     TICKET_TYPE: TICKET_TYPE, NEW_URL: NEW_URL, FIND_URL: FIND_URL, USER_URL: USER_URL, ENTRY_PREFIX: ENTRY_PREFIX,
     CLAIM_PREFIX: CLAIM_PREFIX, RESUME_KEY: RESUME_KEY, LEGACY_KEYS: LEGACY_KEYS, COPY: COPY, MY_TICKETS: MY_TICKETS,
-    NEW_TICKET_PATH: NEW_TICKET_PATH, LEASE_MS: LEASE_MS, RESUME_MS: RESUME_MS,
+    NEW_TICKET_PATH: NEW_TICKET_PATH, LEASE_MS: LEASE_MS, RESUME_MS: RESUME_MS, TIMEOUT_MS: TIMEOUT_MS,
+    makeCsrf: makeCsrf,
     subjectFor: subjectFor, descriptionFor: descriptionFor, buildTicketPayload: buildTicketPayload,
     buildLookupUrl: buildLookupUrl, lookupTicket: lookupTicket, loggedUser: loggedUser,
     parseAccEnvelope: parseAccEnvelope, cookieUserOf: cookieUserOf, signInHref: signInHref,
@@ -746,7 +747,12 @@
         if (token) return Promise.resolve(token)
         if (!pending) {
           var asked = owner
-          var req = fetch(PORTAL_URL, { credentials: 'same-origin', headers: { Accept: 'text/html' }, cache: 'no-store' })
+          // The same timeout as request(): a stalled read aborts and ends in no-session, and the timer is cleared either way.
+          var ctrl = typeof AbortController === 'function' ? new AbortController() : null
+          var timer = ctrl ? setTimeout(function () { ctrl.abort() }, TIMEOUT_MS) : null
+          var init = { credentials: 'same-origin', headers: { Accept: 'text/html' }, cache: 'no-store' }
+          if (ctrl) init.signal = ctrl.signal
+          var req = fetch(PORTAL_URL, init)
             .then(function (r) { return r.ok ? r.text() : '' })
             .then(function (html) {
               var m = /csrf_token["']?\s*[:=]\s*["']([A-Za-z0-9_\-]{8,})["']/.exec(html || '')
@@ -754,8 +760,15 @@
               if (asked === user) token = m[1] // a late reply for a previous owner is never cached
               return m[1]
             })
-            .then(function (t) { if (pending === req) pending = null; return t },
-              function () { if (pending === req) pending = null; throw coded('no-session', '') })
+            .then(function (t) {
+              if (timer) clearTimeout(timer)
+              if (pending === req) pending = null
+              return t
+            }, function () {
+              if (timer) clearTimeout(timer)
+              if (pending === req) pending = null
+              throw coded('no-session', '')
+            })
           pending = req
         }
         return pending
