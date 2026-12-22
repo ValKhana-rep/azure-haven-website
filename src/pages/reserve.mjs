@@ -249,7 +249,7 @@ export default {
       </div>
       <div class="reserve-honesty" data-delivery-local>
         ${hub
-          ? html`<p><strong>Saved in this browser on this device.</strong> The status line on this page says what we know about sending it. If you are not signed in with your Haven guest login, it is not sent before you sign in.</p>
+          ? html`<p><strong>Saved in this browser on this device.</strong> When you are signed in with the same guest login, the status line on this page says what we know about sending it. A request you save while signed out is not sent before you sign in.</p>
         <p>To reach the front desk by email or phone instead: <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}, <a href="${c.phoneHref}">${c.phone}</a>.</p>`
           : html`<p><strong>Nothing has been sent. This request is saved only in this browser on this device.</strong></p>
         <p>Clearing this browser’s site data removes it. To reach the Haven, email or phone: <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}, <a href="${c.phoneHref}">${c.phone}</a> (front desk ${frontDesk}).</p>`}

@@ -711,7 +711,7 @@
       $('[data-reserve-ref-block]', ui.saved).hidden = !hasRef
       $('[data-reserve-reference]', ui.saved).textContent = rec.ref || ''
       $('[data-reserve-my-stays]', ui.saved).hidden = !hasRef
-      $('[data-reserve-mailto]', ui.saved).href = booking.requestMailto(rec, contact.email, root.getAttribute('data-delivery') === 'hub')
+      $('[data-reserve-mailto]', ui.saved).href = booking.requestMailto(rec, contact.email)
       renderSummary($('[data-reserve-saved-summary]', ui.saved), rec, false)
       var est = rec.quote && typeof rec.quote.total === 'number'
       if (est) {

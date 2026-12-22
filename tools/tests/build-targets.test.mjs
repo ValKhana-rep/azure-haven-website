@@ -245,7 +245,9 @@ describe('connected target', () => {
     assert.match(html, /that it is sent to the Haven’s front desk only when I am signed in with my Haven guest login\./)
     assert.match(read(out, 'assets/js/reserve.js'), /that it is sent to the Haven’s front desk only when you are signed in with your Haven guest login\./)
     assert.match(read(out, 'assets/js/reserve-ticket.js'), /If it is not sent then, you can send it from My stays within 24 hours of saving it\./)
-    assert.match(html, /<strong>Saved in this browser on this device\.<\/strong> The status line on this page says what we know about sending it\./)
+    assert.match(html, /<strong>Saved in this browser on this device\.<\/strong> When you are signed in with the same guest login, the status line on this page says what we know about sending it\. A request you save while signed out is not sent before you sign in\.<\/p>/)
+    // The block stays on screen after a send and after a sign-out, so it may only speak of how the request was saved.
+    assert.doesNotMatch(html, /If you are not signed in[^.]*not sent/)
     assert.doesNotMatch(html, /not yet sent/)
     assert.doesNotMatch(html, /until you raise it in/)
     assert.doesNotMatch(html, /saved only in this browser until you raise it in My tickets/)
@@ -283,7 +285,8 @@ describe('connected target', () => {
       assert.match(stays, /B\.requestMailto\(rec, email, hub\)/)
       const reserve = read(dir, 'assets/js/reserve.js')
       assert.match(reserve, /booking\.requestText\(rec, root\.getAttribute\('data-delivery'\) === 'hub'\)/)
-      assert.match(reserve, /booking\.requestMailto\(rec, contact\.email, root\.getAttribute\('data-delivery'\) === 'hub'\)/)
+      // The public text on both sites: on the connected one reserve-ticket.js hides, then rewrites or removes this link.
+      assert.match(reserve, /ui\.saved\)\.href = booking\.requestMailto\(rec, contact\.email\)\n/)
     }
     assert.match(read(out, 'assets/js/reserve-ticket.js'), /AH\.booking\.requestMailto\(rec, email, true\)/)
     assert.match(read(out, 'reserve.html'), /<div class="reserve" data-reserve data-delivery="hub">/)

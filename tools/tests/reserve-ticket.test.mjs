@@ -1483,6 +1483,76 @@ test('a hash change from A\'s view to B\'s own view never shows A\'s mailto or c
   assert.doesNotMatch(dump(page.saved), /guest@example|Test Guest/, 'nothing of A is in the view')
 })
 
+/** The script as the connected page runs it: its own wiring (install), the real requestMailto, and the world's storage. */
+function wired(w, page, doc) {
+  const on = { window: {}, document: {} }
+  const listen = (map) => (type, fn) => { (map[type] = map[type] || []).push(fn) }
+  const observers = []
+  const session = new Map()
+  const store = (map) => ({
+    getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => { map.set(k, String(v)) },
+    removeItem: (k) => { map.delete(k) }, key: (i) => [...map.keys()][i] ?? null, get length() { return map.size },
+  })
+  const core = { module: { exports: {} } }
+  core.window = core
+  core.globalThis = core
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'site/assets/js/booking-core.js'), 'utf8'), core, { filename: 'booking-core.js' })
+  const B = core.AH.booking
+  const booking = { ...w.booking, submitReservation: () => Promise.reject(new Error('not used')), requestMailto: B.requestMailto }
+  const document = Object.assign(doc, { readyState: 'complete', addEventListener: listen(on.document), getElementById: () => null })
+  Object.defineProperty(document, 'cookie', { get: () => w.cookie() })
+  const window = { AH: { booking }, localStorage: store(w.kv), sessionStorage: store(session), addEventListener: listen(on.window) }
+  class MutationObserver { constructor(fn) { observers.push(fn) } observe() {} takeRecords() { return [] } }
+  vm.runInNewContext(source, {
+    window, document, MutationObserver, Promise, URLSearchParams, WeakMap, AbortController, navigator: {},
+    location: { pathname: '/reserve.html', search: '' }, fetch: () => new Promise(() => {}), clearTimeout,
+    setTimeout: (fn, ms) => (ms ? 0 : setTimeout(fn, 0)), // no long timers: no reply is ever awaited here
+  }, { filename: 'reserve-ticket.js' })
+  return {
+    /** reserve.js draws the saved view: it sets the link with the public text, then the observer runs. */
+    render() { page.mail.setAttribute('href', B.requestMailto(w.booking.get(REC.ref), 'frontdesk@example.test')); observers.forEach((fn) => fn()) },
+    fire(type) { (on.window[type] || []).forEach((fn) => fn()) },
+    publicHref: B.requestMailto(w.booking.get(REC.ref), 'frontdesk@example.test'),
+  }
+}
+
+test('the prepared email of the connected saved view carries the connected line on load, after a second render, a retry and a user change (P-191)', async () => {
+  const w = world()
+  w.user = USER_A
+  w.server.onPost = () => (w.server.posts.length === 1 ? refused(417, 'ValidationError') : undefined)
+  const t = tab(w, 't1')
+  assert.equal((await t.submit(REC)).state, 'failed')
+  const { doc } = domTest()
+  const page = savedPage(doc, REC.ref)
+  const body = (href) => decodeURIComponent(href.split('&body=')[1])
+  const page1 = wired(w, page, doc)
+  const connected = (when) => {
+    assert.equal(page.saved.getAttribute('data-reserve-owner-ok'), '', when + ': the owner sees the link')
+    const text = body(page.mail.getAttribute('href'))
+    assert.match(text, /\nAlso saved in my browser on the Azure Haven website\. If it was sent from there too, please treat both as one request\.$/, when)
+    assert.doesNotMatch(text, /only in my browser|this email is the request/, when)
+  }
+  assert.match(body(page1.publicHref), /\nSaved only in my browser on the Azure Haven website; this email is the request\.$/, 'the public text')
+  connected('on load')
+  page1.render()
+  connected('after a second render')
+  assert.equal(page.saved.querySelector('[data-reserve-state]').getAttribute('data-reserve-state'), 'failed')
+  assert.equal((await t.run(REC.ref)).state, 'sent') // Try again
+  page1.fire('storage')
+  assert.equal(page.saved.querySelector('[data-reserve-state]').getAttribute('data-reserve-state'), 'sent')
+  connected('after a retry')
+  page1.render()
+  connected('after a render of the sent request')
+  w.user = USER_B
+  page1.fire('focus')
+  assert.equal(page.mail.getAttribute('href'), null, 'another guest: no link')
+  page1.render()
+  assert.equal(page.mail.getAttribute('href'), null, 'another guest: no link after a render either')
+  w.user = USER_A
+  page1.fire('focus')
+  connected('back to the owner')
+})
+
 test('copy fallback: without a clipboard a select-able read-only box and a note appear beside the button', async () => {
   const { doc, D } = domTest()
   const parent = doc.createElement('p')
