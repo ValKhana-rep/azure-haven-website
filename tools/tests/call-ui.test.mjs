@@ -578,7 +578,6 @@ describe('copy and test ids', () => {
       ended: 'wren-call-ended', audioSink: 'wren-call-audio-sink', close: 'wren-call-close', error: 'wren-call-error',
       verify: 'wren-call-verify', verifyInput: 'wren-call-verify-input', verifySubmit: 'wren-call-verify-submit',
       verifyExpires: 'wren-call-verify-expires', verifyResult: 'wren-call-verify-result',
-      verifyDeliver: 'wren-call-verify-deliver', verifyCode: 'wren-call-verify-code',
       confirm: 'wren-call-confirm', confirmSummary: 'wren-call-confirm-summary',
       confirmYes: 'wren-call-confirm-yes', confirmNo: 'wren-call-confirm-no',
     })
@@ -643,10 +642,9 @@ describe('copy and test ids', () => {
 // ------------------------------------------------------------------ the copy the label and the notice show (dom-contract.md section 4)
 
 describe('D-03 helpers: the caller-channel requests and the fixed copy', () => {
-  test('the RPC names are the four methods of caller_channel.py', () => {
+  test('the RPC names are methods of caller_channel.py; none delivers a code to the page', () => {
     assert.deepEqual(plain(wrenCall.RPC), {
       state: 'receptionist.state',
-      deliver: 'receptionist.verification.deliver',
       submit: 'receptionist.verification.submit',
       answer: 'receptionist.confirmation.answer',
     })
@@ -655,7 +653,6 @@ describe('D-03 helpers: the caller-channel requests and the fixed copy', () => {
   test('each request has exactly the channel\'s fields and stays under 512 bytes', () => {
     const { REQUEST } = wrenCall
     assert.deepEqual(plain(REQUEST.state()), {})
-    assert.deepEqual(plain(REQUEST.deliver()), {})
     assert.deepEqual(plain(REQUEST.submit('482915')), { code: '482915' })
     assert.deepEqual(plain(REQUEST.answer('ref-test-0001', true)), { ref: 'ref-test-0001', approved: true })
     assert.deepEqual(plain(REQUEST.answer('ref-test-0001', 'yes')), { ref: 'ref-test-0001', approved: false })
@@ -747,7 +744,7 @@ describe('D-03 helpers: the caller-channel requests and the fixed copy', () => {
     assert.match(wrenCall.VERIFY_HINT, /Type, don't say/)
     const copy = [
       ...Object.values(wrenCall.VERIFY_COPY), ...Object.values(wrenCall.CONFIRM_COPY), ...Object.values(wrenCall.CONFIRM_TITLE),
-      wrenCall.VERIFY_HINT, wrenCall.CODE_ARRIVED,
+      wrenCall.VERIFY_HINT,
     ].join(' ')
     assert.doesNotMatch(copy, /Wren/)
   })
@@ -999,7 +996,7 @@ describe('guards: the public site stays free of the call panel; the connected bu
       'src="assets/js/acc-call-core.js"',
       '<section data-testid="wren-call-verify">',
       '<p data-testid="wren-call-confirm-summary">',
-      'data-testid="wren-call-verify-code"',
+      'data-testid="wren-call-verify-input"',
     ]
     for (const text of cases) {
       assert.ok(scanText('index.html', text, RULES.public).length > 0, `public guard should reject ${text}`)
@@ -1398,8 +1395,8 @@ describe('the connected stylesheet: loaded only by the connected pages, on the s
     }
   })
 
-  test('it styles the D-03 sections on the site tokens: the verify and confirm sections, the code, the input and its focus ring, the actions', () => {
-    for (const sel of ['.wren-call__verify', '.wren-call__confirm', '.wren-call__code', '.wren-call__verify-input',
+  test('it styles the D-03 sections on the site tokens: the verify and confirm sections, the input and its focus ring, the actions', () => {
+    for (const sel of ['.wren-call__verify', '.wren-call__confirm', '.wren-call__verify-input',
       '.wren-call__verify-input:focus-visible', '.wren-call__confirm-actions']) {
       assert.ok(css.includes(sel), sel)
     }
@@ -1540,7 +1537,7 @@ describe('D-03 panels: shown from the caller channel, cleared on hang-up, never 
     await env.live()
     assert.equal(env.find('wren-call-verify').hidden, true)
     assert.equal(env.find('wren-call-confirm').hidden, true)
-    for (const id of ['wren-call-verify-deliver', 'wren-call-verify-code', 'wren-call-verify-input', 'wren-call-verify-submit',
+    for (const id of ['wren-call-verify-input', 'wren-call-verify-submit',
       'wren-call-verify-expires', 'wren-call-verify-result', 'wren-call-confirm-summary', 'wren-call-confirm-yes', 'wren-call-confirm-no']) {
       assert.ok(env.find(id), id)
     }
@@ -1558,9 +1555,7 @@ describe('D-03 panels: shown from the caller channel, cleared on hang-up, never 
     assert.equal(input.attrs['data-sensitive'], '')
     assert.equal(input.attrs['aria-describedby'], 'wren-call-verify-hint')
     assert.match(textOf(env.find('wren-call-verify')), /Type, don't say/)
-    assert.equal(env.find('wren-call-verify-code').attrs['data-sensitive'], '')
     assert.equal(input.attrs['aria-live'], undefined)
-    assert.equal(env.find('wren-call-verify-code').attrs['aria-live'], undefined)
   })
 
   test('a pending code entry shows the verify section and the countdown', async () => {
@@ -1579,28 +1574,13 @@ describe('D-03 panels: shown from the caller channel, cleared on hang-up, never 
     assert.ok(env.intervals.filter((i) => i.ms === wrenCall.D03_TICK_MS).every((i) => !i.live))
   })
 
-  test('Show my code sends deliver {} and writes the code only into the code display', async () => {
+  test('the page offers no way to read the code: no button, no code display, no delivery request', async () => {
     const env = await withVerify()
-    env.replies[M.deliver] = [{ result: 'delivered', code: '482915' }]
-    env.find('wren-call-verify-deliver').fire('click')
-    await flush()
-    assert.ok(env.calls.some((c) => c.method === M.deliver && JSON.stringify(c.payload) === '{}'))
-    assert.equal(env.find('wren-call-verify-code').textContent, '482915')
-    assert.doesNotMatch(env.allText('wren-call-verify-code'), /482915/)
-    await settle()
-    assert.equal(env.find('wren-call-notice').textContent, 'A code has arrived.')
-  })
-
-  test('a deliver with nothing waiting shows the fixed line, and a delivered non-string code is not shown', async () => {
-    const env = await withVerify()
-    env.replies[M.deliver] = [{ result: 'none' }]
-    env.find('wren-call-verify-deliver').fire('click')
-    await flush()
-    assert.match(env.find('wren-call-verify-result').textContent, /No code is waiting/)
-    env.replies[M.deliver] = [{ result: 'delivered', code: 482915 }]
-    env.find('wren-call-verify-deliver').fire('click')
-    await flush()
-    assert.equal(env.find('wren-call-verify-code').textContent, '')
+    assert.equal(env.find('wren-call-verify-deliver'), null)
+    assert.equal(env.find('wren-call-verify-code'), null)
+    assert.equal(wrenCall.RPC.deliver, undefined)
+    assert.match(textOf(env.find('wren-call-verify')), /simulated inbox/)
+    assert.doesNotMatch(textOf(env.find('wren-call-verify')), /Show my code/)
   })
 
   test('Submit sends exactly { code }, empties the input at once, and shows the fixed result', async () => {
@@ -1614,7 +1594,6 @@ describe('D-03 panels: shown from the caller channel, cleared on hang-up, never 
     await flush()
     assert.deepEqual(env.calls.filter((c) => c.method === M.submit), [{ method: M.submit, payload: { code: '482915' } }])
     assert.equal(env.find('wren-call-verify-result').textContent, wrenCall.VERIFY_COPY.rejected)
-    assert.equal(env.find('wren-call-verify-code').textContent, '')
   })
 
   test('an empty submit sends nothing and asks for the code', async () => {
@@ -1626,17 +1605,13 @@ describe('D-03 panels: shown from the caller channel, cleared on hang-up, never 
     assert.equal(env.find('wren-call-verify-result').textContent, wrenCall.VERIFY_COPY.invalid)
   })
 
-  test('a verified code clears the code display; the next poll that reports no entry hides the section', async () => {
+  test('a verified code shows the fixed result; the next poll that reports no entry hides the section', async () => {
     const env = await withVerify()
-    env.replies[M.deliver] = [{ result: 'delivered', code: '482915' }]
-    env.find('wren-call-verify-deliver').fire('click')
-    await flush()
     env.find('wren-call-verify-input').value = '482915'
     env.replies[M.state] = [pending({ verification: VER })] // the poll after Submit still shows the entry
     env.replies[M.submit] = [{ result: 'verified' }]
     env.findClass('wren-call__verify-form').fire('submit')
     await flush()
-    assert.equal(env.find('wren-call-verify-code').textContent, '')
     assert.equal(env.find('wren-call-verify-result').textContent, wrenCall.VERIFY_COPY.verified)
     env.replies[M.state] = [pending()]
     await env.tick()
@@ -1688,19 +1663,15 @@ describe('D-03 panels: shown from the caller channel, cleared on hang-up, never 
     assert.equal(node.children.length, 0)
   })
 
-  test('Hang up clears the code, the typed input, the summary and both sections at once', async () => {
+  test('Hang up clears the typed input, the summary and both sections at once', async () => {
     const env = mountD03()
     await env.live()
     env.replies[M.state] = [pending({ verification: VER, confirmation: CONF })]
     await env.tick()
-    env.replies[M.deliver] = [{ result: 'delivered', code: '482915' }]
-    env.find('wren-call-verify-deliver').fire('click')
-    await flush()
     env.find('wren-call-verify-input').value = '48'
     env.find('wren-call-hangup').fire('click')
     assert.equal(env.find('wren-call-verify').hidden, true)
     assert.equal(env.find('wren-call-confirm').hidden, true)
-    assert.equal(env.find('wren-call-verify-code').textContent, '')
     assert.equal(env.find('wren-call-verify-input').value, '')
     assert.equal(env.find('wren-call-verify-result').textContent, '')
     assert.equal(env.find('wren-call-confirm-summary').textContent, '')
@@ -1712,20 +1683,16 @@ describe('D-03 panels: shown from the caller channel, cleared on hang-up, never 
     ['the ended event', (env) => env.core.fire('ended', { reason: 'x' })],
     ['pagehide', (env) => env.winListeners.pagehide[0]()],
   ]) {
-    test(`${name} clears the same way: both sections hidden, the code and the input emptied, the summary empty`, async () => {
+    test(`${name} clears the same way: both sections hidden, the input emptied, the summary empty`, async () => {
       const env = mountD03()
       await env.live()
       env.replies[M.state] = [pending({ verification: VER, confirmation: CONF })]
       await env.tick()
-      env.replies[M.deliver] = [{ result: 'delivered', code: '482915' }]
-      env.find('wren-call-verify-deliver').fire('click')
-      await flush()
       env.find('wren-call-verify-input').value = '48'
       endIt(env)
       await flush()
       assert.equal(env.find('wren-call-verify').hidden, true)
       assert.equal(env.find('wren-call-confirm').hidden, true)
-      assert.equal(env.find('wren-call-verify-code').textContent, '')
       assert.equal(env.find('wren-call-verify-input').value, '')
       assert.equal(env.find('wren-call-confirm-summary').textContent, '')
     })
@@ -1745,18 +1712,6 @@ describe('D-03 panels: shown from the caller channel, cleared on hang-up, never 
     assert.equal(env.find('wren-call-confirm-summary').textContent, '')
   })
 
-  test('a delivered code that lands after hang-up is never shown', async () => {
-    const env = await withVerify()
-    const d = deferred()
-    env.replies[M.deliver] = [d.promise]
-    env.find('wren-call-verify-deliver').fire('click')
-    env.find('wren-call-hangup').fire('click')
-    d.resolve({ result: 'delivered', code: '482915' })
-    await flush()
-    assert.equal(env.find('wren-call-verify-code').textContent, '')
-    assert.doesNotMatch(env.allText(), /482915/)
-  })
-
   test('a failed poll (no agent, a throw) changes nothing and shows no error', async () => {
     const env = await withVerify()
     env.replies[M.state] = [new Error('no single agent participant in the room')]
@@ -1767,9 +1722,6 @@ describe('D-03 panels: shown from the caller channel, cleared on hang-up, never 
 
   test('nothing touches storage, cookies, the console, Wren\'s sidecar or the chat history during a full D-03 flow', async () => {
     const env = await withVerify()
-    env.replies[M.deliver] = [{ result: 'delivered', code: '482915' }]
-    env.find('wren-call-verify-deliver').fire('click')
-    await flush()
     env.replies[M.state] = [pending({ verification: VER })]
     env.find('wren-call-verify-input').value = '482915'
     env.replies[M.submit] = [{ result: 'rejected' }]
