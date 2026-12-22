@@ -50,7 +50,7 @@
     withdrawnSent: 'Withdrawing here does not cancel it with the Haven.',
     unknown: 'We have not had a clear reply from the Haven, so we cannot yet tell whether your request arrived. We check again when you next open this page while signed in. The Haven will not get two tickets for it.',
     unknownLast: 'The last check could not finish; it will be tried again.',
-    signIn: 'Sign in with your Haven guest login to send this request. It is saved in this browser and will be sent once you are signed in.',
+    signIn: 'Use the link here to sign in with your Haven guest login and send this request. It is saved in this browser. If it is not sent then, you can send it from My stays within 24 hours of saving it.',
     signInRole: 'You are signed in with an account that is not a Haven guest login. Sign in with your guest login to send this request.',
     refused: 'The Haven could not accept this request, so the front desk does not have it. It is still saved in this browser.',
     unreachable: 'We could not reach the Haven. Nothing was sent. It is still saved in this browser.',

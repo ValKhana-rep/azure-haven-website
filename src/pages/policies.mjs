@@ -69,7 +69,7 @@ export default {
   <p>${p.packagesPeriod} ${p.packagesRates} ${p.packagesInclude}</p>
 
   <h3>How to reserve</h3>
-  <p>There is one route: the reservation request, for stays, packages, treatments, tables and experiences alike. We ask for a name, an email and a phone number, and nothing more. ${connected
+  <p>There is one route: the reservation request, for stays, packages, treatments, tables and experiences alike. We ask for a name, an email and a phone number${connected ? ', with your request and a note if you want to add one' : ', and nothing more'}. ${connected
     ? html`Your request is saved in this browser. If you are signed in with your Haven guest login when you save it, it also goes to the front desk. If not, it is not sent before you sign in. Once sent, it is held in the Haven’s guest desk and is in ${tickets}. It is a request, not a confirmed booking.`
     : 'We do not have a booking system on this website yet. A request is saved only in your browser and nothing is sent to us, so follow it up by email or phone.'}</p>
   <p><a class="link" href="${reserveHref()}">Request a reservation</a></p>
@@ -80,7 +80,7 @@ export default {
   <p>We have not written a privacy policy for this website yet. We will share how we handle your details on request, so ask the front desk. Until then, this is how the website behaves.</p>
   <ul class="policy__list">
     <li>A reservation request, and any draft you have not finished, is saved in this browser on this device. ${connected ? html`A request you save while signed in with your Haven guest login is also sent to us, and is then in ${tickets}. One you save while signed out is not sent before you sign in. A draft is not sent.` : 'Nothing is sent to us.'}</li>
-    <li>The request asks for ${p.reservation.requestFields.map((f) => f.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}, and nothing more.</li>
+    <li>The request asks for ${p.reservation.requestFields.map((f) => f.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}${connected ? '. What is sent to us is those details, your request (what you chose, the dates or time, the guests, an airport transfer, whether you are staying with us, and the estimate) and your note if you write one' : ', and nothing more'}.</li>
     <li>You can see, withdraw and delete what is saved on <a href="${href('my-stays')}">My stays</a>. Clearing this browser’s site data removes it as well.</li>
     <li>The contact form opens your own email app with the message ready to send. It is not sent until you send it, from your account, to <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}.</li>
     ${connected

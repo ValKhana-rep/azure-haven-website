@@ -238,8 +238,13 @@ describe('connected target', () => {
 
   test('the reserve copy says saving sends the request (Level 2), and that a request not yet sent says so', () => {
     const html = read(out, 'reserve.html')
-    assert.match(html, /Sent to the Haven when you save\./)
-    assert.match(html, /Saving sends your request to the Haven/)
+    assert.match(html, /Sent to the Haven when you save while signed in\./)
+    assert.match(html, /Saving sends your request to the Haven’s front desk when you are signed in with your Haven guest login\./)
+    assert.match(html, /When you save it while signed in with your Haven guest login, it goes to the Haven’s front desk/)
+    // The checkbox label and the message shown when it is not ticked make the same conditional promise.
+    assert.match(html, /that it is sent to the Haven’s front desk only when I am signed in with my Haven guest login\./)
+    assert.match(read(out, 'assets/js/reserve.js'), /that it is sent to the Haven’s front desk only when you are signed in with your Haven guest login\./)
+    assert.match(read(out, 'assets/js/reserve-ticket.js'), /If it is not sent then, you can send it from My stays within 24 hours of saving it\./)
     assert.match(html, /Saved here, not yet sent\./)
     assert.doesNotMatch(html, /until you raise it in/)
     assert.doesNotMatch(html, /saved only in this browser until you raise it in My tickets/)
@@ -256,6 +261,17 @@ describe('connected target', () => {
     assert.doesNotMatch(read(SITE, 'my-stays.html'), /data-delivery/)
     assert.match(read(SITE, 'index.html'), /nothing is sent to the hotel until you write to us\./)
     assert.match(read(SITE, 'my-stays.html'), /kept in this browser only\. There is no account, and nothing has been sent to the hotel\./)
+  })
+
+  test('the connected pages say what is sent, not that three details are all we ask (P-191)', () => {
+    for (const f of ['index.html', 'policies.html', 'reserve.html']) {
+      const visible = read(out, f).replace(/<script\b[\s\S]*?<\/script>/g, '')
+      assert.doesNotMatch(visible, /and nothing more/, f)
+      assert.match(visible, /note/, f)
+    }
+    assert.match(read(out, 'policies.html'), /What is sent to us is those details, your request \(.*?\) and your note if you write one\./)
+    assert.match(read(SITE, 'policies.html'), /and nothing more\./)
+    assert.match(read(out, 'my-stays.html'), /When you are signed in with the same guest login, this page says whether a request was sent; <a href="\/help\/my-tickets">My tickets<\/a> is the sure place to check\./)
   })
 
   test('the connected output has no Hub address, no :809x port, no fetch( and no XMLHttpRequest', () => {
