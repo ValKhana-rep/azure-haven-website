@@ -95,6 +95,8 @@ jobs:
   # Informational only: never blocks a merge and is not required by ci.
   quality:
     name: quality
+    # Informational, so it does not spend a runner in the merge queue.
+    if: github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 45
