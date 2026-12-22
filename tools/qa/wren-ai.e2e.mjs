@@ -44,7 +44,7 @@ async function open(api) {
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({ status: 404, body: '' })
     return route.fulfill({ body: fs.readFileSync(file), contentType: TYPES[path.extname(file)] || 'application/octet-stream' })
   })
-  await ctx.route('**/azure-haven/api/wren', (route) => { calls.push(route.request().postDataJSON()); return api(route) })
+  await ctx.route(`${BASE}api/wren`, (route) => { calls.push(route.request().postDataJSON()); return api(route) })
   await page.goto(`${BASE}index.html`)
   await page.getByTestId('wren-launcher').click()
   return { page, calls, errors, ctx }

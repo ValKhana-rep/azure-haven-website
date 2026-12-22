@@ -18,10 +18,10 @@ let tmp
 before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ah-guard-')) })
 after(() => { fs.rmSync(tmp, { recursive: true, force: true }) })
 
-describe('IPv4 pattern: the Hub address is caught, ordinary numbers are not', () => {
-  test('catches the Hub address in a URL', () => {
-    assert.ok(IPV4.test('http://100.100.156.33:8091/azure-haven/'))
-    assert.ok(IPV4.test('100.100.156.33'))
+describe('IPv4 pattern: the tailnet address is caught, ordinary numbers are not', () => {
+  test('catches the tailnet address in a URL', () => {
+    assert.ok(IPV4.test('http://100.64.0.1:8091/azure-haven/'))
+    assert.ok(IPV4.test('100.64.0.1'))
   })
   test('catches any dotted quad that starts with 100.', () => {
     assert.ok(IPV4.test('address 100.0.0.1 here'))
@@ -90,7 +90,7 @@ describe('Wren helpers', () => {
   })
   test('ANY_IPV4 catches any dotted quad but not a version-like triple or out-of-range octets', () => {
     assert.ok(ANY_IPV4.test('10.0.0.1'))
-    assert.ok(ANY_IPV4.test('100.100.156.33'))
+    assert.ok(ANY_IPV4.test('100.64.0.1'))
     assert.equal(ANY_IPV4.test('v1.2.3'), false)
     assert.equal(ANY_IPV4.test('999.1.1.1'), false)
   })
@@ -128,9 +128,9 @@ describe('scanTree on fixture folders', () => {
     assert.deepEqual(scanTree(d, 'public').problems, [])
   })
 
-  test('public: a /help/ link, a Hub address and a fetch( in code are each reported', () => {
+  test('public: a /help/ link, a tailnet address and a fetch( in code are each reported', () => {
     const d = dir('public-bad', {
-      'reserve.html': '<a href="/help/my-tickets/new">x</a> http://100.100.156.33:8091/',
+      'reserve.html': '<a href="/help/my-tickets/new">x</a> http://100.64.0.1:8091/',
       'assets/js/b.js': 'function b(u) { return fetch(u) }',
     })
     const rules = scanTree(d, 'public').problems.map((p) => p.rule).sort()
@@ -140,7 +140,7 @@ describe('scanTree on fixture folders', () => {
   test('connected: /help/ links are allowed; an IPv4 address or :809x port is not', () => {
     const ok = connected('connected-ok', { 'contact.html': `${META}<a href="/help/my-tickets/new">Raise a request</a>` })
     assert.deepEqual(scanTree(ok, 'connected').problems, [])
-    const bad = connected('connected-bad', { 'contact.html': `${META}http://100.100.156.33:8091/azure-haven/` })
+    const bad = connected('connected-bad', { 'contact.html': `${META}http://100.64.0.1:8091/azure-haven/` })
     const rules = scanTree(bad, 'connected').problems.map((p) => p.rule).sort()
     assert.deepEqual(rules, ['no 100.x.x.x IPv4 address', 'no :809x port'])
   })
