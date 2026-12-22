@@ -264,7 +264,8 @@ describe('connected target', () => {
   })
 
   test('the connected pages say what is sent, not that three details are all we ask (P-191)', () => {
-    const visible = (f) => read(out, f).replace(/<script\b[\s\S]*?<\/script>/g, '')
+// Everything a visitor sees comes before the page data block, the last element of the body (events.html has none).
+    const visible = (f) => read(out, f).split('id="ah-data"')[0]
     for (const f of fs.readdirSync(out).filter((n) => n.endsWith('.html'))) assert.doesNotMatch(visible(f), /and nothing more/, f)
     for (const f of ['index.html', 'haven.html', 'policies.html', 'reserve.html']) assert.match(visible(f), /\bnote\b/, f)
     assert.match(read(out, 'policies.html'), /What is sent to us is those details, your request \(.*?\) and your note if you write one\./)
