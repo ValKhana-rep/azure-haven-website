@@ -13,7 +13,7 @@
    aria-live="polite" region), wren-call-notice (role=status inside it), wren-call-timer, wren-call-voice, wren-call-mute,
    wren-call-hangup, wren-call-enable-audio, wren-call-hold-banner, wren-call-hold-timer, wren-call-ended (assertive),
    wren-call-audio-sink (#audio-sink). D-03 (dom-contract.md §1.5 and §2) adds wren-call-verify, wren-call-verify-input,
-   wren-call-verify-submit, wren-call-verify-expires, wren-call-verify-result, wren-call-verify-deliver, wren-call-verify-code,
+   wren-call-verify-submit, wren-call-verify-expires, wren-call-verify-result,
    wren-call-confirm, wren-call-confirm-summary, wren-call-confirm-yes and wren-call-confirm-no. The verify and confirm sections talk
    only to the caller channel through core.callAgent; a code or summary is written only to its own element's textContent and is
    cleared on hang-up, end and pagehide; never logged, stored or sent to Wren.
@@ -43,7 +43,6 @@
     ended: 'wren-call-ended', audioSink: 'wren-call-audio-sink', close: 'wren-call-close', error: 'wren-call-error',
     verify: 'wren-call-verify', verifyInput: 'wren-call-verify-input', verifySubmit: 'wren-call-verify-submit',
     verifyExpires: 'wren-call-verify-expires', verifyResult: 'wren-call-verify-result',
-    verifyDeliver: 'wren-call-verify-deliver', verifyCode: 'wren-call-verify-code',
     confirm: 'wren-call-confirm', confirmSummary: 'wren-call-confirm-summary',
     confirmYes: 'wren-call-confirm-yes', confirmNo: 'wren-call-confirm-no',
   })
@@ -111,17 +110,15 @@
     unavailable: 'The call service is unavailable right now. Please try again shortly.',
   })
 
-  // D-03 (dom-contract.md sections 1.5 and 2): the four caller-channel RPCs of caller_channel.py (RPC_STATE, RPC_DELIVER,
+  // D-03 (dom-contract.md sections 1.5 and 2): the caller-channel RPCs of caller_channel.py this panel uses (RPC_STATE,
   // RPC_CODE, RPC_CHOICE) and their exact-field payloads (the channel refuses any other field; payload at most 512 bytes).
   var RPC = Object.freeze({
     state: 'receptionist.state',
-    deliver: 'receptionist.verification.deliver',
     submit: 'receptionist.verification.submit',
     answer: 'receptionist.confirmation.answer',
   })
   var REQUEST = Object.freeze({
     state: function () { return {} },
-    deliver: function () { return {} },
     submit: function (code) { return { code: code } },
     answer: function (ref, approved) { return { ref: ref, approved: approved === true } },
   })
@@ -131,11 +128,9 @@
   var SUMMARY_MAX = 500 // a display cap; the runtime caps its summary too
   var BOOKING_ACTIONS = Object.freeze(['book', 'reschedule', 'cancel']) // contract.py BookingAction
   var VERIFY_TITLE = 'Enter your code'
-  var VERIFY_HINT = "Type, don't say: type the code into the box. Never say it aloud on the call."
+  var VERIFY_HINT = "Type, don't say: the code was sent to the guest's simulated inbox, which a staff tester reads in Desk. Type it into the box and never say it aloud on the call."
   var VERIFY_LABEL = 'Your code'
   var VERIFY_PROMPT = 'Code entry is open. Type the code into the box below.'
-  var CODE_ARRIVED = 'A code has arrived.'
-  var DELIVER_NONE = 'No code is waiting. Ask the AI receptionist to send a new one.'
   // Fixed result copy (no hints: "rejected" never says why). Keys are EntryResult of verification.py.
   var VERIFY_COPY = Object.freeze({
     verified: 'Thank you. Your code was accepted.',
@@ -602,10 +597,6 @@
       refs.verify = el('section', { class: 'wren-call__verify', 'aria-labelledby': 'wren-call-verify-title', 'data-testid': TESTIDS.verify, hidden: '' })
       refs.verify.appendChild(el('h3', { class: 'wren-call__d03-title', id: 'wren-call-verify-title' }, VERIFY_TITLE))
       refs.verify.appendChild(el('p', { class: 'wren-call__d03-hint', id: 'wren-call-verify-hint' }, VERIFY_HINT))
-      refs.verifyDeliver = el('button', { type: 'button', class: 'wren-call__deliver', 'data-testid': TESTIDS.verifyDeliver }, 'Show my code')
-      refs.verify.appendChild(refs.verifyDeliver)
-      refs.verifyCode = el('p', { class: 'wren-call__code', 'data-sensitive': '', 'aria-label': 'Your code', 'data-testid': TESTIDS.verifyCode })
-      refs.verify.appendChild(refs.verifyCode)
       refs.verifyForm = el('form', { class: 'wren-call__verify-form', novalidate: '' })
       refs.verifyForm.appendChild(el('label', { for: 'wren-call-verify-input' }, VERIFY_LABEL))
       refs.verifyInput = el('input', {
@@ -671,7 +662,6 @@
         return ''
       })
       window.addEventListener('pagehide', function () { stopD03(); clearSensitive() })
-      refs.verifyDeliver.addEventListener('click', function () { deliverCode() })
       refs.verifyForm.addEventListener('submit', function (ev) { submitCode(ev) })
       refs.confirmYes.addEventListener('click', function () { answer(true) })
       refs.confirmNo.addEventListener('click', function () { answer(false) })
@@ -681,11 +671,9 @@
     function clearVerify() {
       refs.verify.hidden = true
       refs.verifyInput.value = ''
-      refs.verifyCode.textContent = ''
       refs.verifyResult.textContent = ''
       refs.verifyExpires.textContent = ''
       verifyExpiresAt = ''
-      refs.verifyDeliver.disabled = false
       refs.verifySubmit.disabled = false
     }
 
@@ -755,9 +743,7 @@
       if (p.verification) {
         if (refs.verify.hidden) {
           refs.verifyInput.value = ''
-          refs.verifyCode.textContent = ''
           refs.verifyResult.textContent = ''
-          refs.verifyDeliver.disabled = false
           refs.verifySubmit.disabled = false
           announceNotice(VERIFY_PROMPT)
         }
@@ -782,30 +768,6 @@
       }
     }
 
-    /** Show my code: the guest asks for the code; the reply's code goes into its own display only, never anywhere else. */
-    function deliverCode() {
-      if (!core || typeof core.callAgent !== 'function' || !live) return
-      var seq = d03Seq
-      refs.verifyDeliver.disabled = true
-      Promise.resolve().then(function () {
-        return core.callAgent(RPC.deliver, REQUEST.deliver())
-      }).then(function (reply) {
-        if (seq !== d03Seq || !live) return
-        if (reply && reply.result === 'delivered' && typeof reply.code === 'string' && reply.code.length >= 1 && reply.code.length <= CODE_MAX) {
-          refs.verifyCode.textContent = reply.code
-          announceNotice(CODE_ARRIVED)
-        } else if (reply && reply.result === 'none') {
-          refs.verifyResult.textContent = DELIVER_NONE
-        } else {
-          refs.verifyResult.textContent = VERIFY_COPY.failed
-        }
-      }, function () {
-        if (seq === d03Seq) refs.verifyResult.textContent = VERIFY_COPY.failed
-      }).then(function () {
-        if (seq === d03Seq) refs.verifyDeliver.disabled = false
-      })
-    }
-
     /** Submit: the typed input is read and emptied before any await; the backend decides verified, rejected or expired. */
     function submitCode(ev) {
       if (ev && typeof ev.preventDefault === 'function') ev.preventDefault()
@@ -825,7 +787,6 @@
         var copy = verifyCopy(reply && reply.result)
         refs.verifyResult.textContent = copy
         announceNotice(copy)
-        if (reply && reply.result === 'verified') refs.verifyCode.textContent = ''
       }, function () {
         if (seq !== d03Seq) return
         refs.verifyResult.textContent = VERIFY_COPY.failed
@@ -1166,7 +1127,6 @@
     CONFIRM_COPY: CONFIRM_COPY,
     CONFIRM_TITLE: CONFIRM_TITLE,
     CONFIRM_FINAL: CONFIRM_FINAL,
-    CODE_ARRIVED: CODE_ARRIVED,
     VERIFY_HINT: VERIFY_HINT,
     readPending: readPending,
     secondsLeft: secondsLeft,
