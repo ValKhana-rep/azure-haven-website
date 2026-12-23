@@ -1225,7 +1225,7 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
   function mountPanel(metadata, opts = {}) {
     class FakeNode {
       constructor(tag) { this.tagName = tag; this.attrs = {}; this.children = []; this.textContent = ''; this.hidden = false; this.parentNode = null; this.listeners = {} }
-      setAttribute(k, v) { this.attrs[k] = String(v) }
+      setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'hidden') this.hidden = true }
       getAttribute(k) { return k in this.attrs ? this.attrs[k] : null }
       appendChild(c) { c.parentNode = this; this.children.push(c); return c }
       get firstChild() { return this.children[0] || null }
@@ -1238,7 +1238,7 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
     const clock = opts.clock || { t: 0 }
     const timers = []
     const ctx = {
-      performance: { now: () => clock.t }, setTimeout, clearTimeout, AbortController, Promise, isSecureContext: true, module: undefined,
+      performance: { now: () => clock.t }, setTimeout, clearTimeout, AbortController, Promise, isSecureContext: opts.secure !== false, module: undefined,
       setInterval: (fn) => { timers.push({ fn, cleared: false }); return timers.length - 1 },
       clearInterval: (id) => { if (timers[id]) timers[id].cleared = true },
     }
@@ -1249,7 +1249,7 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
     ctx.LivekitClient = lk.LK
     ctx.AH = {
       concierge: { setCall(handler) { ctx.handler = handler } },
-      wrenAi: { postCallToken: async () => ({ status: 201, json: async () => ({ server_url: 'wss://lk.example.test', participant_token: 'test-token-placeholder', contract: 'acc-receptionist/1' }) }) },
+      wrenAi: { postCallToken: opts.postCallToken || (async () => ({ status: 201, json: async () => ({ server_url: 'wss://lk.example.test', participant_token: 'test-token-placeholder', contract: 'acc-receptionist/1' }) })) },
     }
     // A stub core (opts.stubCore) records its listeners and fires events the way the real emitter does: a throwing listener is swallowed.
     const stub = opts.stubCore ? { state: 'idle', on(name, fn) { (this.listeners[name] = this.listeners[name] || []).push(fn) }, listeners: {}, fire(name, payload) { for (const fn of this.listeners[name] || []) { try { fn(payload) } catch { /* swallowed, as the emitter does */ } } }, join: () => new Promise(() => {}) } : null
@@ -1266,6 +1266,43 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
     env.start = async () => { ctx.handler.start({ chat: { v: 1, turns: [], dropped_turns: 0 } }); await flush(); env.panel = env.find('wren-call-panel') }
     return env
   }
+
+  /** The "You are speaking to the AI receptionist" line: the panel's second child, after the title. */
+  const introOf = (env) => env.find('wren-call-panel').children.find((n) => n.attrs.class === 'wren-call__intro')
+
+  test('a page without https shows the plain "not available" line: no technical words, no AI line, no token request, and Close', async () => {
+    let requests = 0
+    const env = mountPanel(metaDoc(1, {}), { secure: false, postCallToken: async () => { requests += 1; throw new Error('not expected') } })
+    await env.start()
+    assert.equal(env.find('wren-call-error').textContent, 'Calls are not available right now. You can still ask Wren, or request a reservation.')
+    assert.equal(introOf(env).hidden, true)
+    assert.equal(env.find('wren-call-close').hidden, false)
+    assert.equal(requests, 0)
+    assert.equal(env.lk.shared.rooms.length, 0)
+  })
+
+  test('the AI line shows from connecting, before the token and the microphone, stays during the call and goes when it ends', async () => {
+    const seen = []
+    const env = mountPanel(metaDoc(1, {}), { postCallToken: async () => {
+      seen.push({ hidden: introOf(env).hidden, mic: env.lk.shared.rooms[0].localParticipant.isMicrophoneEnabled })
+      return { status: 201, json: async () => ({ server_url: 'wss://lk.example.test', participant_token: 'test-token-placeholder', contract: 'acc-receptionist/1' }) }
+    } })
+    await env.start()
+    assert.deepEqual(seen, [{ hidden: false, mic: false }])
+    assert.equal(introOf(env).textContent, 'You are speaking to the AI receptionist. It is not a person, and it can bring in a member of the team.')
+    assert.equal(env.lk.shared.rooms[0].localParticipant.isMicrophoneEnabled, true)
+    assert.equal(introOf(env).hidden, false)
+    env.lk.shared.rooms[0].fire('Disconnected', 'SERVER_SHUTDOWN')
+    assert.equal(introOf(env).hidden, true)
+  })
+
+  test('a call that fails to start hides the AI line and keeps its own message', async () => {
+    const env = mountPanel(metaDoc(1, {}), { postCallToken: async () => { throw new Error('offline') } })
+    await env.start()
+    assert.equal(introOf(env).hidden, true)
+    assert.notEqual(env.find('wren-call-error').textContent, '')
+    assert.equal(env.find('wren-call-close').hidden, false)
+  })
 
   test('a floor change with the same hold kind updates data-floor (the core emits no hold event for it)', async () => {
     const env = mountPanel(metaDoc(1, { state: 'staff_hold', floor: 'none', hold: 'staff', clock: { hold_elapsed_ms: 1000 } }))
