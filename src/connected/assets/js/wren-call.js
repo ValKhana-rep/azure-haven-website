@@ -564,7 +564,9 @@
       })
       refs.title = el('h2', { class: 'wren-call__title', id: 'wren-call-title', tabindex: '-1' }, PANEL_TITLE)
       panel.appendChild(refs.title)
-      panel.appendChild(el('p', { class: 'wren-call__intro' }, INTRO_TEXT))
+      // Shown while a call is connecting or up (render): the core says 'connecting' before it asks for the token or the microphone.
+      refs.intro = el('p', { class: 'wren-call__intro', hidden: '' }, INTRO_TEXT)
+      panel.appendChild(refs.intro)
       // The one polite live region: the state label. The notice (role=status) sits inside it, as dom-contract.md section 1 says.
       refs.state = el('div', { class: 'wren-call__state', 'aria-live': 'polite', 'data-testid': TESTIDS.state })
       refs.label = el('span', { class: 'wren-call__label' }, STATE_COPY.idle)
@@ -982,6 +984,7 @@
     function render(snap) {
       var state = snap.state
       live = state !== 'idle' && state !== 'ended'
+      refs.intro.hidden = !live
       if (live) startD03()
       else { stopD03(); clearSensitive() }
       coreState = state
@@ -1035,6 +1038,14 @@
       return core
     }
 
+    /** The line for a call that did not start. The core's "needs https" text is for developers: a guest reads NOT_AVAILABLE. */
+    function failureText(err) {
+      var message = err && err.message ? err.message : FAILED
+      var api = window.AccCall
+      var insecure = api && typeof api.secureContextError === 'function' ? api.secureContextError({ isSecureContext: false }) : null
+      return insecure && message === insecure ? NOT_AVAILABLE : message
+    }
+
     function start(opts) {
       if (!panel) build()
       panel.hidden = false
@@ -1068,8 +1079,9 @@
       var chat = opts && opts.chat
       var joined = c.join(function () { return request(chat) })
       joined.catch(function (err) {
-        showError(err && err.message ? err.message : FAILED)
+        showError(failureText(err))
         live = false
+        refs.intro.hidden = true
         stopD03()
         clearSensitive()
         applyHold('none')

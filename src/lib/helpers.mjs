@@ -35,6 +35,9 @@ export const price = (n) => `US$${Number(n).toLocaleString('en-US')}`
     policies.cancellationScopeNote beside it. tools/qa/facts.mjs [cancellation-scope] requires one or the other. */
 export const staysOnly = (rule) => `Stays: ${rule.charAt(0).toLowerCase()}${rule.slice(1)}`
 export const href = (page, hash) => `${page}.html${hash ? `#${hash}` : ''}`
+/** Connected build only: what happens to a request saved while signed out. One wording for every page; the button and the
+    24 hours are those of src/connected/assets/js/reserve-ticket.js. onMyStays: the note is on My stays itself. */
+export const signedOutNote = (onMyStays = false) => html`A request you save while signed out is not sent by itself. To send it, sign in, ${onMyStays ? 'come back to this page' : html`open <a href="${href('my-stays')}">My stays</a>`} and choose “Send now” within 24 hours of saving it. After that, this site cannot send it: copy its details${onMyStays ? '' : ' there'} and contact the front desk.`
 export const reserveHref = (itemId, kind) => {
   const query = [itemId ? `item=${encodeURIComponent(itemId)}` : '', kind ? `kind=${encodeURIComponent(kind)}` : ''].filter(Boolean)
   return query.length ? `reserve.html?${query.join('&')}` : 'reserve.html'

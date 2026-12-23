@@ -1,4 +1,4 @@
-import { html, esc, price, href, reserveHref } from '../lib/helpers.mjs'
+import { html, esc, price, href, signedOutNote, reserveHref } from '../lib/helpers.mjs'
 
 export default {
   slug: 'my-stays',
@@ -11,7 +11,7 @@ export default {
   <header class="my-stays__head" data-hides-reserve-bar>
     <h1 id="my-stays-title">My stays</h1>
     <p class="my-stays__lede">${ctx.target === 'connected'
-      ? html`Requests saved in this browser are listed here. A request you save while signed in with your Haven guest login also goes to the front desk. One you save while signed out is not sent before you sign in. When you are signed in with the same guest login, this page says what we know about sending; <a href="/help/my-tickets">My tickets</a> is the sure place to check. Each one is a request, not a confirmed booking. To ask the front desk about a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a> ${data.contact.emailNote}.`
+      ? html`Requests saved in this browser are listed here. A request you save while signed in with your Haven guest login also goes to the front desk. ${signedOutNote(true)} When you are signed in with the same guest login, this page says what we know about sending; <a href="/help/my-tickets">My tickets</a> is the sure place to check. Each one is a request, not a confirmed booking. To ask the front desk about a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a> ${data.contact.emailNote}.`
       : html`Requests you make on this site are kept in this browser only. There is no account, and nothing has been sent to the hotel. To have the front desk act on a request, call <a href="${esc(data.contact.phoneHref)}">${data.contact.phone}</a> or write to <a href="${esc(data.contact.emailHref)}">${data.contact.email}</a> ${data.contact.emailNote}.`}</p>
     <p class="my-stays__currency">${data.policies.currency.notice}</p>
   </header>

@@ -171,6 +171,10 @@ export const EDITS = [
     setCall: setCall, createChatHistory: createChatHistory, chatText: chatText, normaliseTurn: normaliseTurn
   }
 `),
+  // Added where the answer is shown, not to its lines: the lines are also what the search is scored on.
+  before('what Wren cannot do about a booking', '          paragraphs(b, e.lines)\n',
+    String.raw`          if (e.id === 'cancellation-policy') paragraphs(b, ["I cannot change or cancel a booking or a request myself. For a request you have already sent, reply on its ticket in My tickets, or ask the front desk."])
+`),
   // The chat history helpers (module scope, pure): what the call sends, turn by turn, under the caps of chat-context.md section 2.
   before('chat history helpers', '  function mount() {\n',
     String.raw`  /* ---------------------------------------------------------------- the chat history for the call (window.AccWrenHistory) */
