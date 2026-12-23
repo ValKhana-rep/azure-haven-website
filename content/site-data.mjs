@@ -595,8 +595,11 @@ const siteData = {
     reservation: {
       route: "reservation request",
       heading: "Tell us when you would like to come",
-      body:
-        "We ask for a name, an email and a phone number, and nothing more.",
+      // One text per build target: on the connected build the request and the guest's note are sent too (src/lib/demo-notice.mjs).
+      body: {
+        public: "We ask for a name, an email and a phone number, and nothing more.",
+        connected: "We ask for a name, an email and a phone number, with your request and a note if you want to add one.",
+      },
       requestFields: ["Name", "Email", "Phone number"],
       // Original dialog ("Sign in to confirm", guest account) dropped: this site has no accounts; one route only.
     },

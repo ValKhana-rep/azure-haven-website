@@ -363,6 +363,30 @@ describe('connected target', () => {
     assert.match(r.out, /edit "ask the remote first" expects its text once/)
   })
 
+  test('what a request asks for and sends: Wren\'s knowledge, the hidden page data and the pages say the same (P-191)', () => {
+    const knowledge = JSON.parse(read(out, WREN_KNOWLEDGE_FILE))
+    const { body, requestFields } = knowledge.policies.reservation
+    const plain = (f) => read(out, f).split('id="ah-data"')[0].replace(/\s+/g, ' ')
+    // The sentence Wren can quote is the one the pages show, the privacy text on the policies page included.
+    for (const f of ['policies.html', 'index.html', 'haven.html']) assert.ok(plain(f).includes(body), `${f} does not say: ${body}`)
+    assert.match(body, /with your request and a note/)
+    assert.ok(plain('policies.html').includes(`The request asks for ${requestFields[0].toLowerCase()}, ${requestFields[1].toLowerCase()} and ${requestFields[2].toLowerCase()}. What is sent to us is`))
+    // Every fact in the file about asking, sending, saving, signing in or privacy is known here: a new one must be checked against the pages.
+    const strings = []
+    const walk = (v) => { if (typeof v === 'string') strings.push(v); else if (v && typeof v === 'object') Object.values(v).forEach(walk) }
+    walk(knowledge)
+    const events = knowledge.faq.items.find((i) => i.id === 'events-and-weddings').answer
+    assert.deepEqual(strings.filter((s) => /\b(we ask|nothing more|sen[dt]|sav(e|ed|ing)|browser|priva(cy|te data)|personal|sign(ed)? in|log ?in|account|ticket|stor(e|ed|age))\b/i.test(s) && !/^Save \d+%$/.test(s)).sort(), [body, events].sort()) // "Save 15%" is a price
+    assert.match(events, /phone the front desk on .* and we will send it to you/) // the events pack, not a guest's data
+    // The data inlined for the scripts carries the same facts on every connected page, and the public build keeps its own sentence.
+    for (const f of listHtml(out)) {
+      assert.doesNotMatch(read(out, f), /and nothing more/, f)
+      const m = /id="ah-data">([^<]*)</.exec(read(out, f))
+      if (m) assert.equal(JSON.parse(m[1]).policies.reservation.body, body, f)
+    }
+    assert.match(read(SITE, 'policies.html'), /"body":"We ask for a name, an email and a phone number, and nothing more\."/)
+  })
+
   test('wren-knowledge.json: the public facts from site-data, sorted, pretty-printed, with generatedFrom', () => {
     const file = path.join(out, WREN_KNOWLEDGE_FILE)
     assert.equal(WREN_KNOWLEDGE_FILE, 'assets/data/wren-knowledge.json')
