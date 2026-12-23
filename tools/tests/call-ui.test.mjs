@@ -1284,7 +1284,11 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
   test('the AI line shows from connecting, before the token and the microphone, stays during the call and goes when it ends', async () => {
     const seen = []
     const env = mountPanel(metaDoc(1, {}), { postCallToken: async () => {
-      seen.push({ hidden: introOf(env).hidden, mic: env.lk.shared.rooms[0].localParticipant.isMicrophoneEnabled })
+      const room = env.lk.shared.rooms[0]
+      seen.push({ hidden: introOf(env).hidden, mic: room.localParticipant.isMicrophoneEnabled })
+      // The real SDK announces the connection while connect() runs; the fake room does not, so this test does.
+      const connect = room.connect.bind(room)
+      room.connect = async () => { await connect(); room.fire('ConnectionStateChanged', 'connected') }
       return { status: 201, json: async () => ({ server_url: 'wss://lk.example.test', participant_token: 'test-token-placeholder', contract: 'acc-receptionist/1' }) }
     } })
     await env.start()
