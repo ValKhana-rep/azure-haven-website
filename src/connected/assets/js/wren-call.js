@@ -90,7 +90,9 @@
   // Copy for each error code of call-token.error.schema.json that this endpoint can return. Never a number, a key or a host.
   var NOT_AVAILABLE = 'Calls are not available right now. You can still ask Wren, or request a reservation.'
   var BUSY = 'The call line is busy. Please try again in a few minutes.'
-  var FAILED = 'The call could not be started. Please try again.'
+  var FAILED = 'The call could not be started. Please try again, or phone the front desk.'
+  var MIC_REFUSED = 'Your microphone is blocked. Allow it for this site in your browser, then try again.'
+  var MIC_MISSING = 'No microphone was found. Connect one, then try again, or phone the front desk.'
   var ERROR_COPY = Object.freeze({
     origin_refused: 'Calls cannot be started from this page. Reload the page and try again.',
     invalid_request: FAILED,
@@ -1038,12 +1040,22 @@
       return core
     }
 
-    /** The line for a call that did not start. The core's "needs https" text is for developers: a guest reads NOT_AVAILABLE. */
+    /**
+     * The one line for a call that did not start. Raw text (SDK, browser, parser, developer) never reaches the guest: the
+     * microphone is decided by the error's name only, and a message is shown only when it is one of our own copies. The core's
+     * "needs https" text is for developers: a guest reads NOT_AVAILABLE.
+     */
     function failureText(err) {
-      var message = err && err.message ? err.message : FAILED
+      var isObject = err !== null && typeof err === 'object'
+      var name = isObject && typeof err.name === 'string' ? err.name : ''
+      var message = isObject && typeof err.message === 'string' ? err.message : ''
       var api = window.AccCall
       var insecure = api && typeof api.secureContextError === 'function' ? api.secureContextError({ isSecureContext: false }) : null
-      return insecure && message === insecure ? NOT_AVAILABLE : message
+      if (insecure && message === insecure) return NOT_AVAILABLE
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') return MIC_REFUSED
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return MIC_MISSING
+      var ours = Object.keys(ERROR_COPY).some(function (k) { return ERROR_COPY[k] === message })
+      return ours ? message : FAILED
     }
 
     function start(opts) {
@@ -1054,7 +1066,7 @@
       try {
         c = ensureCore()
       } catch (err) {
-        showError(err.message)
+        showError(failureText(err))
         syncClose('idle') // nothing is up: the guest can close the panel
         return false
       }
@@ -1080,6 +1092,7 @@
       var joined = c.join(function () { return request(chat) })
       joined.catch(function (err) {
         showError(failureText(err))
+        refs.ended.textContent = '' // the core announced 'ended' for this failed join: a failed start is not a call that ended
         live = false
         refs.intro.hidden = true
         stopD03()
