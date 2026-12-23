@@ -38,9 +38,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BUILD = path.join(ROOT, 'tools/build.mjs')
 const SITE = path.join(ROOT, 'site')
 // The one wording for a request saved while signed out (signedOutNote in src/lib/helpers.mjs); My stays says "this page" instead of linking to itself.
-const SIGNED_OUT_REST = ' and choose “Send now” within 24 hours of saving it\\. After that, this site cannot send it: copy its details there and contact the front desk\\.'
-const SIGNED_OUT = new RegExp('A request you save while signed out is not sent by itself\\. To send it, sign in, open <a href="my-stays\\.html">My stays</a>' + SIGNED_OUT_REST)
-const SIGNED_OUT_HERE = new RegExp('A request you save while signed out is not sent by itself\\. To send it, sign in, come back to this page' + SIGNED_OUT_REST.replace(' there', ''))
+const signedOut = (where, details) => new RegExp('A request you save while signed out is not sent until you send it\\. Within 24 hours of saving it, use the “Sign in” link on the request, which sends it once you are signed in, or sign in first and choose “Send now” ' + where + '\\. After that, this site cannot send it: copy its details ' + details + 'and contact the front desk\\.')
+const SIGNED_OUT = signedOut('in <a href="my-stays\\.html">My stays</a>', 'in My stays ')
+const SIGNED_OUT_HERE = signedOut('on this page', '')
 let tmp
 
 before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ah-targets-')) })
@@ -226,7 +226,7 @@ describe('connected target', () => {
   })
 
   test('the Haven and FAQ pages are true for the connected build, and the public wording stays', () => {
-    assert.match(read(out, 'haven.html'), /when you save it, it also goes to the front desk\. A request you save while signed out is not sent by itself\./)
+    assert.match(read(out, 'haven.html'), /when you save it, it also goes to the front desk\. A request you save while signed out is not sent until you send it\./)
     assert.match(read(SITE, 'haven.html'), /nothing is sent to the hotel\.<\/p>/)
     assert.match(read(out, 'faq.html'), /Ask Wren, which answers with AI help from this site’s published information,/)
     assert.match(read(SITE, 'faq.html'), /Ask Wren, which searches the answers on this site,/)
@@ -249,7 +249,7 @@ describe('connected target', () => {
     assert.match(html, /that it is sent to the Haven’s front desk only when I am signed in with my Haven guest login\./)
     assert.match(read(out, 'assets/js/reserve.js'), /that it is sent to the Haven’s front desk only when you are signed in with your Haven guest login\./)
     assert.match(read(out, 'assets/js/reserve-ticket.js'), /If it is not sent then, you can send it from My stays within 24 hours of saving it\./)
-    assert.match(html, /<strong>Saved in this browser on this device\.<\/strong> When you are signed in with the same guest login, the status line on this page says what we know about sending it\. A request you save while signed out is not sent by itself\./)
+    assert.match(html, /<strong>Saved in this browser on this device\.<\/strong> When you are signed in with the same guest login, the status line on this page says what we know about sending it\. A request you save while signed out is not sent until you send it\./)
     assert.match(html, SIGNED_OUT)
     // The block stays on screen after a send and after a sign-out, so it may only speak of how the request was saved.
     assert.doesNotMatch(html, /If you are not signed in[^.]*not sent/)
@@ -265,12 +265,13 @@ describe('connected target', () => {
       assert.match(html, /signed in with your Haven guest login/, f)
       assert.match(html, f === 'my-stays.html' ? SIGNED_OUT_HERE : SIGNED_OUT, f)
     }
-    // Signing in alone sends nothing that was saved earlier, so no page may suggest that it does. The public pages never say any of this.
+    // Signing in does not by itself send a request saved earlier (only its own "Sign in" link or "Send now" does), so no page may suggest that it does. The public pages never say any of this.
     for (const f of fs.readdirSync(out).filter((x) => x.endsWith('.html'))) assert.doesNotMatch(read(out, f), /not sent before you sign in/, f)
     for (const f of fs.readdirSync(SITE).filter((x) => x.endsWith('.html'))) assert.doesNotMatch(read(SITE, f), /signed out|Send now/, f)
     // The words follow the button and the time limit in reserve-ticket.js.
     const ticket = read(out, 'assets/js/reserve-ticket.js')
     assert.match(ticket, /'Send now as ' \+ view\.user/)
+    assert.match(ticket, /s\.textContent = 'Sign in'/)
     assert.match(ticket, /UNOWNED_SEND_MS = 24 \* 60 \* 60 \* 1000/)
     assert.match(read(out, 'my-stays.html'), /id="my-stays"[^>]* data-delivery="hub"/)
     assert.doesNotMatch(read(SITE, 'my-stays.html'), /data-delivery/)
