@@ -1,4 +1,4 @@
-import { html, price, img, href, staysOnly, reserveHref, OPENER_ART, OPENER_SIZES } from '../lib/helpers.mjs'
+import { html, price, img, href, staysOnly, signedOutNote, reserveHref, OPENER_ART, OPENER_SIZES } from '../lib/helpers.mjs'
 import { dayCurve, spot } from '../lib/chart.mjs'
 
 // The data file was written for a one-page site: its links are in-page hashes (#rooms, #spa ...).
@@ -195,7 +195,7 @@ export default {
   ${gettingHere(data)}
   <section class="closing" id="reserve-call" aria-labelledby="closing-heading">
     <h2 id="closing-heading" class="closing__heading">Tell us when you would like to come</h2>
-    <p class="closing__body">We ask for a name, an email and a phone number${target === 'connected' ? ', with your request and a note if you want to add one' : ', and nothing more'}. The request is saved in this browser${target === 'connected' ? html`. If you are signed in with your Haven guest login when you save it, it also goes to the front desk. If not, it is not sent before you sign in. <a href="/help/my-tickets">My tickets</a> lists what was sent` : '; nothing is sent to the hotel until you write to us'}.</p>
+    <p class="closing__body">We ask for a name, an email and a phone number${target === 'connected' ? ', with your request and a note if you want to add one' : ', and nothing more'}. The request is saved in this browser${target === 'connected' ? html`. If you are signed in with your Haven guest login when you save it, it also goes to the front desk. ${signedOutNote()} <a href="/help/my-tickets">My tickets</a> lists what was sent` : '; nothing is sent to the hotel until you write to us'}.</p>
     <p class="closing__action"><a class="button button--primary" href="${reserveHref()}">Request a reservation</a></p>
     <p class="closing__policy"><a class="link" href="${href('policies')}">Cancellation and house policies</a></p>
   </section>`,

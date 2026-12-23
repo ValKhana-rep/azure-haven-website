@@ -1,7 +1,7 @@
 // Reservation request flow: the one booking route for every stay, package, treatment, table and experience.
 // Follows design/BOOKING-SPEC.md. With JS off this is a phone-and-email page with every item and price;
 // reserve.js reveals and drives the form (chooser, then steps 1 to 3, then the saved confirmation).
-import { html, price, href } from '../lib/helpers.mjs'
+import { html, price, href, signedOutNote } from '../lib/helpers.mjs'
 import { demoNotice } from '../lib/demo-notice.mjs'
 
 const KINDS = [
@@ -191,7 +191,7 @@ export default {
         <h2 class="reserve-step__title" id="reserve-step-2" tabindex="-1">Step 2 of 3: Your details</h2>
         <div class="reserve-honesty" role="note" data-delivery-local>
           <p>${hub
-            ? html`<strong>Sent to the Haven when you save while signed in.</strong> Use your Haven guest login (<a href="${HUB_LINK}">My tickets</a>). If you are signed out, the request is not sent before you sign in. It is also kept in this browser; in <a href="${href('my-stays')}">My stays</a> you can see that copy, or delete it from this browser, at any time.`
+            ? html`<strong>Sent to the Haven when you save while signed in.</strong> Use your Haven guest login (<a href="${HUB_LINK}">My tickets</a>). ${signedOutNote()} Every request is also kept in this browser; in <a href="${href('my-stays')}">My stays</a> you can see that copy, or delete it from this browser, at any time.`
             : html`<strong>Before you type anything: this site has no booking system.</strong> When you save, your request stays in this browser on this device. It is not sent to the Haven, and nobody there can see it until you email or phone. Anyone who uses this browser could read it. In <a href="${href('my-stays')}">My stays</a> you can withdraw it, or delete it from this browser, at any time.`}</p>
         </div>
         ${field('name', 'Name', html`<input class="field__input" type="text" id="reserve-name" name="name" autocomplete="name" required data-testid="name" aria-describedby="reserve-error-name">`)}
@@ -249,7 +249,7 @@ export default {
       </div>
       <div class="reserve-honesty" data-delivery-local>
         ${hub
-          ? html`<p><strong>Saved in this browser on this device.</strong> When you are signed in with the same guest login, the status line on this page says what we know about sending it. A request you save while signed out is not sent before you sign in.</p>
+          ? html`<p><strong>Saved in this browser on this device.</strong> When you are signed in with the same guest login, the status line on this page says what we know about sending it. ${signedOutNote()}</p>
         <p>To reach the front desk by email or phone instead: <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}, <a href="${c.phoneHref}">${c.phone}</a>.</p>`
           : html`<p><strong>Nothing has been sent. This request is saved only in this browser on this device.</strong></p>
         <p>Clearing this browser’s site data removes it. To reach the Haven, email or phone: <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}, <a href="${c.phoneHref}">${c.phone}</a> (front desk ${frontDesk}).</p>`}

@@ -255,6 +255,11 @@ test('cancellation questions never go to the AI: Wren answers them itself with t
   assert.match(src, /if \(remote && !ownAnswer && \(local\.type === 'answer' \|\| local\.type === 'none'\)\) askAi\(q, local\)/)
 })
 
+test('the connected cancellation answer first says Wren cannot change or cancel anything, and what the guest can do', () => {
+  assert.match(connectedSource, /if \(e\.id === 'cancellation-policy'\) paragraphs\(b, \["I cannot change or cancel a booking or a request myself\. For a request you have already sent, reply on its ticket in My tickets, or ask the front desk\."\]\)\n {10}paragraphs\(b, e\.lines\)\n/)
+  assert.doesNotMatch(publicSource, /I cannot change or cancel/)
+})
+
 test('an AI reply that talks about cancelling is replaced by Wren\'s own scoped answer', () => {
   assert.match(connectedSource, /var CANCEL_TALK = /)
   assert.match(connectedSource, /if \(CANCEL_TALK\.test\(r\.answer\)\) \{ var own = engine\.search\('cancellation policy'\); if \(own\.type === 'answer'\) \{ say\(own\); return \} \}/)
