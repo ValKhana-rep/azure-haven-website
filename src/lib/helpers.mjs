@@ -35,9 +35,9 @@ export const price = (n) => `US$${Number(n).toLocaleString('en-US')}`
     policies.cancellationScopeNote beside it. tools/qa/facts.mjs [cancellation-scope] requires one or the other. */
 export const staysOnly = (rule) => `Stays: ${rule.charAt(0).toLowerCase()}${rule.slice(1)}`
 export const href = (page, hash) => `${page}.html${hash ? `#${hash}` : ''}`
-/** Connected build only: what happens to a request saved while signed out. One wording for every page; the button and the
-    24 hours are those of src/connected/assets/js/reserve-ticket.js. onMyStays: the note is on My stays itself. */
-export const signedOutNote = (onMyStays = false) => html`A request you save while signed out is not sent by itself. To send it, sign in, ${onMyStays ? 'come back to this page' : html`open <a href="${href('my-stays')}">My stays</a>`} and choose “Send now” within 24 hours of saving it. After that, this site cannot send it: copy its details${onMyStays ? '' : ' there'} and contact the front desk.`
+/** Connected build only: what happens to a request saved while signed out. One wording for every page. It is sent by the request's own
+    "Sign in" link (on return) or by "Send now" in My stays, both within the 24 hours of reserve-ticket.js. onMyStays: the note is on My stays. */
+export const signedOutNote = (onMyStays = false) => html`A request you save while signed out is not sent until you send it. Within 24 hours of saving it, use the “Sign in” link on the request, which sends it once you are signed in, or sign in first and choose “Send now” ${onMyStays ? 'on this page' : html`in <a href="${href('my-stays')}">My stays</a>`}. After that, this site cannot send it: copy its details ${onMyStays ? '' : 'in My stays '}and contact the front desk.`
 export const reserveHref = (itemId, kind) => {
   const query = [itemId ? `item=${encodeURIComponent(itemId)}` : '', kind ? `kind=${encodeURIComponent(kind)}` : ''].filter(Boolean)
   return query.length ? `reserve.html?${query.join('&')}` : 'reserve.html'
