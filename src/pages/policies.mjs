@@ -85,7 +85,9 @@ export default {
     <li>The contact form opens your own email app with the message ready to send. It is not sent until you send it, from your account, to <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}.</li>
     ${connected
       ? html`<li>Once a request is sent, it is held in the Haven’s guest desk. Deleting it from this browser does not delete it there.</li>
-    <li>Questions you put to Ask Wren are sent to an AI service, so please do not include personal details.</li>`
+    <li>Questions you put to Ask Wren are sent to an AI service, so please do not include personal details.</li>
+    <li>Calls to the AI receptionist go through LiveKit, which carries the sound, and Google, whose AI listens and answers. These companies may process and briefly keep call data outside Jamaica.</li>
+    <li>We do not keep a sound recording. We keep a written transcript of what you and the AI say, with your earlier chat with Wren, for about 30 days. Staff who handle your request can read it.</li>`
       : html`<li>Nothing is stored on a server, so a different browser or device will not show your requests.</li>`}
   </ul>
   <p>A saved request is not yet a booking. To reach us, phone <a href="${c.phoneHref}">${c.phone}</a>, or email <a href="${c.emailHref}">${c.email}</a> ${c.emailNote}.</p>
