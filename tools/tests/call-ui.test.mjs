@@ -1319,7 +1319,7 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
     } })
     await env.start()
     assert.deepEqual(seen, [{ hidden: false, mic: false }])
-    assert.equal(introOf(env).textContent, "You are speaking to an AI receptionist, not a person. Google's AI service processes your voice. We do not keep a sound recording, but we keep a written transcript for about 30 days. Please do not say card numbers, passwords or health details.")
+    assert.equal(introOf(env).textContent, "Your call is answered by an AI receptionist, not a person. While you speak with the AI, Google's AI service processes your voice. We do not keep a sound recording, but we keep a written transcript for about 30 days. Please do not say card numbers, passwords or health details.")
     assert.equal(env.lk.shared.rooms[0].localParticipant.isMicrophoneEnabled, true)
     assert.equal(introOf(env).hidden, false)
     env.lk.shared.rooms[0].fire('Disconnected', 'SERVER_SHUTDOWN')

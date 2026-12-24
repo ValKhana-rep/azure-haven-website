@@ -214,9 +214,9 @@ describe('connected target', () => {
   test('the connected policies say who carries a call (LiveKit, Google) and keep the transcript about 30 days; the public policies say none of it', () => {
     const con = withoutScripts(read(out, 'policies.html'))
     const pub = withoutScripts(read(SITE, 'policies.html'))
-    assert.match(con, /Calls to the AI receptionist go through LiveKit, which carries the sound, and Google, whose AI listens and answers\. These companies may process and briefly keep call data outside Jamaica\./)
-    assert.match(con, /We do not keep a sound recording\. We keep a written transcript of what you and the AI say, with your earlier chat with Wren, for about 30 days\. Staff who handle your request can read it\./)
-    assert.match(con, /If you leave a name and number for a call back, we remove them from those fields 30 days after saving, or 7 days after your request is resolved, whichever comes first\. The request itself and a record that the call took place are kept longer\./)
+    assert.match(con, /Calls to the AI receptionist go through LiveKit, which carries the sound, and Google, whose AI listens and answers\. These companies may process and keep call data outside Jamaica, under their own terms\./)
+    assert.match(con, /We do not keep a sound recording\. We keep a written transcript of what you and the AI say, with your earlier chat with Wren, for about 30 days\. Managers and the staff who handle your request can read it\./)
+    assert.match(con, /If you leave a name and number for a call back, we remove them from your request 30 days after saving, or 7 days after your request is resolved, whichever comes first\. The rest of the request and a record that the call took place are kept longer\./)
     assert.doesNotMatch(pub, /LiveKit|Google|transcript|sound recording|AI receptionist|Calls to the AI|for a call back/)
   })
 
@@ -364,12 +364,13 @@ describe('connected target', () => {
   test('every page loads wren-ai.js deferred, once, after concierge.js', () => {
     for (const f of listHtml(out)) {
       const html = read(out, f)
+      const js = `${f === '404.html' ? '/azure-haven/' : ''}assets/js/` // the connected 404's links are root-relative
       const srcs = [...html.matchAll(/<script src="([^"]+)"( defer)?><\/script>/g)]
       const names = srcs.map((m) => m[1])
-      assert.equal(names.filter((n) => n === 'assets/js/wren-ai.js').length, 1, `${f}: wren-ai.js not loaded once`)
-      assert.ok(names.indexOf('assets/js/wren-ai.js') > names.indexOf('assets/js/concierge.js'), `${f}: wren-ai.js before concierge.js`)
-      assert.ok(names.includes('assets/js/concierge.js'), `${f}: no concierge.js`)
-      assert.ok(srcs.find((m) => m[1] === 'assets/js/wren-ai.js')[2], `${f}: wren-ai.js is not deferred`)
+      assert.equal(names.filter((n) => n === `${js}wren-ai.js`).length, 1, `${f}: wren-ai.js not loaded once`)
+      assert.ok(names.indexOf(`${js}wren-ai.js`) > names.indexOf(`${js}concierge.js`), `${f}: wren-ai.js before concierge.js`)
+      assert.ok(names.includes(`${js}concierge.js`), `${f}: no concierge.js`)
+      assert.ok(srcs.find((m) => m[1] === `${js}wren-ai.js`)[2], `${f}: wren-ai.js is not deferred`)
     }
   })
 
