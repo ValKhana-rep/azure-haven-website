@@ -85,7 +85,7 @@
     ended: STATE_COPY.ended,
   })
   var REASSURE_TEXT = 'Still waiting for a team member. Thank you for holding.'
-  var INTRO_TEXT = "Your call is answered by an AI receptionist, not a person. While you speak with the AI, Google's AI service processes your voice. We do not keep a sound recording, but we keep a written transcript for about 30 days. Please do not say card numbers, passwords or health details."
+  var INTRO_TEXT = "Your call is answered by an AI receptionist, not a person. It may be able to bring in a member of the team. While you speak with the AI, Google's AI service processes your voice. We do not keep a sound recording, but we keep a written transcript for about 30 days. Please do not say card numbers, passwords or health details."
   var PANEL_TITLE = 'Call the AI receptionist'
   // Copy for each error code of call-token.error.schema.json that this endpoint can return. Never a number, a key or a host.
   var NOT_AVAILABLE = 'Calls are not available right now. You can still ask Wren, or request a reservation.'
