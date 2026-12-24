@@ -216,7 +216,8 @@ describe('connected target', () => {
     const pub = withoutScripts(read(SITE, 'policies.html'))
     assert.match(con, /Calls to the AI receptionist go through LiveKit, which carries the sound, and Google, whose AI listens and answers\. These companies may process and briefly keep call data outside Jamaica\./)
     assert.match(con, /We do not keep a sound recording\. We keep a written transcript of what you and the AI say, with your earlier chat with Wren, for about 30 days\. Staff who handle your request can read it\./)
-    assert.doesNotMatch(pub, /LiveKit|Google|transcript|sound recording|AI receptionist|Calls to the AI/)
+    assert.match(con, /If you leave a name and number for a call back, we remove them from those fields 30 days after saving, or 7 days after your request is resolved, whichever comes first\. The request itself and a record that the call took place are kept longer\./)
+    assert.doesNotMatch(pub, /LiveKit|Google|transcript|sound recording|AI receptionist|Calls to the AI|for a call back/)
   })
 
   test('deleting in My stays: the connected copy says a request already sent stays with the Haven; the public copy is unchanged', () => {
