@@ -211,6 +211,14 @@ describe('connected target', () => {
     assert.match(pub, /Nothing is stored on a server/)
   })
 
+  test('the connected policies say who carries a call (LiveKit, Google) and keep the transcript about 30 days; the public policies say none of it', () => {
+    const con = withoutScripts(read(out, 'policies.html'))
+    const pub = withoutScripts(read(SITE, 'policies.html'))
+    assert.match(con, /Calls to the AI receptionist go through LiveKit, which carries the sound, and Google, whose AI listens and answers\. These companies may process and briefly keep call data outside Jamaica\./)
+    assert.match(con, /We do not keep a sound recording\. We keep a written transcript of what you and the AI say, with your earlier chat with Wren, for about 30 days\. Staff who handle your request can read it\./)
+    assert.doesNotMatch(pub, /LiveKit|Google|transcript|sound recording|AI receptionist|Calls to the AI/)
+  })
+
   test('deleting in My stays: the connected copy says a request already sent stays with the Haven; the public copy is unchanged', () => {
     const note = (dir) => /<p data-role="delete-note">([\s\S]*?)<\/p>/.exec(read(dir, 'my-stays.html'))[1]
     assert.match(note(out), /removes only the copy in this browser/)
@@ -304,6 +312,22 @@ describe('connected target', () => {
     assert.match(read(out, 'assets/js/reserve-ticket.js'), /AH\.booking\.requestMailto\(rec, email, true\)/)
     assert.match(read(out, 'reserve.html'), /<div class="reserve" data-reserve data-delivery="hub">/)
     assert.match(read(SITE, 'reserve.html'), /<div class="reserve" data-reserve data-delivery="local">/)
+  })
+
+  test('the connected 404 has no relative href or src (a nested missing path keeps its links), and keeps its CSP and Wren meta', () => {
+    const con = read(out, '404.html')
+    const relative = [...con.matchAll(/\b(?:href|src)="([^"]*)"/g)].map((m) => m[1]).filter((u) => !/^([#/?]|[a-z][a-z0-9+.-]*:)/i.test(u))
+    assert.deepEqual(relative, [])
+    assert.match(con, /href="\/azure-haven\/index\.html"/)
+    assert.match(con, /<meta http-equiv="Content-Security-Policy" content="/)
+    assert.match(con, WREN_META)
+  })
+
+  test('the public 404 is unchanged: relative links, no CSP and no Wren meta', () => {
+    const pub = read(SITE, '404.html')
+    assert.match(pub, /href="index\.html"/)
+    assert.doesNotMatch(pub, /\/azure-haven\//)
+    assert.doesNotMatch(pub, /Content-Security-Policy|wren-endpoint/)
   })
 
   test('the connected output has no Hub address, no :809x port, no fetch( and no XMLHttpRequest', () => {
