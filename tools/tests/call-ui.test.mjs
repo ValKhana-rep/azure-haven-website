@@ -1181,6 +1181,8 @@ function fakeLivekit(faults = {}) {
       this.canPlaybackAudio = true
       this.disconnects = 0
       this.localParticipant = { isMicrophoneEnabled: false, setMicrophoneEnabled: async (on) => {
+        const gate = on && shared.faults.micGates && shared.faults.micGates.shift() // a pending enable, settled by the test
+        if (gate) await gate.promise
         const err = on && shared.faults.micErrors && shared.faults.micErrors.shift()
         if (err) throw err
         this.localParticipant.isMicrophoneEnabled = on
@@ -1191,7 +1193,11 @@ function fakeLivekit(faults = {}) {
     fire(name, ...args) { for (const fn of this.handlers[name] || []) fn(...args) }
     prepareConnection() { return Promise.resolve() }
     startAudio() { return Promise.resolve() }
-    async connect() { if (shared.faults.connectError) throw shared.faults.connectError; this.metadata = shared.metadata }
+    async connect() {
+      if (shared.faults.connectError) throw shared.faults.connectError
+      this.metadata = shared.metadata
+      if (shared.faults.connectedEvent) this.fire('ConnectionStateChanged', 'connected') // the SDK announces the connection while connect() runs
+    }
     async disconnect() { this.disconnects += 1 }
   }
   const LK = {
@@ -1229,6 +1235,7 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
   // A fake DOM (only what wren-call.js touches) and the real core and panel, loaded in one vm context.
   function mountPanel(metadata, opts = {}) {
     // opts.faults: see fakeLivekit. opts.noLivekit: no LivekitClient global. opts.createFails: 'always' or 'once' (createCall throws).
+    // opts.agent: replaces the core's callAgent (the caller-channel RPC). opts.nowMs: a fixed Date.now for the code countdown.
     class FakeNode {
       constructor(tag) { this.tagName = tag; this.attrs = {}; this.children = []; this.textContent = ''; this.hidden = false; this.parentNode = null; this.listeners = {} }
       setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'hidden') this.hidden = true }
@@ -1249,6 +1256,7 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
       clearInterval: (id) => { if (timers[id]) timers[id].cleared = true },
     }
     ctx.window = ctx
+    if (opts.nowMs !== undefined) ctx.Date = class extends Date { static now() { return opts.nowMs } }
     ctx.addEventListener = () => {}
     ctx.location = { pathname: '/azure-haven/' }
     ctx.document = { body: new FakeNode('body'), readyState: 'complete', activeElement: null, createElement: (t) => new FakeNode(t), querySelector: () => null, addEventListener() {} }
@@ -1269,6 +1277,7 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
         hooks.creates += 1
         if (opts.createFails === 'always' || (opts.createFails === 'once' && hooks.creates === 1)) throw new Error('raw construction text: sdk internals')
         hooks.call = realApi.createCall(o)
+        if (opts.agent) hooks.call.callAgent = opts.agent
         return hooks.call
       } }
     }
@@ -1555,6 +1564,95 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
       assert.equal(env.find('wren-call-error').textContent, '')
       assert.ok(env.call, 'the core exists after the second start')
       assert.equal(env.lk.shared.rooms.length, 1)
+    })
+  })
+
+  // A microphone prompt that is still open when its call has dropped. The guest starts a newer call, which connects; then the
+  // older prompt is refused. That refusal belongs to a call the guest has left, so the newer call must not change at all.
+  describe('a late refusal of an older call never changes a newer call (startSeq)', () => {
+    const NOW = 1800000000000 // the fixed "now" of the code countdown
+    const pendingWith = (extra) => ({ result: 'ok', verification: null, confirmation: null, ...extra })
+    const verifyReply = (method) => Promise.resolve(method === wrenCall.RPC.state
+      ? pendingWith({ verification: { expires_at: new Date(NOW + 600000).toISOString() } })
+      : { result: 'failed' })
+    /** A microphone enable that stays pending until the test rejects it. */
+    const openPrompt = () => { let reject; const promise = new Promise((resolve, rj) => { reject = rj }); return { promise, reject } }
+    const named = (name, message) => Object.assign(new Error(message), { name })
+    /** Everything the guest can see of the panel, as concrete values. */
+    const seen = (env) => ({
+      label: env.find('wren-call-state').children[0].textContent,
+      timer: env.find('wren-call-timer').textContent,
+      callState: env.panel.attrs['data-call-state'],
+      floor: env.panel.attrs['data-floor'],
+      epoch: env.panel.attrs['data-epoch'],
+      introHidden: introOf(env).hidden,
+      verifyHidden: env.find('wren-call-verify').hidden,
+      verifyInput: env.find('wren-call-verify-input').value,
+      expires: env.find('wren-call-verify-expires').textContent,
+      error: env.find('wren-call-error').textContent,
+      ended: env.find('wren-call-ended').textContent,
+      closeHidden: env.find('wren-call-close').hidden,
+    })
+
+    test('call A drops with its prompt open; call B connects and shows its code entry; A is then refused: B is unchanged, and its clock still runs', async () => {
+      const clock = { t: 0 }
+      const prompt = openPrompt()
+      const env = mountPanel(metaDoc(1, {}), { clock, nowMs: NOW, agent: verifyReply, faults: { micGates: [prompt], connectedEvent: true } })
+      await env.start() // call A: its microphone enable is pending
+      env.lk.shared.rooms[0].fire('Disconnected', 'SERVER_SHUTDOWN') // A drops while its prompt is still open
+      await flush()
+      env.lk.shared.metadata = metaDoc(2, { clock: { call_elapsed_ms: 65000, hold_elapsed_ms: 0 } })
+      await env.start() // call B
+      await flush()
+      const roomB = env.lk.shared.rooms[1]
+      assert.equal(env.call.room, roomB, 'call B is the core\'s room')
+      assert.ok(['connected', 'ai-listening'].includes(env.call.state), `call B is connected when A is refused (state ${env.call.state})`)
+      env.find('wren-call-verify-input').value = '12' // a half-typed code
+      const expected = {
+        label: 'The AI receptionist is listening.', timer: '01:05', callState: 'ai_active', floor: 'ai', epoch: '2', introHidden: false,
+        verifyHidden: false, verifyInput: '12', expires: 'Code expires in 10:00', error: '', ended: '', closeHidden: true,
+      }
+      assert.deepEqual(seen(env), expected, 'call B before the refusal')
+
+      prompt.reject(named('NotAllowedError', 'raw: denied by user')) // A's prompt is refused now
+      await flush()
+      assert.deepEqual(seen(env), expected, 'call B after the refusal of A')
+      assert.equal(env.lk.shared.rooms[1].disconnects, 0, 'B\'s room is not disconnected')
+
+      clock.t = 3000
+      env.tick() // the call clock still runs on B
+      await flush()
+      assert.deepEqual(seen(env), { ...expected, timer: '01:08' }, 'call B after a further clock tick')
+    })
+
+    test('the same late refusal after call B has ended normally: B\'s end line stays, no error line, Close shows', async () => {
+      const clock = { t: 0 }
+      const prompt = openPrompt()
+      const env = mountPanel(metaDoc(1, {}), { clock, faults: { micGates: [prompt], connectedEvent: true } })
+      await env.start() // call A
+      env.lk.shared.rooms[0].fire('Disconnected', 'SERVER_SHUTDOWN')
+      await flush()
+      env.lk.shared.metadata = metaDoc(2, { clock: { call_elapsed_ms: 65000, hold_elapsed_ms: 0 } })
+      await env.start() // call B
+      await flush()
+      const roomB = env.lk.shared.rooms[1]
+      assert.equal(env.call.room, roomB, 'call B is the core\'s room')
+      roomB.metadata = metaDoc(3, { state: 'ended', floor: 'none', end: { reason: 'staff_hangup', by: 'staff' }, clock: { call_elapsed_ms: 70000, hold_elapsed_ms: 0 } })
+      roomB.fire('Disconnected', 'SERVER_SHUTDOWN') // B ends normally
+      await flush()
+      const expected = {
+        label: 'The call has ended.', timer: '01:10', callState: 'ended', floor: 'none', epoch: '3', introHidden: true,
+        verifyHidden: true, verifyInput: '', expires: '', error: '', ended: 'The team member ended the call.', closeHidden: false,
+      }
+      assert.deepEqual(seen(env), expected, 'call B after it ended')
+
+      prompt.reject(named('NotAllowedError', 'raw: denied by user'))
+      await flush()
+      assert.deepEqual(seen(env), expected, 'call B after the late refusal of A')
+      clock.t = 3000
+      env.tick()
+      await flush()
+      assert.deepEqual(seen(env), expected, 'the ended call\'s clock is frozen after the late refusal')
     })
   })
 })
