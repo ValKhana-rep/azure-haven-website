@@ -1169,9 +1169,9 @@ describe('the room metadata drives the floor and the end, never the participants
 
 // ------------------------------------------------------------------ the metadata event (the core) and the panel that follows it
 
-/** A fake livekit-client: a Room whose events the test fires, and whose metadata the test sets. */
-function fakeLivekit() {
-  const shared = { metadata: null, rooms: [] }
+/** A fake livekit-client: a Room whose events the test fires, and whose metadata the test sets. faults: connectError (thrown by connect) and micErrors (thrown, one each, by the next microphone enables). */
+function fakeLivekit(faults = {}) {
+  const shared = { metadata: null, rooms: [], faults }
   const byName = (name) => new Proxy({}, { get: (_, key) => (typeof key === 'string' ? key : undefined) })
   class Room {
     constructor() {
@@ -1179,15 +1179,26 @@ function fakeLivekit() {
       this.metadata = undefined
       this.remoteParticipants = new Map()
       this.canPlaybackAudio = true
-      this.localParticipant = { isMicrophoneEnabled: false, setMicrophoneEnabled: async (on) => { this.localParticipant.isMicrophoneEnabled = on } }
+      this.disconnects = 0
+      this.localParticipant = { isMicrophoneEnabled: false, setMicrophoneEnabled: async (on) => {
+        const gate = on && shared.faults.micGates && shared.faults.micGates.shift() // a pending enable, settled by the test
+        if (gate) await gate.promise
+        const err = on && shared.faults.micErrors && shared.faults.micErrors.shift()
+        if (err) throw err
+        this.localParticipant.isMicrophoneEnabled = on
+      } }
       shared.rooms.push(this)
     }
     on(name, fn) { (this.handlers[name] = this.handlers[name] || []).push(fn); return this }
     fire(name, ...args) { for (const fn of this.handlers[name] || []) fn(...args) }
     prepareConnection() { return Promise.resolve() }
     startAudio() { return Promise.resolve() }
-    async connect() { this.metadata = shared.metadata }
-    async disconnect() {}
+    async connect() {
+      if (shared.faults.connectError) throw shared.faults.connectError
+      this.metadata = shared.metadata
+      if (shared.faults.connectedEvent) this.fire('ConnectionStateChanged', 'connected') // the SDK announces the connection while connect() runs
+    }
+    async disconnect() { this.disconnects += 1 }
   }
   const LK = {
     setLogLevel() {}, Room, RoomEvent: byName(), ParticipantKind: byName(),
@@ -1223,6 +1234,8 @@ describe('the core emits metadata on every accepted epoch, and its last document
 describe('the panel follows the metadata: floor, state, epoch, hold clock and the end reason', () => {
   // A fake DOM (only what wren-call.js touches) and the real core and panel, loaded in one vm context.
   function mountPanel(metadata, opts = {}) {
+    // opts.faults: see fakeLivekit. opts.noLivekit: no LivekitClient global. opts.createFails: 'always' or 'once' (createCall throws).
+    // opts.agent: replaces the core's callAgent (the caller-channel RPC). opts.nowMs: a fixed Date.now for the code countdown.
     class FakeNode {
       constructor(tag) { this.tagName = tag; this.attrs = {}; this.children = []; this.textContent = ''; this.hidden = false; this.parentNode = null; this.listeners = {} }
       setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'hidden') this.hidden = true }
@@ -1232,7 +1245,7 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
       addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn) }
       focus() {}
     }
-    const lk = fakeLivekit()
+    const lk = fakeLivekit(opts.faults || {})
     lk.shared.metadata = metadata
     // A fake clock (opts.clock.t, in ms) and fake intervals that the test runs by hand with env.tick().
     const clock = opts.clock || { t: 0 }
@@ -1243,10 +1256,11 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
       clearInterval: (id) => { if (timers[id]) timers[id].cleared = true },
     }
     ctx.window = ctx
+    if (opts.nowMs !== undefined) ctx.Date = class extends Date { static now() { return opts.nowMs } }
     ctx.addEventListener = () => {}
     ctx.location = { pathname: '/azure-haven/' }
     ctx.document = { body: new FakeNode('body'), readyState: 'complete', activeElement: null, createElement: (t) => new FakeNode(t), querySelector: () => null, addEventListener() {} }
-    ctx.LivekitClient = lk.LK
+    ctx.LivekitClient = opts.noLivekit ? undefined : lk.LK
     ctx.AH = {
       concierge: { setCall(handler) { ctx.handler = handler } },
       wrenAi: { postCallToken: opts.postCallToken || (async () => ({ status: 201, json: async () => ({ server_url: 'wss://lk.example.test', participant_token: 'test-token-placeholder', contract: 'acc-receptionist/1' }) })) },
@@ -1255,13 +1269,25 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
     const stub = opts.stubCore ? { state: 'idle', on(name, fn) { (this.listeners[name] = this.listeners[name] || []).push(fn) }, listeners: {}, fire(name, payload) { for (const fn of this.listeners[name] || []) { try { fn(payload) } catch { /* swallowed, as the emitter does */ } } }, join: () => new Promise(() => {}) } : null
     if (stub) ctx.AccCall = { createCall: () => stub }
     else vm.runInNewContext(fs.readFileSync(path.join(VENDOR, 'acc-call-core.js'), 'utf8'), ctx, { filename: 'acc-call-core.js' })
+    // The real core's createCall is wrapped: it records the core (env.call, for its room) and can throw, once or every time.
+    const hooks = { call: null, creates: 0 }
+    if (!opts.stubCore) {
+      const realApi = ctx.AccCall // frozen by the core: wrap by copying, never by assigning
+      ctx.AccCall = { ...realApi, createCall: (o) => {
+        hooks.creates += 1
+        if (opts.createFails === 'always' || (opts.createFails === 'once' && hooks.creates === 1)) throw new Error('raw construction text: sdk internals')
+        hooks.call = realApi.createCall(o)
+        if (opts.agent) hooks.call.callAgent = opts.agent
+        return hooks.call
+      } }
+    }
     vm.runInNewContext(CALL_SRC, ctx, { filename: 'wren-call.js' })
     const find = (node, testid) => {
       if (node.attrs['data-testid'] === testid) return node
       for (const c of node.children) { const hit = find(c, testid); if (hit) return hit }
       return null
     }
-    const env = { ctx, lk, core: stub, panel: null, find: (id) => find(ctx.document.body, id), timers, tick: () => { for (const t of timers) if (!t.cleared) t.fn() } }
+    const env = { ctx, lk, core: stub, panel: null, get call() { return hooks.call }, find: (id) => find(ctx.document.body, id), timers, tick: () => { for (const t of timers) if (!t.cleared) t.fn() } }
     // The panel is built on the first start (wren-call.js build), so it is looked up then.
     env.start = async () => { ctx.handler.start({ chat: { v: 1, turns: [], dropped_turns: 0 } }); await flush(); env.panel = env.find('wren-call-panel') }
     return env
@@ -1407,6 +1433,227 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
     env.core.fire('metadata', doc(3, {}))
     await settle()
     assert.equal(notice(), '', 'a notice key that goes away clears the line')
+  })
+
+  // A call that does not start: the guest sees ONE plain line. The raw text of the SDK, the browser and the request never reaches
+  // the panel, the core's "Call ended." never sits beside it, Close shows, and the label is "Not connected.".
+  describe('a failed start shows one plain line: no raw text, no "Call ended."', () => {
+    const FAILED_LINE = 'The call could not be started. Please try again, or phone the front desk.'
+    const MIC_REFUSED_LINE = 'Your microphone is blocked. Allow it for this site in your browser, then try again.'
+    const MIC_MISSING_LINE = 'No microphone was found. Connect one, then try again, or phone the front desk.'
+    const named = (name, message) => Object.assign(new Error(message), { name })
+
+    /** The one line; no raw text anywhere in the panel (every node's textContent); the ended line empty; Close shown; label idle. */
+    function assertPlainFailure(env, line, raws = []) {
+      assert.equal(env.find('wren-call-error').textContent, line)
+      const texts = []
+      const walk = (node) => { texts.push(String(node.textContent)); node.children.forEach(walk) }
+      walk(env.ctx.document.body)
+      for (const raw of raws) assert.equal(texts.some((t) => t.includes(raw)), false, `raw text is shown in the panel: ${raw}`)
+      assert.equal(env.find('wren-call-ended').textContent, '')
+      assert.equal(env.find('wren-call-close').hidden, false)
+      assert.equal(env.find('wren-call-state').children[0].textContent, 'Not connected.')
+    }
+
+    test('a microphone refused by the guest or the browser (NotAllowedError, PermissionDeniedError) gives the blocked-microphone line', async () => {
+      for (const name of ['NotAllowedError', 'PermissionDeniedError']) {
+        const env = mountPanel(metaDoc(1, {}), { faults: { micErrors: [named(name, 'raw: Permission denied by user agent')] } })
+        await env.start()
+        assertPlainFailure(env, MIC_REFUSED_LINE, ['raw: Permission denied by user agent'])
+        assert.equal(env.lk.shared.rooms[0].disconnects, 1, `${name}: the room is disconnected`)
+      }
+    })
+
+    test('no microphone (NotFoundError, DevicesNotFoundError) gives the no-microphone line', async () => {
+      for (const name of ['NotFoundError', 'DevicesNotFoundError']) {
+        const env = mountPanel(metaDoc(1, {}), { faults: { micErrors: [named(name, 'raw: Requested device not found')] } })
+        await env.start()
+        assertPlainFailure(env, MIC_MISSING_LINE, ['raw: Requested device not found'])
+      }
+    })
+
+    test('a microphone in use (NotReadableError) gives the generic line, not the browser text', async () => {
+      const env = mountPanel(metaDoc(1, {}), { faults: { micErrors: [named('NotReadableError', 'raw: Could not start audio source')] } })
+      await env.start()
+      assertPlainFailure(env, FAILED_LINE, ['raw: Could not start audio source'])
+    })
+
+    test('the SDK refusing the connection gives the generic line, not the SDK text', async () => {
+      const env = mountPanel(metaDoc(1, {}), { faults: { connectError: new Error('raw sdk: signal refused by internal.example.test') } })
+      await env.start()
+      assertPlainFailure(env, FAILED_LINE, ['raw sdk: signal refused', 'internal.example.test'])
+      assert.equal(env.lk.shared.rooms[0].disconnects, 1)
+    })
+
+    test('a fetch that fails (TypeError) gives the generic line, not the browser text', async () => {
+      const env = mountPanel(metaDoc(1, {}), { postCallToken: async () => { throw new TypeError('raw: Failed to fetch /azure-haven/api/call-token') } })
+      await env.start()
+      assertPlainFailure(env, FAILED_LINE, ['raw: Failed to fetch'])
+      assert.equal(env.lk.shared.rooms[0].localParticipant.isMicrophoneEnabled, false, 'no token, so the microphone was never enabled')
+    })
+
+    test('a 201 whose body is not JSON gives the generic line, not the parser text', async () => {
+      const env = mountPanel(metaDoc(1, {}), { postCallToken: async () => ({ status: 201, json: async () => { throw new SyntaxError('raw: Unexpected token < in JSON') } }) })
+      await env.start()
+      assertPlainFailure(env, FAILED_LINE, ['raw: Unexpected token'])
+    })
+
+    test('a rejection that is not an Error (an object with a message, a string, undefined) gives the generic line', async () => {
+      const cases = [[{ message: 'raw: object message' }, ['raw: object message']], ['raw: thrown string', ['raw: thrown string']], [undefined, []]]
+      for (const [thrown, raws] of cases) {
+        const env = mountPanel(metaDoc(1, {}), { postCallToken: async () => { throw thrown } })
+        await env.start()
+        assertPlainFailure(env, FAILED_LINE, raws)
+      }
+    })
+
+    test('AccCall.createCall throwing gives the generic line, not the SDK text', async () => {
+      const env = mountPanel(metaDoc(1, {}), { createFails: 'always' })
+      await env.start()
+      assertPlainFailure(env, FAILED_LINE, ['raw construction text: sdk internals'])
+    })
+
+    test('the call script not loading (no LivekitClient) gives the generic line, not the developer text', async () => {
+      const env = mountPanel(metaDoc(1, {}), { noLivekit: true })
+      await env.start()
+      assertPlainFailure(env, FAILED_LINE, ['the call did not load'])
+    })
+
+    test('the copy for rate limits, busy lines and unavailable service reaches the guest unchanged, one line, no "Call ended."', async () => {
+      const copies = [
+        ['rate_limited', 429, 'Too many call attempts. Please wait a minute and try again.'],
+        ['capacity', 503, 'The call line is busy. Please try again in a few minutes.'],
+        ['reconciliation_pending', 409, 'The call line is being checked. Please try again in a few minutes.'],
+        ['unavailable', 503, 'The call service is unavailable right now. Please try again shortly.'],
+        ['origin_refused', 403, 'Calls cannot be started from this page. Reload the page and try again.'],
+        ['budget_stop', 503, 'Calls are not available right now. You can still ask Wren, or request a reservation.'],
+      ]
+      for (const [code, status, line] of copies) {
+        const env = mountPanel(metaDoc(1, {}), { postCallToken: async () => ({ status, json: async () => ({ error: code }) }) })
+        await env.start()
+        assertPlainFailure(env, line)
+      }
+    })
+
+    test('a 429 or 503 with no readable body gives the status copy (rate limited, unavailable), one line', async () => {
+      const rate = mountPanel(metaDoc(1, {}), { postCallToken: async () => ({ status: 429, json: async () => { throw new SyntaxError('x') } }) })
+      await rate.start()
+      assertPlainFailure(rate, 'Too many call attempts. Please wait a minute and try again.')
+      const down = mountPanel(metaDoc(1, {}), { postCallToken: async () => ({ status: 503, json: async () => { throw new SyntaxError('x') } }) })
+      await down.start()
+      assertPlainFailure(down, 'The call service is unavailable right now. Please try again shortly.')
+    })
+
+    test('after a refused microphone the room is disconnected and the core has no room; a second start, with the microphone allowed, clears the line', async () => {
+      const env = mountPanel(metaDoc(1, {}), { faults: { micErrors: [named('NotAllowedError', 'raw: denied by user')] } })
+      await env.start()
+      assertPlainFailure(env, MIC_REFUSED_LINE, ['raw: denied by user'])
+      assert.equal(env.lk.shared.rooms[0].disconnects, 1)
+      assert.equal(env.call.room, null, 'the core has no room after the failed join')
+      await env.start()
+      assert.equal(env.find('wren-call-error').textContent, '')
+      assert.equal(env.lk.shared.rooms.length, 2)
+      assert.equal(env.lk.shared.rooms[1].localParticipant.isMicrophoneEnabled, true)
+    })
+
+    test('after AccCall.createCall threw once, a second start builds the core and clears the line', async () => {
+      const env = mountPanel(metaDoc(1, {}), { createFails: 'once' })
+      await env.start()
+      assertPlainFailure(env, FAILED_LINE, ['raw construction text: sdk internals'])
+      await env.start()
+      assert.equal(env.find('wren-call-error').textContent, '')
+      assert.ok(env.call, 'the core exists after the second start')
+      assert.equal(env.lk.shared.rooms.length, 1)
+    })
+  })
+
+  // A microphone prompt that is still open when its call has dropped. The guest starts a newer call, which connects; then the
+  // older prompt is refused. That refusal belongs to a call the guest has left, so the newer call must not change at all.
+  describe('a late refusal of an older call never changes a newer call (startSeq)', () => {
+    const NOW = 1800000000000 // the fixed "now" of the code countdown
+    const pendingWith = (extra) => ({ result: 'ok', verification: null, confirmation: null, ...extra })
+    const verifyReply = (method) => Promise.resolve(method === wrenCall.RPC.state
+      ? pendingWith({ verification: { expires_at: new Date(NOW + 600000).toISOString() } })
+      : { result: 'failed' })
+    /** A microphone enable that stays pending until the test rejects it. */
+    const openPrompt = () => { let reject; const promise = new Promise((resolve, rj) => { reject = rj }); return { promise, reject } }
+    const named = (name, message) => Object.assign(new Error(message), { name })
+    /** Everything the guest can see of the panel, as concrete values. */
+    const seen = (env) => ({
+      label: env.find('wren-call-state').children[0].textContent,
+      timer: env.find('wren-call-timer').textContent,
+      callState: env.panel.attrs['data-call-state'],
+      floor: env.panel.attrs['data-floor'],
+      epoch: env.panel.attrs['data-epoch'],
+      introHidden: introOf(env).hidden,
+      verifyHidden: env.find('wren-call-verify').hidden,
+      verifyInput: env.find('wren-call-verify-input').value,
+      expires: env.find('wren-call-verify-expires').textContent,
+      error: env.find('wren-call-error').textContent,
+      ended: env.find('wren-call-ended').textContent,
+      closeHidden: env.find('wren-call-close').hidden,
+    })
+
+    test('call A drops with its prompt open; call B connects and shows its code entry; A is then refused: B is unchanged, and its clock still runs', async () => {
+      const clock = { t: 0 }
+      const prompt = openPrompt()
+      const env = mountPanel(metaDoc(1, {}), { clock, nowMs: NOW, agent: verifyReply, faults: { micGates: [prompt], connectedEvent: true } })
+      await env.start() // call A: its microphone enable is pending
+      env.lk.shared.rooms[0].fire('Disconnected', 'SERVER_SHUTDOWN') // A drops while its prompt is still open
+      await flush()
+      env.lk.shared.metadata = metaDoc(2, { clock: { call_elapsed_ms: 65000, hold_elapsed_ms: 0 } })
+      await env.start() // call B
+      await flush()
+      const roomB = env.lk.shared.rooms[1]
+      assert.equal(env.call.room, roomB, 'call B is the core\'s room')
+      assert.ok(['connected', 'ai-listening'].includes(env.call.state), `call B is connected when A is refused (state ${env.call.state})`)
+      env.find('wren-call-verify-input').value = '12' // a half-typed code
+      const expected = {
+        label: 'The AI receptionist is listening.', timer: '01:05', callState: 'ai_active', floor: 'ai', epoch: '2', introHidden: false,
+        verifyHidden: false, verifyInput: '12', expires: 'Code expires in 10:00', error: '', ended: '', closeHidden: true,
+      }
+      assert.deepEqual(seen(env), expected, 'call B before the refusal')
+
+      prompt.reject(named('NotAllowedError', 'raw: denied by user')) // A's prompt is refused now
+      await flush()
+      assert.deepEqual(seen(env), expected, 'call B after the refusal of A')
+      assert.equal(env.lk.shared.rooms[1].disconnects, 0, 'B\'s room is not disconnected')
+
+      clock.t = 3000
+      env.tick() // the call clock still runs on B
+      await flush()
+      assert.deepEqual(seen(env), { ...expected, timer: '01:08' }, 'call B after a further clock tick')
+    })
+
+    test('the same late refusal after call B has ended normally: B\'s end line stays, no error line, Close shows', async () => {
+      const clock = { t: 0 }
+      const prompt = openPrompt()
+      const env = mountPanel(metaDoc(1, {}), { clock, faults: { micGates: [prompt], connectedEvent: true } })
+      await env.start() // call A
+      env.lk.shared.rooms[0].fire('Disconnected', 'SERVER_SHUTDOWN')
+      await flush()
+      env.lk.shared.metadata = metaDoc(2, { clock: { call_elapsed_ms: 65000, hold_elapsed_ms: 0 } })
+      await env.start() // call B
+      await flush()
+      const roomB = env.lk.shared.rooms[1]
+      assert.equal(env.call.room, roomB, 'call B is the core\'s room')
+      roomB.metadata = metaDoc(3, { state: 'ended', floor: 'none', end: { reason: 'staff_hangup', by: 'staff' }, clock: { call_elapsed_ms: 70000, hold_elapsed_ms: 0 } })
+      roomB.fire('Disconnected', 'SERVER_SHUTDOWN') // B ends normally
+      await flush()
+      const expected = {
+        label: 'The call has ended.', timer: '01:10', callState: 'ended', floor: 'none', epoch: '3', introHidden: true,
+        verifyHidden: true, verifyInput: '', expires: '', error: '', ended: 'The team member ended the call.', closeHidden: false,
+      }
+      assert.deepEqual(seen(env), expected, 'call B after it ended')
+
+      prompt.reject(named('NotAllowedError', 'raw: denied by user'))
+      await flush()
+      assert.deepEqual(seen(env), expected, 'call B after the late refusal of A')
+      clock.t = 3000
+      env.tick()
+      await flush()
+      assert.deepEqual(seen(env), expected, 'the ended call\'s clock is frozen after the late refusal')
+    })
   })
 })
 
