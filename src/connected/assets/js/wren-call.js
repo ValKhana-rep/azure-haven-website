@@ -555,6 +555,7 @@
     var callFrozen = false // set at ended: the timer keeps its last value
     var d03Timer = null // the D-03 tick (state poll and expiry countdown), running only while a call is live
     var d03Busy = false // a state poll is in flight
+    var startSeq = 0 // bumped by every join start(): a failure of an older join is not the newer call's failure
     var d03Seq = 0 // bumped by clearSensitive(); a D-03 reply from an older value is dropped
     var pendingRef = null // the ref of the shown proposal (never the server's confirmation token; the runtime never sends it)
     var verifyExpiresAt = '' // the ISO expiry of the shown code entry
@@ -1089,8 +1090,10 @@
         page: window.location.pathname,
       })
       var chat = opts && opts.chat
+      var seq = ++startSeq
       var joined = c.join(function () { return request(chat) })
       joined.catch(function (err) {
+        if (seq !== startSeq) return // a newer call has started: this older join's refusal must not touch it
         showError(failureText(err))
         refs.ended.textContent = '' // the core announced 'ended' for this failed join: a failed start is not a call that ended
         live = false
