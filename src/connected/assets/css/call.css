@@ -143,6 +143,14 @@
   .wren-call__error { color: var(--error); font-weight: 500; }
   .wren-call__audio { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; }
 
+  /* Wren's "Call front desk" chip in the panel, under the suggestions (the outside chip stays too: focus returns to it).
+     It takes the panel's side and bottom padding. At a phone width the suggestions keep their full height and the panel
+     scrolls as a whole, so the button never covers a suggestion chip. Site stylesheet rules this overrides: 30-chrome.css. */
+  .wren__call { padding: 0 var(--pad) var(--s3); }
+  @media (width < 40rem) {
+    .wren__suggest { flex-shrink: 0; overflow-y: visible; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .wren-call button:active:not(:disabled) { transform: none; }
     .wren-call__bar { transition: none; }

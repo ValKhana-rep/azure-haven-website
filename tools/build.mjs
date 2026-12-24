@@ -36,6 +36,7 @@ import { wrenKnowledge, WREN_KNOWLEDGE_FILE } from '../src/lib/wren-knowledge.mj
 import { verifyVendor } from '../src/lib/call-vendor.mjs'
 import { inlineScriptHashes, connectedPolicy, headersFile, cspMeta } from '../src/lib/connected-csp.mjs'
 import { REDIRECTS, redirectPage } from '../src/lib/redirect.mjs'
+import { rootRelative } from './deploy/root-404.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = Object.fromEntries(
@@ -58,6 +59,7 @@ const STYLES_DIR = path.resolve(ROOT, args.styles || 'src/styles')
 const ICONS_FILE = path.join(SITE_DIR, 'assets/img/icons.svg')
 const STRICT = !!args.strict
 const HUB_PREFIX = '/help/' // the Haven's helpdesk, served at the host root beside this site; connected build only
+const CONNECTED_404_BASE = '/azure-haven/' // the connected 404's root-relative base (tools/deploy/root-404.mjs); connected build only
 // Assets only the connected build carries (wren-ai.js). Copied over <out>/assets; never part of site/.
 const CONNECTED_ASSETS_DIR = path.resolve(ROOT, args['connected-assets'] || 'src/connected/assets')
 
@@ -529,6 +531,18 @@ for (const r of REDIRECTS) {
     const html = redirectPage({ to: r.to, label: r.label, connected: CONNECTED })
     const page = CONNECTED ? html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n    ' + cspMeta(connectedCsp)) : html
     fs.writeFileSync(path.join(OUT_DIR, `${r.from}.html`), page)
+  }
+}
+
+// Connected build: 404.html's relative URLs become root-relative (the same rewrite the Pages deploy makes for the public
+// site), so a missing nested path (/azure-haven/a/b/) still loads its styles and its "Back to the Haven" link.
+// The public 404 stays relative and unchanged.
+if (CONNECTED && builtSlugs.has('404')) {
+  const file = path.join(OUT_DIR, '404.html')
+  try {
+    fs.writeFileSync(file, rootRelative(fs.readFileSync(file, 'utf8'), CONNECTED_404_BASE))
+  } catch (e) {
+    fail('404.html', `could not make its links root-relative: ${e.message}`)
   }
 }
 

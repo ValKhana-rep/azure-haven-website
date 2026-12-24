@@ -1293,7 +1293,7 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
     return env
   }
 
-  /** The "You are speaking to the AI receptionist" line: the panel's second child, after the title. */
+  /** The "Your call is answered by an AI receptionist" line: the panel's second child, after the title. */
   const introOf = (env) => env.find('wren-call-panel').children.find((n) => n.attrs.class === 'wren-call__intro')
 
   test('a page without https shows the plain "not available" line: no technical words, no AI line, no token request, and Close', async () => {
@@ -1319,7 +1319,7 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
     } })
     await env.start()
     assert.deepEqual(seen, [{ hidden: false, mic: false }])
-    assert.equal(introOf(env).textContent, 'You are speaking to the AI receptionist. It is not a person, and it can bring in a member of the team.')
+    assert.equal(introOf(env).textContent, "Your call is answered by an AI receptionist, not a person. It may be able to bring in a member of the team. While you speak with the AI, Google's AI service processes your voice. We do not keep a sound recording, but we keep a written transcript for about 30 days. Please do not say card numbers, passwords or health details.")
     assert.equal(env.lk.shared.rooms[0].localParticipant.isMicrophoneEnabled, true)
     assert.equal(introOf(env).hidden, false)
     env.lk.shared.rooms[0].fire('Disconnected', 'SERVER_SHUTDOWN')
@@ -1653,6 +1653,35 @@ describe('the panel follows the metadata: floor, state, epoch, hold clock and th
       env.tick()
       await flush()
       assert.deepEqual(seen(env), expected, 'the ended call\'s clock is frozen after the late refusal')
+    })
+  })
+
+  describe('a staff notice does not outlive the call it belongs to (announceNotice)', () => {
+    const named = (name, message) => Object.assign(new Error(message), { name })
+    const waitReal = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) // a notice is set on a later tick (100 ms)
+
+    test('a new call clears the last call\'s notice at once, and nothing sets it again when the new call has no notice', async () => {
+      const env = mountPanel(metaDoc(1, { state: 'transferred', floor: 'staff', agent_phase: 'off', notice: 'staff_joined' }))
+      await env.start() // call A
+      await waitReal(150)
+      assert.equal(env.find('wren-call-notice').textContent, 'A team member has joined.')
+      env.lk.shared.rooms[0].fire('Disconnected', 'SERVER_SHUTDOWN')
+      await flush()
+      env.lk.shared.metadata = metaDoc(2, {})
+      await env.start() // call B: its metadata carries no notice
+      assert.equal(env.find('wren-call-notice').textContent, '', 'call B starts with no notice from call A')
+      await waitReal(150)
+      assert.equal(env.find('wren-call-notice').textContent, '', 'and none appears later')
+    })
+
+    test('a failed start clears a notice its join had already received before the failure', async () => {
+      const env = mountPanel(metaDoc(1, { state: 'transferred', floor: 'staff', agent_phase: 'off', notice: 'staff_joined' }), {
+        faults: { micErrors: [named('NotAllowedError', 'raw: denied by user')] },
+      })
+      await env.start() // the join connects (its metadata sets the notice), then the microphone is refused
+      await waitReal(150)
+      assert.notEqual(env.find('wren-call-error').textContent, '', 'the start failed')
+      assert.equal(env.find('wren-call-notice').textContent, '', 'the failed start leaves no notice on screen')
     })
   })
 })

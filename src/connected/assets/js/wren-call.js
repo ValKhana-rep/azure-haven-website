@@ -85,7 +85,7 @@
     ended: STATE_COPY.ended,
   })
   var REASSURE_TEXT = 'Still waiting for a team member. Thank you for holding.'
-  var INTRO_TEXT = 'You are speaking to the AI receptionist. It is not a person, and it can bring in a member of the team.'
+  var INTRO_TEXT = "Your call is answered by an AI receptionist, not a person. It may be able to bring in a member of the team. While you speak with the AI, Google's AI service processes your voice. We do not keep a sound recording, but we keep a written transcript for about 30 days. Please do not say card numbers, passwords or health details."
   var PANEL_TITLE = 'Call the AI receptionist'
   // Copy for each error code of call-token.error.schema.json that this endpoint can return. Never a number, a key or a host.
   var NOT_AVAILABLE = 'Calls are not available right now. You can still ask Wren, or request a reservation.'
@@ -565,10 +565,10 @@
         class: 'wren-call', id: 'wren-call-panel', 'aria-labelledby': 'wren-call-title', 'data-testid': TESTIDS.panel,
         'data-call-state': 'connecting', 'data-floor': 'none', 'data-hold': 'none', 'data-epoch': '0', hidden: '',
       })
-      refs.title = el('h2', { class: 'wren-call__title', id: 'wren-call-title', tabindex: '-1' }, PANEL_TITLE)
+      refs.title = el('h2', { class: 'wren-call__title', id: 'wren-call-title', tabindex: '-1', 'aria-describedby': 'wren-call-intro' }, PANEL_TITLE)
       panel.appendChild(refs.title)
       // Shown while a call is connecting or up (render): the core says 'connecting' before it asks for the token or the microphone.
-      refs.intro = el('p', { class: 'wren-call__intro', hidden: '' }, INTRO_TEXT)
+      refs.intro = el('p', { class: 'wren-call__intro', id: 'wren-call-intro', hidden: '' }, INTRO_TEXT)
       panel.appendChild(refs.intro)
       // The one polite live region: the state label. The notice (role=status) sits inside it, as dom-contract.md section 1 says.
       refs.state = el('div', { class: 'wren-call__state', 'aria-live': 'polite', 'data-testid': TESTIDS.state })
@@ -1082,6 +1082,7 @@
       clearSensitive()
       coreState = 'connecting'
       fields = fieldsOf(null) // a new call: no fields from the last one until its metadata arrives
+      announceNotice('') // and the last call's notice (a staff line) does not stay on screen
       applyFields()
       refreshLabel()
       syncClose('connecting') // a call is starting: no Close until it ends or fails
@@ -1096,6 +1097,7 @@
         if (seq !== startSeq) return // a newer call has started: this older join's refusal must not touch it
         showError(failureText(err))
         refs.ended.textContent = '' // the core announced 'ended' for this failed join: a failed start is not a call that ended
+        announceNotice('') // a notice this join received before it failed is not for the guest to keep
         live = false
         refs.intro.hidden = true
         stopD03()

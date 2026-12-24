@@ -31,8 +31,8 @@ let external = [] // URLs aborted during the current case; the runner fails the 
 let abortedCount = 0 // every abort in the run, for the summary line
 
 /** Opens the home page with Wren open and the API answered by api(route). Returns { page, calls, errors, ctx }. */
-async function open(api) {
-  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+async function open(api, viewport = { width: 360, height: 740 }) {
+  const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' })
   const page = await ctx.newPage()
   const calls = []
   const errors = []
@@ -52,7 +52,32 @@ async function open(api) {
 const reply = (status, json) => (route) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) })
 const ask = async (page, q) => { await page.getByTestId('wren-input').fill(q); await page.getByTestId('wren-input').press('Enter') }
 
+const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+/** At a phone width: the panel's "Call front desk" button covers no suggestion chip, and the input, Ask and the button itself are reachable (a trial click fails if anything is on top of them). */
+async function phoneLayout(width, height) {
+  const { page, errors, ctx } = await open(reply(500, {}), { width, height })
+  const call = page.locator('.wren__call .wren__chip--call')
+  await call.waitFor()
+  const chips = page.locator('.wren__suggest .wren__chip:not(.wren__chip--call)')
+  const chipCount = await chips.count()
+  assert.ok(chipCount > 0, 'the suggestion chips are shown')
+  const callBox = await call.boundingBox()
+  for (let i = 0; i < chipCount; i++) {
+    const box = await chips.nth(i).boundingBox()
+    assert.ok(!overlaps(box, callBox), `suggestion chip ${i} is covered by the call button`)
+  }
+  for (const target of [page.getByTestId('wren-input'), page.getByTestId('wren-send'), call]) {
+    await target.scrollIntoViewIfNeeded()
+    await target.click({ trial: true, timeout: 3000 }) // throws if another element is on top of it
+  }
+  assert.deepEqual(errors, [])
+  return ctx
+}
+
 const tests = {
+  'at 390x844 the call button covers no suggestion chip, and the input, Ask and the button are reachable': () => phoneLayout(390, 844),
+  'at 360x740 the call button covers no suggestion chip, and the input, Ask and the button are reachable': () => phoneLayout(360, 740),
   'the privacy line is shown under the input, inside the panel, and describes the input': async () => {
     const { page, ctx } = await open(reply(500, {}))
     const note = page.getByTestId('wren-privacy')
